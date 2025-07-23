@@ -1,6 +1,8 @@
 const jwt = require('jsonwebtoken');
 require('dotenv').config();
 
+const LiveSession = require('../models/LiveSession');
+
 // JWT 시크릿 키를 환경변수에서 가져오기
 const JWT_SECRET = process.env.JWT_SECRET;
 
@@ -20,10 +22,14 @@ const handleConnection = (io) => {
         console.log('✅소켓 연결 - 인증 성공:', decoded); // decoded : 유저 정보
 
         // fastapi(영상, 음성)서버에 웹소켓 요청
-        
+
 
 
         // 세션 생성 및 DB 저장
+        
+
+
+
 
         // 클라이언트, 음성/영상 서버에 세션 아이디 전송
 
