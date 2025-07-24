@@ -4,7 +4,7 @@ require('dotenv').config();
 
 const app = require('./app');
 const { handleConnection } = require('./socket');
-const { connectDB } = require('./config/database'); 
+const { connectDB } = require('./config/database');
 
 
 // 서버 포트
@@ -16,8 +16,13 @@ connectDB()
     // HTTP 서버 생성
     const server = http.createServer(app);
 
-    // Socket.IO 서버 생성
-    const io = new Server(server);
+    // Socket.IO 서버 생성 (CORS 설정 추가)
+    const io = new Server(server, {
+      cors: {
+        origin: "*", // 모든 도메인 허용 (개발용)
+        methods: ["GET", "POST"]
+      }
+    });
 
     // 소켓 이벤트 핸들러 설정
     handleConnection(io);

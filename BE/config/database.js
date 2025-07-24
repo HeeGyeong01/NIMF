@@ -6,7 +6,7 @@ let isConnected = false;
 
 // DB 연결 설정
 const hosts = process.env.MONGO_HOSTS;
-const uri = `mongodb://${hosts}/?ssl=true&replicaSet=${process.env.MONGO_REPLICA}&authSource=admin&retryWrites=true&w=majority`;
+const uri = `mongodb://${hosts}/${process.env.MONGO_DATABASE_NAME}?ssl=true&replicaSet=${process.env.MONGO_REPLICA}&authSource=admin&retryWrites=true&w=majority`;
 
 // DB 연결 함수
 const connectDB = async () => {
@@ -32,7 +32,6 @@ const connectDB = async () => {
 
 // 서버 종료 시 DB 연결 해제
 process.on('SIGINT', async () => {
-    console.log(isConnected);
     if (isConnected) {
         await mongoose.connection.close();
         console.log('MongoDB 연결이 종료되었습니다.');
