@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <title>WebRTC 영상 처리 클라이언트</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>WebRTC 영상 처리 클라이언트</h1>
+  <div>
+    <video id="localVideo" autoplay playsinline muted></video>
+    <video id="remoteVideo" autoplay playsinline></video>
+  </div>
+  <div id="fpsInfo">
+    <div>로컬 FPS: <span id="localFps">0</span></div>
+    <div>원격 FPS: <span id="remoteFps">0</span></div>
+  </div>
+  <button id="startBtn">연결 시작</button>
+  <script src="client.js"></script>
+</body>
+</html> 
