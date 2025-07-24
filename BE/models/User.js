@@ -1,5 +1,21 @@
+/**
+ * 사용자 모델
+ * @module models/User
+ * @author joon hyeok
+ * @date 2025-07-24
+ */
+
+// --- 의존성 require ---
 const mongoose = require('mongoose');
 
+
+// --- 사용자 스키마 정의 ---
+
+/**
+ * 사용자 스키마
+ * @type {mongoose.Schema}
+ * @description 사용자의 기본 정보와 필터 설정을 정의합니다.
+ */
 const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   name: { type: String },
@@ -48,11 +64,26 @@ const userSchema = new mongoose.Schema({
   isEmailVerified: { type: Boolean, default: false }
 });
 
-// 자동으로 updatedAt 갱신
+/**
+ * 저장 전 updatedAt 자동 갱신 미들웨어
+ */
 userSchema.pre('save', function (next) {
   this.updatedAt = new Date();
   next();
 });
 
+/**
+ * User 모델
+ * @type {mongoose.Model}
+ * @description 사용자 데이터를 데이터베이스에서 조작하기 위한 Mongoose 모델
+ */
 const User = mongoose.model('User', userSchema);
+
+
+// --- 모듈 export ---
+
+/**
+ * 사용자 모델을 외부로 내보냅니다.
+ * @exports {mongoose.Model} User - 사용자 모델
+ */
 module.exports = User;

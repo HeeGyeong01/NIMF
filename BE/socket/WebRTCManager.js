@@ -23,7 +23,7 @@ class WebRTCManager {
       this.isInitialized = true;
       
       console.log('✅ WebRTC 시그널링 매니저 초기화 완료');
-      console.log(`�� 세션 정보: ${sessionId}`);
+      console.log(`담당 세션 정보: ${sessionId}`);
       
       return true;
     } catch (error) {
@@ -85,7 +85,7 @@ class WebRTCManager {
       try {
         const messageStr = JSON.stringify(message);
         this.fastApiSocket.send(messageStr);
-        console.log('�� FastAPI 서버로 메시지 전송:', message.type);
+        console.log('✅ FastAPI 서버로 메시지 전송:', message.type);
       } catch (error) {
         console.error('❌ FastAPI 메시지 전송 실패:', error);
       }
@@ -111,6 +111,7 @@ class WebRTCManager {
       // 메시지 타입에 따른 처리
       switch (message.type) {
           
+        // answer 수신 -> 클라이언트에 전달
         case 'webrtc_answer':
           this.socket.emit('webrtc_answer', {
             answer: message.answer
@@ -118,6 +119,7 @@ class WebRTCManager {
           console.log('📤 FastAPI answer를 클라이언트로 전달');
           break;
           
+        // ice candidate 수신 -> 클라이언트에 전달
         case 'ice_candidate':
           this.socket.emit('ice_candidate', {
             candidate: message.candidate
@@ -125,26 +127,19 @@ class WebRTCManager {
           console.log('🧊 FastAPI ICE candidate를 클라이언트로 전달');
           break;
 
+        // WebRTC 연결 완료 메세지 수신 -> 클라이언트에 전달 후 웹소켓 연결 해제
         case 'webrtc_connected':
-          console.log('🔗 WebRTC 연결 완료! 시그널링 서버 연결 해제');
           this.socket.emit('webrtc_connected', {
             sessionId: this.sessionId,
             message: 'WebRTC 연결이 완료되었습니다.'
           });
-          
-          // 잠시 후 연결 해제
-          setTimeout(() => {
-            this.disconnectSignalingServer();
-          }, 1000);
+
+          // 웹소켓 연결 해제
+          this.disconnectSignalingServer();
           break;
           
         default:
           console.log('�� 알 수 없는 FastAPI 메시지 타입:', message.type);
-          // 알 수 없는 메시지도 클라이언트로 전달
-          this.socket.emit('fastapi_message', {
-            data: message,
-            sessionId: this.sessionId
-          });
       }
       
     } catch (error) {

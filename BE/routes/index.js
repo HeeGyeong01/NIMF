@@ -1,17 +1,43 @@
+/**
+ * 메인 라우터
+ * @module routes/index
+ * @author joon hyeok
+ * @date 2025-07-24
+ */
+
+// --- 의존성 require ---
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const router = express.Router();
 
 const User = require('../models/User');
 
+// --- 기본 라우트 ---
 
-// 기본 라우트
+/**
+ * 기본 라우트
+ * @route GET /
+ * @description 서버 상태 확인을 위한 기본 엔드포인트
+ */
 router.get('/', (req, res) => {
   res.json({ message: 'Hello World!' });
 });
 
+// --- 테스트 라우트 ---
 
-// 테스트 라우트
+/**
+ * 테스트 회원가입
+ * @route POST /test-signup
+ * @description 테스트용 사용자 생성 엔드포인트 - 실제 서비스에는 제외할 것
+ * @param {Object} req.body - 요청 본문
+ * @param {string} req.body.email - 사용자 이메일
+ * @param {string} req.body.name - 사용자 이름
+ * @param {string} req.body.firstName - 사용자 이름
+ * @param {string} req.body.lastName - 사용자 성
+ * @param {string} req.body.picture - 사용자 프로필 이미지
+ * @param {string} req.body.pricing - 요금제 (기본값: 'free')
+ * @returns {Object} 생성된 사용자 정보
+ */
 router.post('/test-signup', async (req, res) => {
   try {
     // 요청 데이터 추출
@@ -56,6 +82,12 @@ router.post('/test-signup', async (req, res) => {
   }
 });
 
+/**
+ * 테스트 로그인
+ * @route POST /test-login
+ * @description 테스트용 로그인 엔드포인트 (고정된 이메일 사용) - 서비스에는 제외할 것
+ * @returns {Object} JWT 토큰과 사용자 정보
+ */
 router.post('/test-login', async (req, res) => {
   try {
 
@@ -100,5 +132,8 @@ router.post('/test-login', async (req, res) => {
   }
 });
 
-
+/**
+ * 라우터를 외부로 내보냅니다.
+ * @exports {express.Router} router - Express 라우터
+ */
 module.exports = router; 
