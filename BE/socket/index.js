@@ -17,7 +17,10 @@ const SocketUtil = require('../util/socket-utils')
 
 
 // --- 소켓 연결 설정 ---
-// 소켓 연결 이벤트 핸들러
+/**
+ * Socket.IO 연결 이벤트 핸들러
+ * @param {Object} io - Socket.IO 서버 인스턴스
+ */
 const handleConnection = (io) => {
 
   // 소켓 연결 이벤트 리스너 등록
@@ -46,9 +49,9 @@ const handleConnection = (io) => {
         // 세션 생성 및 DB 저장
         sessionId = await SessionUtil.createLiveSession(userInfo.userId);
 
-        // fastapi(영상, 음성)서버에 웹소켓 요청
+        // GPU서버(영상, 음성)에 웹소켓 연결 요청
         try {
-          const [videoServerSocket, audioServerSocket] = await Promise.all([
+          [videoServerSocket, audioServerSocket] = await Promise.all([
             SocketUtil.createGpuServerSocket(sessionId, "ws://localhost:8000/ws"),
             SocketUtil.createGpuServerSocket(sessionId, "ws://localhost:8001/ws")
           ]);
@@ -72,12 +75,8 @@ const handleConnection = (io) => {
           message: `세션이 생성되었습니다: ${sessionId}`,
         });
 
-        // WebRTC 연결 시작
+        // 클라이언트에 offer 요청 -> WebRTC 연결 시작
         socket.emit('request_offer');
-
-        // 클라이언트 소켓 연결 해제
-        // socket.disconnect();
-        // console.log('✅ 클라이언트 시그널링 연결 해제 완료');
 
       } catch (error) {
         console.log('❌소켓 연결 - 인증 실패:', error.message);
@@ -101,24 +100,6 @@ const handleConnection = (io) => {
     // 연결 해제 이벤트
     socket.on('disconnect', () => {
       console.log('클라이언트가 연결을 해제했습니다:', socket.id);
-
-      // WebRTCManager 정리
-      if (webRTCManager) {
-        webRTCManager.cleanup();
-      }
-
-      // 방송 종료 -> 소켓 연결 해제
-      if (videoServerSocket) {
-        videoServerSocket.close();
-      }
-      if (audioServerSocket) {
-        audioServerSocket.close();
-      }
-
-      // livesessions 컬렉션에서 sessionId가 sessionId 변수와 같은 데이터를 삭제
-      if (sessionId) {
-        SessionUtil.destroySession(sessionId);
-      }
     });
   });
 };

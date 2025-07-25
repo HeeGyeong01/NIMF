@@ -1,5 +1,12 @@
-const WebSocket = require('ws'); // 추가
+// --- 의존성 require ---
+const WebSocket = require('ws'); 
 
+/**
+ * WebRTC 시그널링 관리 클래스
+ * @class WebRTCManager
+ * @author joon hyeok
+ * @date 2025-07-25
+ */
 class WebRTCManager {
   constructor() {
     this.socket = null;             // 클라이언트 소켓
@@ -14,7 +21,10 @@ class WebRTCManager {
    * WebRTC 시그널링 매니저 초기화
    * @param {Object} socket - 클라이언트 Socket.IO 소켓
    * @param {string} sessionId - 세션 ID
-   * @param {Object} fastApiSocket - FastAPI WebSocket 연결
+   * @param {Object} videoServerSocket - 비디오 서버 WebSocket 연결
+   * @param {Object} audioServerSocket - 오디오 서버 WebSocket 연결
+   * @returns {Promise<boolean>} 초기화 성공 여부
+   * @throws {Error} 초기화에 실패한 경우
    */
   async initialize(socket, sessionId, videoServerSocket, audioServerSocket) {
     try {
@@ -35,7 +45,7 @@ class WebRTCManager {
   }
 
   /**
-   * 클라이언트로부터 offer 처리 및 FastAPI로 전달
+   * 클라이언트로부터 offer 처리 및 GPU 서버로 전달
    * @param {Object} offer - RTCSessionDescription offer
    */
   handleClientOffer(offer) {
@@ -61,7 +71,7 @@ class WebRTCManager {
   }
 
   /**
-   * 클라이언트로부터 ICE candidate 처리 및 FastAPI로 전달
+   * 클라이언트로부터 ICE candidate 처리 및 GPU 서버로 전달
    * @param {Object} candidate - RTCIceCandidate
    */
   handleClientIceCandidate(candidate) {
@@ -84,8 +94,9 @@ class WebRTCManager {
   }
 
   /**
-   * FastAPI 서버로 메시지 전송
+   * GPU 서버로 메시지 전송
    * @param {Object} message - 전송할 메시지
+   * @param {string} serverType - 서버 타입 ("video" | "audio")
    */
   sendToGpuServers(message, serverType) {
     let serverSocket = null;
@@ -112,8 +123,9 @@ class WebRTCManager {
   }
 
   /**
-   * FastAPI로부터 메시지 수신 및 클라이언트로 전달
-   * @param {string} data - FastAPI로부터 받은 메시지
+   * GPU 서버로부터 메시지 수신 및 클라이언트로 전달
+   * @param {Object} message - GPU 서버로부터 받은 메시지
+   * @param {string} serverType - 서버 타입 ("video" | "audio")
    */
   handleGpuServerMessage(message, serverType) {
     try {
@@ -181,7 +193,7 @@ class WebRTCManager {
 
 
   /**
-   * socket, GPU 서버 이벤트리스너 등록
+   * 클라이언트 소켓과 GPU 서버 이벤트리스너 등록
    */
   webRTCEventHandler() {
     // 1. socket이 offer 수신
@@ -224,7 +236,7 @@ class WebRTCManager {
     this.socket.on('ice_candidate', (data) => {
       console.log('🧊 클라이언트 ICE candidate 수신');
 
-      // videoServerSocket에 offer 전달
+      // GPU 서버에 offer 전달
       this.handleClientIceCandidate(data.candidate);
     });
     

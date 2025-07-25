@@ -5,12 +5,23 @@
  * @date 2025-07-25
  */
 
+// --- 의존성 require ---
 const WebSocket = require('ws');
 
+
+/**
+ * GPU 서버와의 WebSocket 연결 생성
+ * @param {string} sessionId - 세션 ID
+ * @param {string} serverUrl - GPU 서버 WebSocket URL
+ * @returns {WebSocket} 생성된 WebSocket 연결 객체
+ */
 const createGpuServerSocket = (sessionId, serverUrl) => {
+    // 웹소켓 연결 요청
     const socket = new WebSocket(serverUrl);
+
+    // 웹소켓 연결 완료 이벤트 리스너
     socket.on('open', () => {
-        console.log('✅ FastAPI 서버에 연결됨');
+        console.log('✅ GPU 서버에 연결됨');
 
         // 연결 후 세션 정보 전송
         socket.send(JSON.stringify({
@@ -20,14 +31,15 @@ const createGpuServerSocket = (sessionId, serverUrl) => {
         }));
     });
     
+    // 웹소켓 연결 해제 이벤트 리스너너
     socket.on('close', () => {
-        console.log('�� FastAPI 연결 해제됨');
+        console.log('�� GPU 서버 연결 해제됨');
     });
 
     return socket;
 }
 
-
+// --- 모듈 export ---
 module.exports = {
     createGpuServerSocket,
 }

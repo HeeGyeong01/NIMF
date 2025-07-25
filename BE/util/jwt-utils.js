@@ -21,7 +21,7 @@ const JWT_SECRET = process.env.JWT_SECRET;
  * @param {string} options.expiresIn - 토큰 만료 시간 (기본값: '24h')
  * @param {string} options.algorithm - 암호화 알고리즘 (기본값: 'HS256')
  * @returns {string} 생성된 JWT 토큰
- * @throws {Error} JWT_SECRET이 설정되지 않은 경우
+ * @throws {Error} 토큰 생성에 실패한 경우
  */
 const generateToken = (payload, options = {}) => {
 
@@ -92,7 +92,7 @@ const decodeToken = (token) => {
  * 토큰에서 사용자 정보 추출
  * @param {string} token - JWT 토큰
  * @param {boolean} verify - 토큰 검증 여부 (기본값: true)
- * @returns {Object} 사용자 정보
+ * @returns {{userId: string, email: string, name: string}} 사용자 정보
  * @throws {Error} 토큰이 유효하지 않거나 사용자 정보가 없는 경우
  */
 const extractUserInfo = (token, verify = true) => {
@@ -119,10 +119,7 @@ const extractUserInfo = (token, verify = true) => {
 /**
  * 토큰 만료 시간 확인
  * @param {string} token - JWT 토큰
- * @returns {Object} 만료 정보
- * @returns {boolean} returns.isExpired - 만료 여부
- * @returns {Date} returns.expiresAt - 만료 시간
- * @returns {number} returns.remainingTime - 남은 시간 (밀리초)
+ * @returns {{isExpired: boolean, expiresAt: Date|null, remainingTime: number|null}} 만료 정보
  */
 const checkTokenExpiration = (token) => {
   try {

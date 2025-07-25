@@ -23,6 +23,8 @@ const generateSessionId = () => {
 
 /**
  * 세션 생성
+ * @param {string} userId - 사용자 ID
+ * @returns {string} 생성된 세션 ID
  */
 const createLiveSession = async (userId) => {
     const newSession = new LiveSession({
@@ -40,7 +42,7 @@ const createLiveSession = async (userId) => {
 /**
  * 세션 조회
  * @param {string} sessionId - 세션 ID
- * @returns {Object|null} 세션 정보 또는 null
+ * @returns {Object|null} Mongoose 문서 객체 또는 null
  */
 const getSession = async (sessionId) => {
     if (!sessionId) return null;
@@ -56,7 +58,7 @@ const getSession = async (sessionId) => {
 /**
  * 세션 삭제
  * @param {string} sessionId - 세션 ID
- * @returns {boolean} 삭제 성공 여부
+ * @returns {boolean} 삭제 성공 여부 (true: 성공, false: 실패)
  */
 const destroySession = async (sessionId) => {
     try {

@@ -1,3 +1,12 @@
+/**
+ * HTTP 서버 및 Socket.IO 서버 설정
+ * @module server
+ * @author joon hyeok
+ * @date 2025-07-22
+ */
+
+
+// --- 의존성 require ---
 const http = require('http');
 const { Server } = require('socket.io');
 require('dotenv').config();
@@ -6,6 +15,8 @@ const app = require('./app');
 const { handleConnection } = require('./socket');
 const { connectDB } = require('./config/database');
 
+
+// --- 서버 설정 ---
 
 // 서버 포트
 const port = process.env.PORT;
