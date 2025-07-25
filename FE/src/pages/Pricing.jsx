@@ -102,9 +102,9 @@ function Pricing() {
     pricing: newPlan,
   },
 }))
+alert(`플랜이 ${newPlan}로 변경되었습니다.`)
 
 ///////////////////////////////////////////////////////////////////////////
-+ alert(`플랜이 ${newPlan}로 변경되었습니다.`)
 
     } catch (error) {
       console.error("에러 발생:", error)
@@ -114,7 +114,7 @@ function Pricing() {
   if (!isLoggedIn) {
     return (
       <div className="min-h-screen bg-zinc-900 flex flex-col items-center justify-center space-y-6">
-        <p className="text-white text-lg">로그인 후 이용 가능한 페이지입니다.</p>
+        <p className="text-white text-base">로그인 후 이용 가능한 페이지입니다.</p>
         <button
           onClick={() => navigate("/")}
           className="bg-white text-zinc-900 font-semibold py-2 px-6 rounded-lg hover:bg-gray-200 transition"
@@ -128,7 +128,7 @@ function Pricing() {
   const userPlan = user?.pricing || "free"
 
     const Feature = ({ icon, text }) => (
-    <div className="flex items-center text-sm text-neutral-200 leading-relaxed">
+    <div className="flex items-center text-base font-normal text-neutral-200 leading-relaxed">
       <img src={icon} alt="icon" className={iconStyle} />
       <span>{text}</span>
     </div>
@@ -221,7 +221,7 @@ const plans = [
 
         <button
           onClick={() => navigate("/studio")}
-          className="self-stretch text-center text-neutral-400 text-sm font-semibold leading-tight"
+          className="self-stretch text-center text-neutral-400 text-base font-semibold leading-tight"
         >
           지금 요금제를 유지할게요 &gt;
         </button>
