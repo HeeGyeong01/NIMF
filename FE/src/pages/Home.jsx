@@ -8,6 +8,7 @@ function Home() {
       <h1>Home Page</h1>
       <button onClick={() => navigate('/studio')}>Go to Studio</button>
       <button onClick={() => navigate('/login')}>Go to Login</button>
+      <button onClick={() => navigate('/pricing')}>Go to Pricing</button>
     </div>
   )
 }

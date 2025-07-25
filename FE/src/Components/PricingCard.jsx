@@ -1,7 +1,13 @@
-import { useNavigate } from "react-router-dom"
+import { useNavigate } from "react-router-dom";
 
-function PricingCard({ title, price, priceUnit, buttonText, features, link }) {
-  const navigate = useNavigate()
+function PricingCard({ title, price, priceUnit, buttonText, features, link, disabled }) {
+  const navigate = useNavigate();
+
+  const handleClick = () => {
+    if (!disabled) {
+      navigate(link);
+    }
+  };
 
   return (
     <div className="bg-zinc-800 rounded-lg p-8">
@@ -12,10 +18,15 @@ function PricingCard({ title, price, priceUnit, buttonText, features, link }) {
           {priceUnit && <span className="text-base font-medium text-zinc-400 ml-2">{priceUnit}</span>}
         </div>
         <button
-          onClick={() => navigate(link)}
-          className="w-full py-3 px-6 rounded-lg font-bold bg-zinc-50 text-xl text-zinc-900 hover:bg-gray-300 transition-colors"
+          onClick={handleClick}
+          disabled={disabled}
+          className={`w-full py-3 px-6 rounded-lg font-bold text-xl transition-colors ${
+            disabled
+              ? "bg-gray-400 text-gray-700 cursor-not-allowed"
+              : "bg-zinc-50 text-zinc-900 hover:bg-gray-300"
+          }`}
         >
-          {buttonText}
+          {disabled ? "현재 사용 중" : buttonText}
         </button>
       </div>
 
@@ -27,7 +38,7 @@ function PricingCard({ title, price, priceUnit, buttonText, features, link }) {
         ))}
       </div>
     </div>
-  )
+  );
 }
 
-export default PricingCard
+export default PricingCard;
