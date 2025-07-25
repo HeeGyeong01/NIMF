@@ -10,7 +10,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const router = express.Router();
 
-const User = require('../models/User');
+const User = require('../models/user');
 
 // --- 기본 라우트 ---
 
@@ -23,12 +23,12 @@ router.get('/', (req, res) => {
   res.json({ message: 'Hello World!' });
 });
 
-// --- 테스트 라우트 ---
+// --- 테스트 라우트 **실제 서비스에는 제외할 것** ---
 
 /**
  * 테스트 회원가입
  * @route POST /test-signup
- * @description 테스트용 사용자 생성 엔드포인트 - 실제 서비스에는 제외할 것
+ * @description 테스트용 사용자 생성 엔드포인트
  * @param {Object} req.body - 요청 본문
  * @param {string} req.body.email - 사용자 이메일
  * @param {string} req.body.name - 사용자 이름
@@ -85,7 +85,7 @@ router.post('/test-signup', async (req, res) => {
 /**
  * 테스트 로그인
  * @route POST /test-login
- * @description 테스트용 로그인 엔드포인트 (고정된 이메일 사용) - 서비스에는 제외할 것
+ * @description 테스트용 로그인 엔드포인트 (고정된 이메일 사용)
  * @returns {Object} JWT 토큰과 사용자 정보
  */
 router.post('/test-login', async (req, res) => {
@@ -131,6 +131,10 @@ router.post('/test-login', async (req, res) => {
     });
   }
 });
+
+
+
+// --- 모듈 export --- 
 
 /**
  * 라우터를 외부로 내보냅니다.

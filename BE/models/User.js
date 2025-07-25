@@ -64,9 +64,8 @@ const userSchema = new mongoose.Schema({
   isEmailVerified: { type: Boolean, default: false }
 });
 
-/**
- * 저장 전 updatedAt 자동 갱신 미들웨어
- */
+
+// 저장 전 updatedAt 자동 갱신 미들웨어
 userSchema.pre('save', function (next) {
   this.updatedAt = new Date();
   next();
