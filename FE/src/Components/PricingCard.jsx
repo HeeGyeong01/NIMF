@@ -1,13 +1,16 @@
 import { useNavigate } from "react-router-dom"
 
-function PricingCard({ title, price, priceUnit, buttonText, features, link, disabled }) {
+function PricingCard({ title, price, priceUnit, buttonText, features, link, disabled, onClick }) {
   const navigate = useNavigate()
 
-  const handleClick = () => {
-    if (!disabled) {
-      navigate(link)
-    }
-  }
+   const handleClick = () => {
+   if (disabled) return
+   if (onClick) {
+     onClick()
+   } else if (link) {
+     navigate(link)
+   }
+ }
 
   return (
     <div className="flex-1 self-stretch p-10 bg-zinc-800 rounded-2xl inline-flex flex-col justify-start items-start gap-8">
