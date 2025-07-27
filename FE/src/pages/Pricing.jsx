@@ -1,21 +1,120 @@
-import PricingCard from "../Components/PricingCard"
-import { useAuthStore } from "../stores/authStore"
-import checkIcon from "../assets/check.svg"
-import xIcon from "../assets/x.svg"
-import { useNavigate } from "react-router-dom"
+import { useEffect } from "react";
+import PricingCard from "../Components/PricingCard";
+////////////////////////////////////////////////////////////////////
+//백 완성되면 활성화
+// import axios from "axios"
+///////////////////////////////////////////////////////////////////
+import { useAuthStore } from "../stores/authStore";
+import { useNavigate } from "react-router-dom";
+import checkIcon from "../assets/check.svg";
+import xIcon from "../assets/x.svg";
 
-const iconStyle = "inline w-4 h-4 mr-1"
+const iconStyle = "w-4 h-4 mr-2";
 
 function Pricing() {
-  const { user, isLoggedIn } = useAuthStore()
-  const navigate = useNavigate()
+  const { user, isLoggedIn } = useAuthStore();
+  const navigate = useNavigate();
 
-  
-  // if (!isLoggedIn) {// 로그인하지 않은 상태 (로그인된 페이지 확인하려면 주석처리할것)
-    if (isLoggedIn) { // 테스트용 로그인된 상태에서 확인
+  //////////////////////////////////////////////////////////////////////
+  // 테스트용 강제 로그인 상태 설정
+  useEffect(() => {
+    useAuthStore.setState({
+      isLoggedIn: true,
+      user: {
+        user_id: "test_user",
+        name: "홍길동",
+        first_name: "홍",
+        last_name: "길동",
+        picture: "",
+        pricing: "pro",
+        access_token: "test_token",
+        expires_in: 3600,
+        setting: {
+          video: {
+            category: {
+              smoke: false,
+              drink: false,
+              sharp_objects: false,
+              flammables: false,
+              firearms: false,
+              exposure: false,
+            },
+            action: {
+              filtering: false,
+              alert: false,
+              logging: false,
+            },
+          },
+          audio: {
+            category: {
+              profanity: "low",
+              religious_expression: false,
+              political_expression: false,
+              hate_speech: false,
+              banned_words: [],
+            },
+            action: {
+              filtering: false,
+              alert: false,
+              logging: false,
+            },
+          },
+        },
+      },
+    });
+  }, []);
+  //////////////////////////////////////////////////////////////////////
+
+  const updateUserPlan = async (newPlan) => {
+    console.log("플랜 변경 시도:", newPlan);
+
+    if (!user?.user_id) {
+      alert("로그인이 필요합니다.");
+      return;
+    }
+
+    try {
+      // // 서버에 플랜 변경 요청 : 진짜 코드
+      // const response = await axios.put("/api/user/update-pricing", {
+      //   user_email: user.email,
+      //   new_pricing: newPlan,
+      // })
+
+      // console.log("서버 응답:", response.data)
+
+      // if (response.data.success) {
+      //   alert(플랜이 ${newPlan}로 변경되었습니다.)
+      //   useAuthStore.setState({
+      //     user: {
+      //       ...user,
+      //       pricing: response.data.result.pricing,
+      //     },
+      //   })
+      // }
+
+      /////////////////////////////////////////////////////////////////
+
+      // 테스트용: 상태 업데이트
+      useAuthStore.setState((prev) => ({
+        user: {
+          ...prev.user,
+          pricing: newPlan,
+        },
+      }));
+
+      alert(`플랜이 ${newPlan}로 변경되었습니다.`);
+      ///////////////////////////////////////////////////////////////////////////
+    } catch (error) {
+      console.error("에러 발생:", error);
+    }
+  };
+
+  if (!isLoggedIn) {
     return (
       <div className="min-h-screen bg-zinc-900 flex flex-col items-center justify-center space-y-6">
-        <p className="text-white text-lg">로그인 후 이용 가능한 페이지입니다.</p>
+        <p className="text-white text-lg">
+          로그인 후 이용 가능한 페이지입니다.
+        </p>
         <button
           onClick={() => navigate("/")}
           className="bg-white text-zinc-900 font-semibold py-2 px-6 rounded-lg hover:bg-gray-200 transition"
@@ -23,10 +122,17 @@ function Pricing() {
           Go to Home
         </button>
       </div>
-    )
+    );
   }
 
-  const userPlan = user?.pricing || "free"
+  const userPlan = user?.pricing || "free";
+
+  const Feature = ({ icon, text }) => (
+    <div className="flex items-center text-sm text-neutral-200 leading-relaxed">
+      <img src={icon} alt="icon" className={iconStyle} />
+      <span>{text}</span>
+    </div>
+  );
 
   const plans = [
     {
@@ -35,25 +141,46 @@ function Pricing() {
       priceUnit: "KRW / month",
       buttonText: "Try for free",
       features: [
-        <div key="feature1">
-          <img src={checkIcon || "/placeholder.svg"} alt="check" className={iconStyle} />
-          누구나 무료로 시작
-        </div>,
-        <div key="feature2">
-          <img src={checkIcon || "/placeholder.svg"} alt="check" className={iconStyle} />
-          하루에 한 시간, NIMF를 체험해보세요!
-        </div>,
-        <div key="feature3">
-          <img src={checkIcon || "/placeholder.svg"} alt="check" className={iconStyle} />
-          실시간 블러처리·음소거 기능과 <br />
-          로그 정보를 받아보세요!
-        </div>,
-        <div key="feature4">
-          <img src={xIcon || "/placeholder.svg"} alt="x" className={iconStyle} />
-          금지어 설정 기능 사용 불가능
-        </div>,
+        <Feature
+          key="f1"
+          icon={checkIcon}
+          text={
+            <>
+              <span>누구나 무료로 시작</span>
+            </>
+          }
+        />,
+        <Feature
+          key="f2"
+          icon={checkIcon}
+          text={
+            <>
+              <span>하루에 한 시간, NIMF를 체험해보세요!</span>
+            </>
+          }
+        />,
+        <Feature
+          key="f3"
+          icon={checkIcon}
+          text={
+            <>
+              <span>실시간 블러처리·음소거 기능과</span>
+              <br />
+              <span>로그 정보를 받아보세요!</span>
+            </>
+          }
+        />,
+        <Feature
+          key="f4"
+          icon={xIcon}
+          text={
+            <>
+              <span>금지어 설정 기능 사용 불가능</span>
+            </>
+          }
+        />,
       ],
-      link: "/studio",
+      onClick: () => updateUserPlan("free"),
       disabled: ["free"].includes(userPlan),
     },
     {
@@ -62,21 +189,37 @@ function Pricing() {
       priceUnit: "KRW / month",
       buttonText: "Get started",
       features: [
-        <div key="feature1">
-          <img src={checkIcon || "/placeholder.svg"} alt="check" className={iconStyle} />
-          방송 매니저가 필요한 1인 크리에이터용
-        </div>,
-        <div key="feature2">
-          <img src={checkIcon || "/placeholder.svg"} alt="check" className={iconStyle} />
-          시간 제한 없이 무제한 사용
-        </div>,
-        <div key="feature3">
-          <img src={checkIcon || "/placeholder.svg"} alt="check" className={iconStyle} />
-          NIMF의 모든 기능을 사용해보세요. <br />
-          블러처리 / 음소거 / 로그 정보 / 금지어 설정
-        </div>,
+        <Feature
+          key="p1"
+          icon={checkIcon}
+          text={
+            <>
+              <span>방송 매니저가 필요한 1인 크리에이터용</span>
+            </>
+          }
+        />,
+        <Feature
+          key="p2"
+          icon={checkIcon}
+          text={
+            <>
+              <span>시간 제한 없이 무제한 사용</span>
+            </>
+          }
+        />,
+        <Feature
+          key="p3"
+          icon={checkIcon}
+          text={
+            <>
+              <span>NIMF의 모든 기능을 사용해보세요.</span>
+              <br />
+              <span>블러처리 / 음소거 / 로그 정보 / 금지어 설정</span>
+            </>
+          }
+        />,
       ],
-      link: "/studio",
+      onClick: () => updateUserPlan("pro"),
       disabled: ["pro"].includes(userPlan),
     },
     {
@@ -85,54 +228,80 @@ function Pricing() {
       priceUnit: "KRW / month",
       buttonText: "Get started",
       features: [
-        <div key="feature1">
-          <img src={checkIcon || "/placeholder.svg"} alt="check" className={iconStyle} />
-          실시간 모니터링 팀이 있는 MCN 전용
-        </div>,
-        <div key="feature2">
-          <img src={checkIcon || "/placeholder.svg"} alt="check" className={iconStyle} />
-          시간 제한 없이 무제한 사용
-        </div>,
-        <div key="feature3">
-          <img src={checkIcon || "/placeholder.svg"} alt="check" className={iconStyle} />
-          NIMF의 모든 기능을 사용해보세요. <br />
-          블러처리 / 음소거 / 로그 정보 / 금지어 설정
-        </div>,
-        <div key="feature4">
-          <img src={checkIcon || "/placeholder.svg"} alt="check" className={iconStyle} />
-          최대 10명까지 공동 사용 가능
-        </div>,
+        <Feature
+          key="b1"
+          icon={checkIcon}
+          text={
+            <>
+              <span>실시간 모니터링 팀이 있는 MCN 전용</span>
+            </>
+          }
+        />,
+        <Feature
+          key="b2"
+          icon={checkIcon}
+          text={
+            <>
+              <span>시간 제한 없이 무제한 사용</span>
+            </>
+          }
+        />,
+        <Feature
+          key="b3"
+          icon={checkIcon}
+          text={
+            <>
+              <span>NIMF의 모든 기능을 사용해보세요.</span>
+              <br />
+              <span>블러처리 / 음소거 / 로그 정보 / 금지어 설정</span>
+            </>
+          }
+        />,
+        <Feature
+          key="b4"
+          icon={checkIcon}
+          text={
+            <>
+              <span>최대 10명까지 공동 사용 가능</span>
+            </>
+          }
+        />,
       ],
-      link: "/studio",
+      onClick: () => updateUserPlan("business"),
       disabled: ["business"].includes(userPlan),
     },
-  ]
+  ];
 
   return (
     <div className="min-h-screen bg-zinc-900 py-16 px-4 flex justify-center">
       <div className="w-[1200px] inline-flex flex-col justify-start items-start gap-12">
         <div className="self-stretch flex flex-col justify-start items-center gap-2">
-          <div className="self-stretch text-center justify-start text-neutral-50 text-3xl font-bold font-['Pretendard'] leading-9">
+          <div className="self-stretch text-center text-neutral-50 text-3xl font-bold leading-9">
             PRICING
           </div>
-          <div className="self-stretch text-center justify-start text-zinc-400 text-base font-normal font-['Pretendard'] leading-normal">
-            처음 써보는 분도, 1인 방송 크리에이터도, 대규모 콘텐츠 팀도 모두 만족할 수 있도록.
+          <div className="self-stretch text-center text-zinc-400 text-base font-normal leading-normal">
+            처음 써보는 분도, 1인 방송 크리에이터도, 대규모 콘텐츠 팀도 모두
+            만족할 수 있도록.
             <br />
             NIMF는 다양한 니즈에 맞춘 요금제를 제공합니다.
           </div>
         </div>
 
-        <div className="self-stretch h-[496px] inline-flex justify-start items-center gap-10">
+        <div className="flex flex-wrap justify-center items-start gap-10 w-full min-h-[496px]">
           {plans.map((plan, idx) => (
             <PricingCard key={idx} {...plan} />
           ))}
         </div>
-        <button onClick={() => navigate('/studio')} className="self-stretch text-center text-neutral-400 text-sm font-semibold leading-tight">
-  지금 요금제를 유지할게요 &gt;
-</button>
+
+        <button
+          onClick={() => navigate("/studio")}
+          className="self-stretch text-center text-neutral-400 text-sm font-semibold leading-tight"
+        >
+          지금 요금제를 유지할게요 &gt;
+        </button>
       </div>
     </div>
-  )
+  );
 }
 
-export default Pricing
+export default Pricing;
