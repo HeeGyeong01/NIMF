@@ -3,6 +3,7 @@ import Header from "./components/common/Header";
 import HomePage from "./pages/Home";
 import PricingPage from "./pages/Pricing";
 import LoginPage from "./pages/Login";
+import StudioPage from "./pages/Studio/Studio";
 
 function App() {
   return (
@@ -32,6 +33,14 @@ function App() {
             <>
               <Header />
               <LoginPage />
+            </>
+          }
+        />
+        <Route
+          path="/Studio"
+          element={
+            <>
+              <StudioPage />
             </>
           }
         />
