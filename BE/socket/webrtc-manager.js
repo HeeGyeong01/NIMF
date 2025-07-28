@@ -48,11 +48,11 @@ class WebRTCManager {
    * 클라이언트로부터 offer 처리 및 GPU 서버로 전달
    * @param {Object} offer - RTCSessionDescription offer
    */
-  handleClientOffer(offer) {
+  handleClientOffer(offer, serverType) {
     try {
       console.log('📥 클라이언트 offer 수신:', offer);
       console.log('📥 현재 sessionId:', this.sessionId);
-      
+
       const message = {
         type: 'webrtc_offer',
         sessionId: this.sessionId,
@@ -61,9 +61,8 @@ class WebRTCManager {
       
       console.log('📥 전송할 메시지:', message);
       
-      // fastAPI 서버로 전송 
-      this.sendToGpuServers(message, "video");
-      this.sendToGpuServers(message, "audio");
+      // GPU 서버로 전송 -> 해당하는 서버에만 보내기
+      this.sendToGpuServers(message, serverType);
       
     } catch (error) {
       console.error('❌ 클라이언트 offer 처리 실패:', error);
@@ -74,19 +73,18 @@ class WebRTCManager {
    * 클라이언트로부터 ICE candidate 처리 및 GPU 서버로 전달
    * @param {Object} candidate - RTCIceCandidate
    */
-  handleClientIceCandidate(candidate) {
+  handleClientIceCandidate(candidate, serverType) {
     try {
       console.log('🧊 클라이언트 ICE candidate 수신:', candidate);
-      
+
       const message = {
         type: 'ice_candidate',
         sessionId: this.sessionId,
         candidate: candidate,
       };
       
-      // GPU 서버로 전송 
-      this.sendToGpuServers(message, "video");
-      this.sendToGpuServers(message, "audio");
+      // GPU 서버로 전송 -> 해당하는 서버에만 보내기
+      this.sendToGpuServers(message, serverType);
       
     } catch (error) {
       console.error('❌ 클라이언트 ICE candidate 처리 실패:', error);
@@ -143,7 +141,8 @@ class WebRTCManager {
         // answer 수신 -> 클라이언트에 전달
         case 'webrtc_answer':
           this.socket.emit('webrtc_answer', {
-            answer: message.answer
+            answer: message.answer,
+            serverType: serverType,
           });
           console.log(`📤 ${serverType} 서버의 answer를 클라이언트로 전달`);
           break;
@@ -151,7 +150,8 @@ class WebRTCManager {
         // ice candidate 수신 -> 클라이언트에 전달
         case 'ice_candidate':
           this.socket.emit('ice_candidate', {
-            candidate: message.candidate
+            candidate: message.candidate,
+            serverType: serverType,
           });
           console.log(`🧊 📤 ${serverType} 서버의 ICE candidate를 클라이언트로 전달`);
           break;
@@ -201,7 +201,7 @@ class WebRTCManager {
       console.log('�� 클라이언트 offer 수신');
 
       // GPU Server에 offer 전달
-      this.handleClientOffer(data.offer);
+      this.handleClientOffer(data.offer, data.serverType);
     });
     
 
@@ -236,8 +236,8 @@ class WebRTCManager {
     this.socket.on('ice_candidate', (data) => {
       console.log('🧊 클라이언트 ICE candidate 수신');
 
-      // GPU 서버에 offer 전달
-      this.handleClientIceCandidate(data.candidate);
+      // GPU 서버에 ice candidate 전달
+      this.handleClientIceCandidate(data.candidate, data.serverType);
     });
     
     

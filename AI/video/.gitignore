@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+env/
+.env
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Media files
+*.mp4
+*.avi
+*.webm
+
+# Database
+*.db
+*.sqlite
+
+# Build
+build/
+dist/
+
+# Test
+test/
