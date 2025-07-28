@@ -1,42 +1,74 @@
 import { Routes, Route } from "react-router-dom";
 import Header from "./components/common/Header";
+import Footer from "./components/common/Footer";
 import HomePage from "./pages/Home";
 import PricingPage from "./pages/Pricing";
 import LoginPage from "./pages/Login";
+import Nopage from "./pages/Nopage";
 
 function App() {
   return (
-    <>
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <>
-              <Header />
-              <HomePage />
-            </>
-          }
-        />
-        <Route
-          path="/pricing"
-          element={
-            <>
-              <Header />
-              <PricingPage />
-            </>
-          }
-        />
-        <Route
-          path="/login"
-          element={
-            <>
-              <Header />
-              <LoginPage />
-            </>
-          }
-        />
-      </Routes>
-    </>
+    <Routes>
+      {/* 홈 페이지 */}
+      <Route
+        path="/"
+        element={
+          <>
+            <Header />
+            <HomePage />
+            <Footer />
+          </>
+        }
+      />
+
+      {/* 요금제 페이지 */}
+      <Route
+        path="/pricing"
+        element={
+          <>
+            <Header />
+            <PricingPage />
+            <Footer />
+          </>
+        }
+      />
+
+      {/* 로그인 페이지 */}
+      <Route
+        path="/login"
+        element={
+          <>
+            <Header />
+            <LoginPage />
+            <Footer />
+          </>
+        }
+      />
+
+      {/* 명시적 404 페이지 */}
+      <Route
+        path="/nopage"
+        element={
+          <>
+            <Header />
+            <Nopage />
+            <Footer />
+          </>
+        }
+      />
+
+      {/* 모든 기타 경로 대응 (catch-all) */}
+      <Route
+        path="*"
+        element={
+          <>
+            <Header />
+            <Nopage />
+            <Footer />
+          </>
+        }
+      />
+    </Routes>
   );
 }
 
