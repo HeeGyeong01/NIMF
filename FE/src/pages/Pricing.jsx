@@ -6,8 +6,8 @@ import PricingCard from "../Components/PricingCard";
 ///////////////////////////////////////////////////////////////////
 import { useAuthStore } from "../stores/authStore";
 import { useNavigate } from "react-router-dom";
-import checkIcon from "../assets/check.svg";
-import xIcon from "../assets/x.svg";
+import checkIcon from "../assets/Icons/check.svg";
+import xIcon from "../assets/Icons/x.svg";
 
 const iconStyle = "w-4 h-4 mr-2";
 
