@@ -4,7 +4,8 @@ export default function Header() {
   const navigate = useNavigate();
 
   return (
-    <div className="w-full max-w-screen-xl h-16 mx-auto px-4 sm:px-6 lg:px-8 bg-zinc-900 flex justify-between items-center">
+    <div className="w-full bg-zinc-900">
+  <div className="max-w-screen-xl h-16 mx-auto px-4 sm:px-6 lg:px-8 flex justify-between items-center">
       <div
         className="text-emerald-400 text-3xl font-black cursor-pointer"
         onClick={() => navigate("/")}
@@ -42,6 +43,7 @@ export default function Header() {
           </div>
         </div>
       </div>
+    </div>
     </div>
   );
 }
