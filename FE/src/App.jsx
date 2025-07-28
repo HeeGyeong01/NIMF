@@ -4,6 +4,9 @@ import Footer from "./components/common/Footer";
 import HomePage from "./pages/Home";
 import PricingPage from "./pages/Pricing";
 import LoginPage from "./pages/Login";
+import StudioHeader from "./Components/common/Studio-Header";
+import Studio from "./pages/Studio/Studio";
+import StudioFooter from "./Components/common/Studio-Footer";
 import Nopage from "./pages/Nopage";
 
 function App() {
@@ -45,6 +48,17 @@ function App() {
         }
       />
 
+      {/* 스튜디오 페이지 */}
+      <Route
+        path="/studio/*"
+        element={
+          <>
+            <StudioHeader />
+            <Studio/>
+            <StudioFooter />
+          </>
+        }/>
+
       {/* 명시적 404 페이지 */}
       <Route
         path="/nopage"
@@ -68,6 +82,7 @@ function App() {
           </>
         }
       />
+
     </Routes>
   );
 }
