@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  backend:
+    build: ./BE
+    container_name: backend
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - MONGO_HOSTS=${MONGO_HOSTS}
+      - MONGO_DATABASE_NAME=${MONGO_DATABASE_NAME}
+      - MONGO_REPLICA=${MONGO_REPLICA}
+      - MONGO_USER=${MONGO_USER}
+      - MONGO_PASS=${MONGO_PASS}          
+      - MONGO_APP_NAME=${MONGO_APP_NAME}
+      - JWT_SECRET=${JWT_SECRET}           
+    restart: unless-stopped
+    networks:
+      - app-network
+
+  frontend:
+    build: ./FE
+    container_name: frontend
+    ports:
+      - "3001:3000"  # 호스트:3001 -> 컨테이너:3000
+    environment:
+      - PORT=3000
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
