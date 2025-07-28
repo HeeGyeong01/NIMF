@@ -41,9 +41,9 @@ export default function StudioFooter() {
   }, []);
 
   return (
-    <div className="w-full h-16 px-8 bg-zinc-800 flex justify-between items-center">
-      {/* 왼쪽: 카메라 & 마이크 */}
-      <div className="flex items-center gap-3">
+    <footer className="w-full bg-zinc-800 px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap justify-between items-center gap-4">
+      {/* 왼쪽: 카메라/마이크 */}
+      <div className="flex flex-wrap items-center gap-3 min-w-[200px]">
         {/* 카메라 버튼 */}
         <div
           className={`px-4 py-2 rounded-full flex items-center gap-2 cursor-pointer ${
@@ -52,9 +52,9 @@ export default function StudioFooter() {
           onClick={toggleCamera}
         >
           <img src={isCameraOn ? cameraOnIcon : cameraOffIcon} className="w-5 h-5" />
-          <div className="text-zinc-400 text-base font-semibold">
+          <span className="text-zinc-400 text-sm sm:text-base font-semibold">
             {isCameraOn ? "카메라 켜기" : "카메라 끄기"}
-          </div>
+          </span>
         </div>
 
         {/* 마이크 버튼 */}
@@ -65,48 +65,48 @@ export default function StudioFooter() {
           onClick={toggleMic}
         >
           <img src={isMicOn ? micOnIcon : micOffIcon} className="w-5 h-5" />
-          <div className="text-zinc-400 text-base font-semibold">
+          <span className="text-zinc-400 text-sm sm:text-base font-semibold">
             {isMicOn ? "마이크 켜기" : "마이크 끄기"}
-          </div>
+          </span>
         </div>
       </div>
 
       {/* 오른쪽: LIVE / 녹화 */}
-      <div className="flex items-center gap-7">
+      <div className="flex flex-wrap items-center gap-5 min-w-[280px] justify-end">
         {/* LIVE 상태 */}
-        <div className="w-28 flex items-center gap-2">
-          <div className={`${isLive ? "text-rose-500" : "text-zinc-500"} text-base font-bold`}>
+        <div className="flex items-center gap-2 w-28">
+          <span className={`${isLive ? "text-rose-500" : "text-zinc-500"} text-base font-bold`}>
             LIVE
-          </div>
-          <div className={`text-base font-bold ${isLive ? "text-zinc-400" : "text-zinc-500"}`}>
+          </span>
+          <span className={`text-base font-bold ${isLive ? "text-zinc-400" : "text-zinc-500"}`}>
             {formatTime(liveTime)}
-          </div>
+          </span>
         </div>
 
-        {/* 방송/녹화 버튼 */}
-        <div className="flex items-center gap-3">
+        {/* 방송 / 녹화 버튼 */}
+        <div className="flex items-center gap-2 flex-wrap">
           <div
-            className={`px-7 py-3 rounded-xl flex items-center gap-2.5 cursor-pointer ${
-              isLive ? "bg-rose-500 text-neutral-50" : "bg-emerald-300 text-zinc-900"
+            className={`px-5 py-2 sm:px-7 sm:py-3 rounded-xl flex items-center cursor-pointer ${
+              isLive ? "bg-rose-500 text-white" : "bg-emerald-300 text-zinc-900"
             }`}
             onClick={toggleLive}
           >
-            <div className="text-xl font-bold">
+            <span className="text-sm sm:text-xl font-bold">
               {isLive ? "방송 종료" : "방송 시작"}
-            </div>
+            </span>
           </div>
           <div
-            className={`px-7 py-3 rounded-xl flex items-center gap-2.5 cursor-pointer ${
-              recording ? "bg-zinc-600 text-neutral-50" : "bg-neutral-50 text-zinc-900"
+            className={`px-5 py-2 sm:px-7 sm:py-3 rounded-xl flex items-center cursor-pointer ${
+              recording ? "bg-zinc-600 text-white" : "bg-neutral-50 text-zinc-900"
             }`}
             onClick={toggleRecording}
           >
-            <div className="text-xl font-bold">
+            <span className="text-sm sm:text-xl font-bold">
               {recording ? "녹화 종료" : "녹화 시작"}
-            </div>
+            </span>
           </div>
         </div>
       </div>
-    </div>
+    </footer>
   );
 }
