@@ -33,11 +33,16 @@ const StudioLogModal = () => {
   ];
 
   // 로그가 추가될 때마다 스크롤 맨 아래로 이동
-  useEffect(() => {
-    if (containerRef.current) {
-      containerRef.current.scrollTop = 0;
-    }
-  }, [logs]);
+  useEffect(
+    () => {
+      if (containerRef.current) {
+        containerRef.current.scrollTop = 0;
+      }
+    },
+    [
+      /*logs*/
+    ],
+  );
 
   return (
     <div className="bg-zinc-800 rounded-xl p-5 h-[188px] relative flex-1 overflow-hidden">
