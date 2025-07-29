@@ -1,13 +1,14 @@
 import { useEffect } from 'react';
+import clsx from 'clsx';
 import PricingCard from '../Components/PricingCard';
 ////////////////////////////////////////////////////////////////////
 //백 완성되면 활성화
 // import axios from "axios"
 ///////////////////////////////////////////////////////////////////
-import { useAuthStore } from '../stores/authStore';
+import { useAuthStore } from '@/stores/authStore';
 import { useNavigate } from 'react-router-dom';
-import checkIcon from '../assets/Icons/check.svg';
-import xIcon from '../assets/Icons/x.svg';
+import CheckIcon from '@/assets/Icons/check.svg?react';
+import XIcon from '@/assets/Icons/x.svg?react';
 
 const iconStyle = 'w-4 h-4 mr-2';
 
@@ -127,7 +128,7 @@ function Pricing() {
 
   const Feature = ({ icon, text }) => (
     <div className="flex items-center text-sm text-neutral-200 leading-relaxed">
-      <img src={icon} alt="icon" className={iconStyle} />
+      {icon}
       <span>{text}</span>
     </div>
   );
@@ -141,7 +142,7 @@ function Pricing() {
       features: [
         <Feature
           key="f1"
-          icon={checkIcon}
+          icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
           text={
             <>
               <span>누구나 무료로 시작</span>
@@ -150,7 +151,7 @@ function Pricing() {
         />,
         <Feature
           key="f2"
-          icon={checkIcon}
+          icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
           text={
             <>
               <span>하루에 한 시간, NIMF를 체험해보세요!</span>
@@ -159,7 +160,7 @@ function Pricing() {
         />,
         <Feature
           key="f3"
-          icon={checkIcon}
+          icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
           text={
             <>
               <span>실시간 블러처리·음소거 기능과</span>
@@ -170,7 +171,7 @@ function Pricing() {
         />,
         <Feature
           key="f4"
-          icon={xIcon}
+          icon={<XIcon className={clsx(iconStyle, 'text-red-500')} />}
           text={
             <>
               <span>금지어 설정 기능 사용 불가능</span>
@@ -189,7 +190,7 @@ function Pricing() {
       features: [
         <Feature
           key="p1"
-          icon={checkIcon}
+          icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
           text={
             <>
               <span>방송 매니저가 필요한 1인 크리에이터용</span>
@@ -198,7 +199,7 @@ function Pricing() {
         />,
         <Feature
           key="p2"
-          icon={checkIcon}
+          icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
           text={
             <>
               <span>시간 제한 없이 무제한 사용</span>
@@ -207,7 +208,7 @@ function Pricing() {
         />,
         <Feature
           key="p3"
-          icon={checkIcon}
+          icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
           text={
             <>
               <span>NIMF의 모든 기능을 사용해보세요.</span>
@@ -228,7 +229,7 @@ function Pricing() {
       features: [
         <Feature
           key="b1"
-          icon={checkIcon}
+          icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
           text={
             <>
               <span>실시간 모니터링 팀이 있는 MCN 전용</span>
@@ -237,7 +238,7 @@ function Pricing() {
         />,
         <Feature
           key="b2"
-          icon={checkIcon}
+          icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
           text={
             <>
               <span>시간 제한 없이 무제한 사용</span>
@@ -246,7 +247,7 @@ function Pricing() {
         />,
         <Feature
           key="b3"
-          icon={checkIcon}
+          icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
           text={
             <>
               <span>NIMF의 모든 기능을 사용해보세요.</span>
@@ -257,7 +258,7 @@ function Pricing() {
         />,
         <Feature
           key="b4"
-          icon={checkIcon}
+          icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
           text={
             <>
               <span>최대 10명까지 공동 사용 가능</span>
