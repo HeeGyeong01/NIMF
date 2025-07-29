@@ -1,8 +1,8 @@
 import React, {useState} from 'react';
 // import useSettingStore from '@/stores/settingStore'; // store import
 
-import { Switch } from '@/components/ui/switch';
-import { Button } from '@/components/ui/button';
+import { Switch } from '@/Components/ui/switch';
+import { Button } from '@/Components/ui/button';
 import XIcon from '@/assets/Icons/x.svg?react';
 import InfoCircle from '@/assets/Icons/info-circle.svg?react';
 
