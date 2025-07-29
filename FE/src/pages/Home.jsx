@@ -1,3 +1,4 @@
+import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import backgroundImg from "../assets/background.svg";
 import startIcon from "../assets/start.svg";
@@ -9,6 +10,8 @@ import FilteringSettingModal from '@/modals/FilteringSettingModal'
 function Home() {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuthStore();
+  const [isPresetOpen, setIsPresetOpen] = useState(false)
+  const [isFilteringSettingOpen, setIsFilteringSettingOpen] = useState(false)
 
   return (
     <div className="w-full relative flex flex-col items-center overflow-hidden pt-[108px] pb-[108px]">
