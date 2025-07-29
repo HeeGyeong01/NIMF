@@ -4,9 +4,9 @@
 // Date: 2025-07-25
 
 import React from 'react';
-import ChildIcon from '../../assets/Icons/child.svg';
-import Human1Icon from '../../assets/Icons/human1.svg';
-import Human2Icon from '../../assets/Icons/human2.svg';
+import ChildIcon from '@/assets/Icons/child.svg';
+import Human1Icon from '@/assets/Icons/human1.svg';
+import Human2Icon from '@/assets/Icons/human2.svg';
 
 
 const PresetModal = ({ isOpen, onClose, name }) => {
