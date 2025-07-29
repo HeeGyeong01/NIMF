@@ -7,6 +7,9 @@ const config = {
   ],
   theme: {
   	extend: {
+			fontFamily: {
+        sans: ['Pretendard', 'sans-serif'],
+      },
   		borderRadius: {
   			lg: 'var(--radius)',
   			md: 'calc(var(--radius) - 2px)',

@@ -63,7 +63,7 @@
     @apply border-border;
   }
   body {
-    @apply bg-zinc-900 text-zinc-50
+    @apply bg-zinc-900 text-zinc-50 font-sans
   }
 }
 
