@@ -4,7 +4,7 @@
 // Date: 2025-07-28
 
 import React from "react";
-import { Badge } from "@/components/ui/badge";
+import { Badge } from "@/Components/ui/badge";
 import { Button } from "@/Components/ui/button";
 
 const voiceSettingData = {
