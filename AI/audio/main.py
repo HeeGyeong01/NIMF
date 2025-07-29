@@ -1,11 +1,12 @@
+import sys
+import os
+sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+from modules.connection_manager import ConnectionManager
 from fastapi import FastAPI, WebSocket, Depends
-from connection_manager import ConnectionManager
 from audio_track import AudioEchoTrack
 import json
-from aiortc import (
-    RTCPeerConnection, RTCSessionDescription,
-    RTCIceCandidate, RTCIceServer, RTCConfiguration
-)
+from aiortc import RTCPeerConnection, RTCSessionDescription, RTCIceCandidate, RTCIceServer, RTCConfiguration
+
 
 app = FastAPI(title="FastAPI Audio Server", version="1.0.0")
 

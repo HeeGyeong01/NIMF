@@ -1,5 +1,8 @@
+import sys
+import os
+sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+from modules.connection_manager import ConnectionManager
 from fastapi import FastAPI, WebSocket, Depends
-from connection_manager import ConnectionManager
 from video_track import VideoEchoTrack
 import json
 from aiortc import RTCPeerConnection, RTCSessionDescription, RTCIceCandidate, RTCIceServer, RTCConfiguration
