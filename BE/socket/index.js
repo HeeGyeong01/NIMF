@@ -9,10 +9,13 @@
 // --- 의존성 require --- 
 require('dotenv').config();
 
-const WebRTCManager = require('./webrtc-manager');
 const JwtUtil = require('../util/jwt-utils');
 const SessionUtil = require('../util/session-utils');
 const SocketUtil = require('../util/socket-utils');
+
+// --- 서버 url 설정 ---
+const videoServerUrl = "ws://localhost:8000/ws";
+const audioServerUrl = "ws://localhost:8001/ws";
 
 
 
@@ -23,7 +26,7 @@ const SocketUtil = require('../util/socket-utils');
  */
 const handleConnection = (io) => {
 
-  // 소켓 연결 이벤트 리스너 등록
+  // 클라이언트 소켓 연결 이벤트 리스너 등록
   io.on('connection', async (socket) => {
     console.log('클라이언트가 연결되었습니다:', socket.id);
     
@@ -49,8 +52,8 @@ const handleConnection = (io) => {
         // GPU서버(영상, 음성)에 웹소켓 연결 요청
         try {
           [serverSockets["video"], serverSockets["audio"]] = await Promise.all([
-            SocketUtil.createGpuServerSocket(sessionId, "ws://localhost:8000/ws"),
-            SocketUtil.createGpuServerSocket(sessionId, "ws://localhost:8001/ws")
+            SocketUtil.createGpuServerSocket(sessionId, videoServerUrl),
+            SocketUtil.createGpuServerSocket(sessionId, audioServerUrl)
           ]);
 
         } catch (error) {
@@ -59,7 +62,7 @@ const handleConnection = (io) => {
           return;
         }
 
-
+        
         // 클라이언트에 세션 아이디 전송
         socket.emit('session_created', {
           type: "session_id",

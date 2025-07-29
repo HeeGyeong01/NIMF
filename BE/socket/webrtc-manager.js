@@ -10,10 +10,10 @@ const WebSocket = require('ws');
 class WebRTCManager {
   constructor() {
     this.socket = null;                 // 클라이언트 소켓
-    this.serverSocket = null;           // 서버 웹소켓
+    this.serverSockets = {};            // 서버 웹소켓
     this.sessionId = null;              // 담당 세션 아이디
     this.isInitialized = false;         // 초기화 여부
-    this.connectedServers = new Set();  // 연결 완료된 서버 추적
+    this.socketConnected = {};          // 연결 완료된 서버 추적
   }
 
   /**
