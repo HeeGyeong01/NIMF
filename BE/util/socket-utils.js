@@ -25,13 +25,22 @@ const createGpuServerSocket = (sessionId, serverUrl) => {
 
         // 연결 후 세션 정보 전송
         socket.send(JSON.stringify({
-        type: 'session_id',
-        sessionId: sessionId,
-        message: `새로운 세션 생성: ${sessionId}`,
+            type: 'session_id',
+            sessionId: sessionId,
+            message: `새로운 세션 생성: ${sessionId}`,
         }));
     });
     
-    // 웹소켓 연결 해제 이벤트 리스너너
+    // 클라이언트로부터 signal 수신
+    socket.on("signal-from-client", ({ target, signal }) => {
+        socket.send(JSON.stringify({
+            type: "signal",
+            target: target,
+            signal: signal
+        }))
+    });
+
+    // 웹소켓 연결 해제 이벤트 리스너
     socket.on('close', () => {
         console.log('�� GPU 서버 연결 해제됨');
     });
