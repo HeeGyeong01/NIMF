@@ -24,29 +24,7 @@ pipeline {
         JWT_SECRET = credentials('jwt-secret')
     }
     
-    stages {
-        stage('Checkout') {
-            steps {
-                // 환경변수 파일 로드
-                
-                // GitLab에서 코드 체크아웃
-                checkout([
-                    $class: 'GitSCM',
-                    branches: [[name: "*/${GIT_BRANCH}"]],
-                    doGenerateSubmoduleConfigurations: false,
-                    extensions: [],
-                    submoduleCfg: [],
-                    userRemoteConfigs: [[
-                        credentialsId: 'gitlab-credentials',
-                        url: "${GIT_REPO}"
-                    ]]
-                ])
-                
-                // 현재 커밋 정보 출력
-                sh 'git log --oneline -1'
-            }
-        }
-        
+    stages {       
         stage('Build Backend') {
             steps {
                 dir('BE') {
