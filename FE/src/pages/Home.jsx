@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import backgoundImg from "../assets/background.svg";
+import backgroundImg from "../assets/background.svg";
 import startIcon from "../assets/start.svg";
 import { useAuthStore } from "../stores/authStore";
 
@@ -11,7 +11,7 @@ function Home() {
     <div className="w-full relative flex flex-col items-center overflow-hidden pt-[108px] pb-[108px]">
       {/* 배경 이미지 */}
       <img
-        src={backgoundImg}
+        src={backgroundImg}
         className="w-[807px] h-[807px] absolute top-[190px] left-1/2 -translate-x-1/2 origin-center rotate-0 opacity-100 pointer-events-none z-[-10]"
         alt="background"
       />
