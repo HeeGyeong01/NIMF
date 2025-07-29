@@ -12,7 +12,7 @@ require('dotenv').config();
 const WebRTCManager = require('./webrtc-manager');
 const JwtUtil = require('../util/jwt-utils');
 const SessionUtil = require('../util/session-utils');
-const SocketUtil = require('../util/socket-utils')
+const SocketUtil = require('../util/socket-utils');
 
 
 
@@ -29,11 +29,8 @@ const handleConnection = (io) => {
     
     // 소켓별로 필요한 변수 선언
     let sessionId = null;
-
-    let videoServerSocket = null;
-    let audioServerSocket = null;
-
-    let webRTCManager = null;
+    let serverSockets = { video : null, audio : null};
+    let socketConnected = {video : false, audio : false};
     
     // 연결 시 전달받은 토큰
     const token = socket.handshake.query.token;
@@ -51,43 +48,89 @@ const handleConnection = (io) => {
 
         // GPU서버(영상, 음성)에 웹소켓 연결 요청
         try {
-          [videoServerSocket, audioServerSocket] = await Promise.all([
+          [serverSockets["video"], serverSockets["audio"]] = await Promise.all([
             SocketUtil.createGpuServerSocket(sessionId, "ws://localhost:8000/ws"),
             SocketUtil.createGpuServerSocket(sessionId, "ws://localhost:8001/ws")
           ]);
-          
-          // WebRTCManager 초기화
-          webRTCManager = new WebRTCManager();
-          await webRTCManager.initialize(socket, sessionId, videoServerSocket, audioServerSocket);
+
         } catch (error) {
           console.error('GPU 서버 연결 실패:', error);
           socket.disconnect();
           return;
         }
 
-        // WebRTC 연결에 필요한 이벤트리스너 등록
-        webRTCManager.webRTCEventHandler();
-
 
         // 클라이언트에 세션 아이디 전송
         socket.emit('session_created', {
+          type: "session_id",
           sessionId: sessionId,
           message: `세션이 생성되었습니다: ${sessionId}`,
         });
 
-        // 클라이언트에 offer 요청 -> WebRTC 연결 시작
-        socket.emit('request_offer');
+        // 클라이언트 → AI로 signal 전송
+        socket.on("signal-to-ai", ({ sessionId, target, signal }) => {
+          serverSockets[target].send(JSON.stringify({
+            type: "webrtc",
+            sessionId,
+            target,
+            signal
+          }));
+        });
+
+        // AI → 클라이언트로 signal 전송
+        serverSockets["audio"].on("message", (msg) => {
+          const parsed = JSON.parse(msg);
+          socket.emit("signal-from-ai", {
+            target: "audio",
+            signal: parsed.signal
+          });
+        });
+        
+        serverSockets["video"].on("message", (msg) => {
+          const parsed = JSON.parse(msg);
+          socket.emit("signal-from-ai", {
+            target: "video",
+            signal: parsed.signal
+          });
+        });
+
+        // 클라이언트가 연결 완료라고 알림
+        socket.on('peer-connected', ({ target }) => {
+          socketConnected[target] = true;
+          console.log(`${target} 서버와 WebRTC 연결 완료`);
+
+          if (socketConnected['video'] && socketConnected['audio']) {
+            console.log("✅ 클라이언트와 모든 AI 서버 연결 완료. 2초 후 소켓 연결 종료 예정...");
+
+            // 2초 딜레이 후 종료
+            setTimeout(() => {
+              socket.disconnect();
+              // fastapi 소켓도 연결 종료하기 
+              if (serverSockets["video"]) {
+                serverSockets["video"].close();
+              }
+              if (serverSockets["audio"]) {
+                serverSockets["audio"].close();
+              }
+              console.log("🔌 모든 소켓 연결을 종료했습니다.");
+            }, 2000);
+          }
+        });
+
+
+        // 클라이언트에 webrtc 연결 요청 -> WebRTC 연결 시작
+        socket.emit("start-webrtc");
 
       } catch (error) {
         console.log('❌소켓 연결 - 인증 실패:', error.message);
 
         // 소켓 연결 해제
         socket.disconnect();
-        if (videoServerSocket) {
-          videoServerSocket.close();
+        if (serverSockets["video"]) {
+          serverSockets["video"].close();
         }
-        if (audioServerSocket) {
-          audioServerSocket.close();
+        if (serverSockets["audio"]) {
+          serverSockets["audio"].close();
         }
         return;
       }

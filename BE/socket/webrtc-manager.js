@@ -9,12 +9,11 @@ const WebSocket = require('ws');
  */
 class WebRTCManager {
   constructor() {
-    this.socket = null;             // 클라이언트 소켓
-    this.videoServerSocket = null;  // 비디오 서버 웹소켓
-    this.audioServerSocket = null;  // 오디오 서버 웹소켓
-    this.sessionId = null;          // 담당 세션 아이디
-    this.isInitialized = false;     // 초기화 여부
-    this.connectedServers = new Set(); // 연결 완료된 서버 추적
+    this.socket = null;                 // 클라이언트 소켓
+    this.serverSocket = null;           // 서버 웹소켓
+    this.sessionId = null;              // 담당 세션 아이디
+    this.isInitialized = false;         // 초기화 여부
+    this.connectedServers = new Set();  // 연결 완료된 서버 추적
   }
 
   /**
@@ -26,12 +25,11 @@ class WebRTCManager {
    * @returns {Promise<boolean>} 초기화 성공 여부
    * @throws {Error} 초기화에 실패한 경우
    */
-  async initialize(socket, sessionId, videoServerSocket, audioServerSocket) {
+  async initialize(socket, sessionId, serverSocket) {
     try {
       this.socket = socket;
       this.sessionId = sessionId;
-      this.videoServerSocket = videoServerSocket;
-      this.audioServerSocket = audioServerSocket;
+      this.serverSocket = serverSocket;
       this.isInitialized = true;
       
       console.log('✅ WebRTC 시그널링 매니저 초기화 완료');
