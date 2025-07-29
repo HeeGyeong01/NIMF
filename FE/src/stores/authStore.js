@@ -5,7 +5,7 @@ export const useAuthStore = create(
   persist(
     (set) => ({
       isLoggedIn: false,
-      user: null, 
+      user: null,
 
       login: (userData) =>
         set({
@@ -37,9 +37,11 @@ export const useAuthStore = create(
               },
               audio: {
                 category: {
-                  profanity: userData.setting?.audio?.category?.profanity ?? "low",
-                  religious_expression: userData.setting?.audio?.category?.religious_expression ?? false,
-                  political_expression: userData.setting?.audio?.category?.political_expression ?? false,
+                  profanity: userData.setting?.audio?.category?.profanity ?? 'low',
+                  religious_expression:
+                    userData.setting?.audio?.category?.religious_expression ?? false,
+                  political_expression:
+                    userData.setting?.audio?.category?.political_expression ?? false,
                   hate_speech: userData.setting?.audio?.category?.hate_speech ?? false,
                   banned_words: userData.setting?.audio?.category?.banned_words ?? [],
                 },
@@ -56,8 +58,8 @@ export const useAuthStore = create(
       logout: () => set({ isLoggedIn: false, user: null }),
     }),
     {
-      name: 'auth-storage', 
+      name: 'auth-storage',
       getStorage: () => localStorage,
-    }
-  )
+    },
+  ),
 );

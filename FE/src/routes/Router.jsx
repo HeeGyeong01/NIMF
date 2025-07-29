@@ -1,9 +1,9 @@
-import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import Home from '../pages/Home'
-import Studio from '../pages/Studio/Studio'
-import Login from '../pages/Login'
-import Pricing from '../pages/Pricing'
-import Nopage from '../pages/Nopage'
+import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import Home from '../pages/Home';
+import Studio from '../pages/Studio/Studio';
+import Login from '../pages/Login';
+import Pricing from '../pages/Pricing';
+import Nopage from '../pages/Nopage';
 
 export default function Router() {
   return (
@@ -16,5 +16,5 @@ export default function Router() {
         <Route path="*" element={<Nopage />} />
       </Routes>
     </BrowserRouter>
-  )
+  );
 }
