@@ -1,3 +1,8 @@
+// StudioVoiceSettingModal.jsx
+// 스튜디오 음성 현재 설정창 모달
+// Author: Junghyun Park
+// Date: 2025-07-28
+
 import React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/Components/ui/button";

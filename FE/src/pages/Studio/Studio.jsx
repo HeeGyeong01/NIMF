@@ -15,18 +15,22 @@ function Studio() {
   const [logs, setLogs] = useState([]);
   // const { user, isLoggedIn } = useAuthStore();
 
-  useEffect(()=>{
-    // 웹 캠 연결
-    navigator.mediaDevices.getUserMedia({ video:true, audio:false })
-      .then((stream)=>{
-        if (localVideoRef.current) {
-          localVideoRef.current.srcObject = stream;
-        }
-      })
-      .catch((err) => {
-        console.error("웹 캠 스트림 연결 실패:", err);
-      });
-  }, []);
+useEffect(() => {
+  // 웹캠 연결 (30fps 설정)
+  navigator.mediaDevices.getUserMedia({
+    video: { frameRate: { ideal: 30, max: 30 } }, // fps 설정
+    audio: false,
+  })
+    .then((stream) => {
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = stream;
+      }
+    })
+    .catch((err) => {
+      console.error("웹 캠 스트림 연결 실패:", err);
+    });
+}, []);
+
 
   useEffect(() => {
   const interval = setInterval(() => {
@@ -51,10 +55,10 @@ function Studio() {
         <div class="w-full flex items-center justify-center text-center text-xl font-bold text-zinc-500">송출 중인 화면</div>
       </div>
 
-      <div className="flex flex-row w-full h-full gap-x-6 items-center justify-center px-5">
+      <div className="flex flex-row w-full gap-x-6 items-center justify-center px-5">
         {/* 로컬 웹캠 */}
         <div className='relative flex justify-center items-center w-full h-full'>
-          <div className="flex items-center justify-center bg-black w-full h-full max-w-[calc(100vh*16/9)]">
+          <div className=" bg-black w-full h-full max-w-[calc(100vh*16/9)]">
             <video
               ref={localVideoRef}
               autoPlay
@@ -66,7 +70,7 @@ function Studio() {
         </div>
         {/* 송출 영상 */}
         <div className='relative flex justify-center items-center w-full h-full '>
-          <div className="flex items-center justify-center bg-black w-full h-full max-w-[calc(100vh*16/9)]">
+          <div className=" bg-black w-full h-full max-w-[calc(100vh*16/9)]">
             <video
               ref={remoteVideoRef}
               autoPlay

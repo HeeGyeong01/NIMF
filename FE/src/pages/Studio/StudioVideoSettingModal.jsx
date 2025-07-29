@@ -1,3 +1,8 @@
+// StudioVideoSettingModal.jsx
+// 스튜디오 영상 현재 설정창 모달
+// Author: Junghyun Park
+// Date: 2025-07-28
+
 import React from "react";
 import { Badge } from "@/Components/ui/badge";
 import { Button } from "@/Components/ui/button";
@@ -38,7 +43,7 @@ const StudioVideoSettingModal = () => {
     <div className="bg-zinc-800 rounded-xl p-5 flex flex-col gap-3 h-[188px] overflow-y-auto min-w-[240px]">
       {/* 헤더 */}
       <div className="flex flex-row justify-between items-start w-full">
-        <div className="text-white text-base font-semibold">영상 설정값</div>
+        <div className="text-white text-base font-bold">영상 설정값</div>
         <Button
             className="bg-zinc-700 rounded-md px-3 py-1 text-sm font-semibold text-zinc-400 hover:bg-zinc-500 hover:text-zinc-50"
             variant="ghost"
