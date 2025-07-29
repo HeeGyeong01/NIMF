@@ -40,8 +40,6 @@ const createGpuServerSocket = (sessionId, serverUrl) => {
         }))
     });
 
-    
-
     // 웹소켓 연결 해제 이벤트 리스너
     socket.on('close', () => {
         console.log('�� GPU 서버 연결 해제됨');
