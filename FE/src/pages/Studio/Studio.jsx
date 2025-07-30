@@ -108,22 +108,25 @@ function Studio() {
       </div>
 
       {/* 설정, 로그창 */}
-      <div className="flex flex-row items-center justify-start w-full shrink-0 relative gap-3 px-5 py-3">
-        {/* 설정창 */}
-        <div className="flex flex-row gap-3 items-center justify-start w-full relative">
-          {/* 영상 설정창 */}
-          <div className='w-full'>
-            <StudioVideoSettingModal/>
-          </div>
-          {/* 음성 설정창 */}
-          <div className="w-full">
-            <StudioVoiceSettingModal />
-          </div>
-        </div>
+      <div className="flex flex-col lg:flex-row items-center justify-start w-full shrink-0 relative gap-3 pr-2 px-5 py-3">
+        {/* 설정 + 로그 래퍼 */}
+        <div className="py-3 w-full overflow-y-auto" style={{ maxHeight: '240px' }}>
+          <div className="flex flex-col lg:flex-row gap-3 w-full">
+            {/* 설정 그룹 */}
+            <div className="flex flex-row gap-3 w-full lg:w-2/3">
+              <div className="w-full pr-2">
+                <StudioVideoSettingModal />
+              </div>
+              <div className="w-full pr-2">
+                <StudioVoiceSettingModal />
+              </div>
+            </div>
 
-        {/* 로그창 */}
-        <div className="w-full">
-          <StudioLogModal logs={logs} />
+            {/* 로그창 */}
+            <div className="w-full pr-2 lg:w-1/3">
+              <StudioLogModal logs={logs} />
+            </div>
+          </div>
         </div>
       </div>
       <StudioFooter/>
