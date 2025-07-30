@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import clsx from 'clsx';
-import PricingCard from '@/components/PricingCard';
+import PricingCard from '@/pages/Pricing/PricingCard';
 ////////////////////////////////////////////////////////////////////
 //백 완성되면 활성화
 // import axios from "axios"

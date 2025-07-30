@@ -2,7 +2,7 @@ import { Routes, Route } from 'react-router-dom';
 import Header from './components/common/Header';
 import Footer from './components/common/Footer';
 import HomePage from './pages/Home';
-import PricingPage from './pages/Pricing';
+import PricingPage from './pages/Pricing/Pricing';
 import LoginPage from './pages/Login';
 import StudioHeader from './components/common/Studio-Header';
 import Studio from './pages/Studio/Studio';
