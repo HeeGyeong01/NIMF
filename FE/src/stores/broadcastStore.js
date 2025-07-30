@@ -11,7 +11,7 @@ export const useBroadcastStore = create((set) => ({
   toggleLive: () =>
     set((state) => ({
       isLive: !state.isLive,
-      isCameraOn: !state.isLive ? true : false, // 방송 시작 시 카메라 자동 ON, 종료 시 OFF
+      //isCameraOn: !state.isLive ? true : false, // 방송 시작 시 카메라 자동 ON, 종료 시 OFF 뺴말아
     })),
 
   toggleRecording: () => set((state) => ({ isRecording: !state.isRecording })),

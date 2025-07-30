@@ -4,8 +4,8 @@
 // Date: 2025-07-28
 
 import React from 'react';
-import { Badge } from '@/Components/ui/badge';
-import { Button } from '@/Components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 
 const videoSettingData = {
   category: {
