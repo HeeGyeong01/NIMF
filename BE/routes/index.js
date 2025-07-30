@@ -10,7 +10,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const router = express.Router();
 
-const User = require('../models/user');
+const User = require('../models/User');
 
 // --- 기본 라우트 ---
 
@@ -42,7 +42,7 @@ router.post('/test-signup', async (req, res) => {
   try {
     // 요청 데이터 추출
     const { email, name, firstName, lastName, picture, pricing } = req.body;
-    
+
     // 새로운 사용자 생성
     const newUser = new User({
       email,
@@ -52,17 +52,17 @@ router.post('/test-signup', async (req, res) => {
       picture,
       pricing: pricing || 'free' // 기본값 설정
     });
-    
+
     // DB에 저장
     const savedUser = await newUser.save();
-    
+
     // 성공 응답
     res.status(201).json({
       success: true,
       message: '사용자가 성공적으로 생성되었습니다.',
       user: savedUser
     });
-    
+
   } catch (error) {
     // 에러 처리
     if (error.code === 11000) {
