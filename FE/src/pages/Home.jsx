@@ -7,6 +7,15 @@ import { useAuthStore } from '@/stores/authStore';
 import PresetModal from '@/modals/PresetModal';
 import FilteringSettingModal from '@/modals/FilteringSettingModal';
 
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselPrevious,
+  CarouselNext,
+} from '@/components/ui/carousel';
+import { Card, CardContent } from '@/components/ui/card';
+
 function Home() {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuthStore();
@@ -15,18 +24,19 @@ function Home() {
 
   return (
     <div className="w-full relative flex flex-col items-center overflow-hidden pt-[108px] pb-[108px]">
+      {/* 테스트용 버튼 및 모달 열기 */}
       <h1 className="text-4xl text-red-500">Home Page</h1>
       <button onClick={() => navigate('/studio')}>Go to Studio</button>
       <button onClick={() => navigate('/login')}>Go to Login</button>
-      {/* <button onClick={() => navigate('/pricing')}>Go to Pricing</button> */}
       <button onClick={() => setIsPresetOpen(true)}>모달 열기</button>
       <PresetModal isOpen={isPresetOpen} onClose={() => setIsPresetOpen(false)} name="SSAFY" />
       <button onClick={() => setIsFilteringSettingOpen(true)}>filtering setting 열기</button>
       <FilteringSettingModal
         isOpen={isFilteringSettingOpen}
-        onClose={() => setIsFilteringSettingOpen(false)} // 모달 닫는 함수 (모달이 열렸는지 아닌지의 state 값을 반영)
+        onClose={() => setIsFilteringSettingOpen(false)}
         name="SSAFY"
       />
+
       {/* 배경 이미지 */}
       <img
         src={backgroundImg}
@@ -35,7 +45,7 @@ function Home() {
       />
 
       {/* Hero Section */}
-      <div className="w-[1200px] h-[352px] flex flex-col items-center justify-between gap-8">
+      <div className="w-full max-w-[1200px] px-4 h-auto flex flex-col items-center justify-between gap-8">
         <div className="text-3xl font-bold text-neutral-50 text-center">싫은 건 프레임 밖으로!</div>
         <div className="flex flex-col items-center gap-6">
           <div className="text-7xl font-extrabold leading-[72px] text-neutral-50 text-center font-['Orbitron']">
@@ -59,7 +69,7 @@ function Home() {
       </div>
 
       {/* 서비스 지표 섹션 */}
-      <div className="w-[1200px] h-[144px] mt-[108px] flex justify-between items-center">
+      <div className="w-full max-w-[1200px] px-4 mt-[108px] flex flex-wrap gap-y-4 gap-x-4 justify-center md:justify-between">
         {[
           { title: '100M', desc: 'Service Users' },
           { title: '4.75+', desc: 'Rating' },
@@ -68,7 +78,7 @@ function Home() {
         ].map((stat, index) => (
           <div
             key={index}
-            className="flex flex-col items-center justify-center bg-zinc-900/50 rounded-2xl w-[280px] h-full"
+            className="w-[280px] h-[144px] flex flex-col items-center justify-center bg-zinc-900/50 rounded-2xl"
           >
             <div className="text-3xl font-medium text-neutral-50 text-center">{stat.title}</div>
             <div className="text-base font-medium text-zinc-300 text-center">{stat.desc}</div>
@@ -77,20 +87,66 @@ function Home() {
       </div>
 
       {/* 시연 영상 섹션 */}
-      <div className="w-[1200px] h-[746px] mt-[108px] flex flex-col items-start gap-5">
-        <div className="w-96 flex flex-col items-start gap-2">
+      <div className="w-full max-w-[1200px] mt-[108px] flex flex-col items-start gap-5 px-4">
+        <div className="w-full flex flex-col items-start gap-2">
           <div className="text-2xl font-bold text-neutral-400">시연 영상</div>
           <div className="text-base font-normal text-neutral-400">
             실시간 블러. 자동 음소거. 누구보다 빠르게, 누구보다 정확하게. 이게 바로 NIMF입니다.
           </div>
         </div>
-        <div className="w-full h-[675px] bg-zinc-800 relative rounded-xl overflow-hidden flex justify-center items-center">
+        <div className="w-full aspect-[16/9] bg-zinc-800 relative rounded-xl overflow-hidden flex justify-center items-center">
           <img
             src={startIcon}
             alt="재생 버튼"
             className="w-24 h-24 cursor-pointer"
             onClick={() => alert('영상 추가 예정')}
           />
+        </div>
+      </div>
+
+      {/* 설명용 캐러셀 섹션 */}
+      <div className="w-full max-w-[1200px] mt-[108px] flex flex-col items-start gap-5 px-4">
+        <div className="w-full max-w-[1200px] flex flex-col items-start gap-2">
+          <div className="text-2xl font-bold text-neutral-400">NIMF 기능 소개</div>
+          <div className="text-base font-normal text-neutral-400">
+            NIMF의 핵심 기능을 슬라이드를 통해 확인해보세요. 실시간 블러, 금지어 음소거, 로그
+            기록까지!
+          </div>
+        </div>
+        <div className="relative w-full aspect-[2/1] bg-zinc-800 rounded-xl overflow-hidden flex items-center justify-center">
+          <Carousel className="w-full h-full">
+            <CarouselContent className="h-full">
+              {[
+                {
+                  title: '메이플 좋아',
+                  desc: '같이 메이플할사람 구함.',
+                  color: 'bg-red-500',
+                },
+                {
+                  title: '설명2',
+                  desc: '완벽하게 이해했어',
+                  color: 'bg-green-500',
+                },
+                {
+                  title: '설명 3',
+                  desc: '완벽한 설명이었어 초, 물론이지 갈',
+                  color: 'bg-blue-500',
+                },
+              ].map((item, index) => (
+                <CarouselItem key={index} className="flex justify-center items-center">
+                  <Card className={`w-full max-w-[90%] ${item.color} rounded-2xl`}>
+                    <CardContent className="aspect-[16/9] w-full flex flex-col justify-center items-center text-white p-6">
+                      <div className="text-4xl font-bold">{item.title}</div>
+                      <div className="text-lg mt-4 text-center">{item.desc}</div>
+                    </CardContent>
+                  </Card>
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+
+            <CarouselPrevious className="absolute left-4 top-1/2 -translate-y-1/2 z-50 bg-white/20 text-white p-2 rounded-full shadow-lg hover:bg-white/30" />
+            <CarouselNext className="absolute right-4 top-1/2 -translate-y-1/2 z-50 bg-white/20 text-white p-2 rounded-full shadow-lg hover:bg-white/30" />
+          </Carousel>
         </div>
       </div>
     </div>
