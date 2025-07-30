@@ -8,6 +8,8 @@ import { useBroadcastStore } from '@/stores/broadcastStore';
 import StudioVideoSettingModal from '@/pages/studio/StudioVideoSettingModal';
 import StudioVoiceSettingModal from '@/pages/studio/StudioVoiceSettingModal';
 import StudioLogModal from '@/pages/studio/StudioLogModal';
+import StudioHeader from '@/components/common/Studio-Header';
+import StudioFooter from '@/components/common/Studio-Footer';
 // import { useAuthStore } from "@//stores/authStore";
 
 function Studio() {
@@ -68,6 +70,7 @@ function Studio() {
 
   return (
     <div className="bg-zinc-900 flex flex-col gap-0 items-start justify-start relative overflow-hidden">
+      <StudioHeader />
       <div className="flex flex-row w-full gap-x-6 items-center py-3">
         <div className="w-full flex items-center justify-center text-center text-xl font-bold text-zinc-500">
           원본 화면
@@ -80,8 +83,8 @@ function Studio() {
       {/* 비디오 영역 */}
       <div className="flex flex-row w-full gap-x-6 items-center justify-center px-5">
         {/* 로컬 웹캠 */}
-        <div className="relative flex justify-center items-center w-full h-auto">
-          <div className=" bg-black w-full h-full max-w-[calc(100vh*16/9)]">
+        <div className='relative flex justify-center items-center w-full h-auto'>
+          <div className="aspect-video relative flex justify-center items-center bg-black w-full h-full max-w-[calc(100vh*16/9)]">
             <video
               ref={localVideoRef}
               autoPlay
@@ -93,7 +96,7 @@ function Studio() {
         </div>
         {/* 송출 영상 */}
         <div className="relative flex justify-center items-center w-full h-full ">
-          <div className=" bg-black w-full h-full max-w-[calc(100vh*16/9)]">
+          <div className="aspect-video relative flex justify-center items-center bg-black w-full h-full max-w-[calc(100vh*16/9)]">
             <video
               ref={remoteVideoRef}
               autoPlay
@@ -105,24 +108,30 @@ function Studio() {
       </div>
 
       {/* 설정, 로그창 */}
-      <div className="flex flex-row items-center justify-start w-full shrink-0 relative gap-3 px-5 py-3">
+      <div className="flex flex-col lg:flex-row items-center justify-start w-full shrink-0 relative gap-3 pr-2 px-5 py-3">
         {/* 설정창 */}
-        <div className="flex flex-row gap-3 items-center justify-start w-full relative">
-          {/* 영상 설정창 */}
-          <div className="w-full">
-            <StudioVideoSettingModal />
-          </div>
-          {/* 음성 설정창 */}
-          <div className="w-full">
-            <StudioVoiceSettingModal />
-          </div>
-        </div>
+        <div className="py-3 w-full overflow-y-auto" style={{ maxHeight: '240px' }}>
+          <div className="flex flex-col lg:flex-row gap-3 w-full">
+            {/* 설정 그룹 */}
+            <div className="flex flex-row gap-3 w-full lg:w-2/3">
+              {/* 영상 설정 모달 */}
+              <div className="w-full pr-2">
+                <StudioVideoSettingModal />
+              </div>
+              {/* 음성 설정 모달 */}
+              <div className="w-full pr-2">
+                <StudioVoiceSettingModal />
+              </div>
+            </div>
 
-        {/* 로그창 */}
-        <div className="w-full">
-          <StudioLogModal logs={logs} />
+            {/* 로그창 */}
+            <div className="w-full pr-2 lg:w-1/3">
+              <StudioLogModal logs={logs} />
+            </div>
+          </div>
         </div>
       </div>
+      <StudioFooter/>
     </div>
   );
 }

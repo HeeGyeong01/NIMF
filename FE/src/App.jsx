@@ -1,13 +1,11 @@
 import { Routes, Route } from 'react-router-dom';
-import Header from './components/common/Header';
-import Footer from './components/common/Footer';
-import HomePage from './pages/Home';
-import PricingPage from './pages/pricing/Pricing';
-import LoginPage from './pages/Login';
-import StudioHeader from './components/common/Studio-Header';
-import Studio from './pages/studio/Studio';
-import StudioFooter from './components/common/Studio-Footer';
-import Nopage from './pages/Nopage';
+import Header from '@/components/common/Header';
+import Footer from '@/components/common/Footer';
+import HomePage from '@/pages/Home';
+import PricingPage from '@/pages/pricing/Pricing';
+import LoginPage from '@/pages/Login';
+import Studio from '@/pages/studio/Studio';
+import Nopage from '@/pages/Nopage';
 
 function App() {
   return (
@@ -53,9 +51,7 @@ function App() {
         path="/studio/*"
         element={
           <>
-            <StudioHeader />
             <Studio />
-            <StudioFooter />
           </>
         }
       />
