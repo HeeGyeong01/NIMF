@@ -12,7 +12,7 @@ const router = express.Router();
 
 const User = require('../models/User');
 
-// --- 기본 라우트 ---
+// --- 라우트 ---
 
 /**
  * 기본 라우트
@@ -22,6 +22,17 @@ const User = require('../models/User');
 router.get('/', (req, res) => {
   res.json({ message: 'Hello World!' });
 });
+
+
+
+
+
+
+
+
+
+
+
 
 // --- 테스트 라우트 **실제 서비스에는 제외할 것** ---
 

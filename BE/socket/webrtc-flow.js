@@ -33,7 +33,13 @@ function bindWebRTCEvents(socket, serverSockets, socketConnected, sessionId, cle
         setTimeout(() => cleanUp(socket, serverSockets), 2000);
       }
     });
+
+    // TODO: 클라이언트로부터 WebRTC 연결이 종료됨을 전달받음 -> 세션 삭제해야함
+    socket.on("webrtc-disconnected", (data) => {
+      // data에는 세션 아이디 포함 -> 해당 세션 mongodb에서 삭제하기
+    })
   
+    // webrtc 연결 시작 이벤트 전달
     socket.emit("start-webrtc");
   }
   

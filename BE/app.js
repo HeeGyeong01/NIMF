@@ -8,6 +8,7 @@
 // --- 의존성 require ---
 const express = require('express');
 const routes = require('./routes');
+const authRoutes = require('./routes/auth');
 
 // --- Express 애플리케이션 설정 ---
 
@@ -36,6 +37,7 @@ app.use(express.json());
 
 // 라우트 설정
 app.use('/', routes);
+app.use('/auth', authRoutes);
 
 
 // --- 모듈 export ---
