@@ -109,16 +109,20 @@ function Studio() {
 
       {/* 설정, 로그창 */}
       <div className="flex flex-col lg:flex-row items-center justify-start w-full shrink-0 relative gap-3 pr-2 px-5 py-3">
-        {/* 설정창 */}
-        <div className="py-3 w-full overflow-y-auto" style={{ maxHeight: '240px' }}>
+        <div
+          className="
+            py-3 w-full
+            overflow-y-auto max-h-[200px]
+            [@media(min-height:700px)]:max-h-none
+            [@media(min-height:700px)]:overflow-visible
+          "
+        >
           <div className="flex flex-col lg:flex-row gap-3 w-full">
             {/* 설정 그룹 */}
             <div className="flex flex-row gap-3 w-full lg:w-2/3">
-              {/* 영상 설정 모달 */}
               <div className="w-full pr-2">
                 <StudioVideoSettingModal />
               </div>
-              {/* 음성 설정 모달 */}
               <div className="w-full pr-2">
                 <StudioVoiceSettingModal />
               </div>
