@@ -4,9 +4,9 @@
 // Date: 2025-07-25
 
 import React from 'react';
-import GoogleLogo from '@/assets/logos/google_logo_login';
-import KakaoTalkLogo from '@/assets/logos/KakaoTalk_logo_login';
-import NaverLogo from '@/assets/logos/naver_logo_login';
+import GoogleLogo from '@/assets/logos/google_logo_login.svg';
+import KakaoTalkLogo from '@/assets/logos/KakaoTalk_logo_login.svg';
+import NaverLogo from '@/assets/logos/naver_logo_login.svg';
 
 const Login = () => {
   return (
