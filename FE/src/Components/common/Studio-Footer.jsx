@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBroadcastStore } from '@/stores/broadcastStore';
-import cameraOnIcon from '../../assets/Icons/camera-on.svg';
-import cameraOffIcon from '../../assets/Icons/camera-off.svg';
-import micOnIcon from '../../assets/Icons/mic-on.svg';
-import micOffIcon from '../../assets/Icons/mic-off.svg';
+import cameraOnIcon from '@/assets/Icons/camera-on.svg';
+import cameraOffIcon from '@/assets/Icons/camera-off.svg';
+import micOnIcon from '@/assets/Icons/mic-on.svg';
+import micOffIcon from '@/assets/Icons/mic-off.svg';
 
 export default function StudioFooter() {
   // Zustand 상태
