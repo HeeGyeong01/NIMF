@@ -1,10 +1,10 @@
 import React, {useState} from 'react';
 // import useSettingStore from '@/stores/settingStore'; // store import
 
-import { Switch } from '@/Components/ui/switch';
-import { Button } from '@/Components/ui/button';
-import XIcon from '@/assets/Icons/x.svg?react';
-import InfoCircle from '@/assets/Icons/info-circle.svg?react';
+import { Switch } from '@/components/ui/switch';
+import { Button } from '@/components/ui/button';
+import XIcon from '@/assets/icons/x.svg?react';
+import InfoCircle from '@/assets/icons/info-circle.svg?react';
 
 function FilteringSettingModal({ isOpen, onClose, name }) {
   if (!isOpen) return null

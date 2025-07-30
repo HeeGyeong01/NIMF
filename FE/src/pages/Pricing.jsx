@@ -1,14 +1,14 @@
 import { useEffect } from "react";
 import clsx from "clsx";
-import PricingCard from "../Components/PricingCard";
+import PricingCard from "../components/PricingCard";
 ////////////////////////////////////////////////////////////////////
 //백 완성되면 활성화
 // import axios from "axios"
 ///////////////////////////////////////////////////////////////////
 import { useAuthStore } from "@/stores/authStore";
 import { useNavigate } from "react-router-dom";
-import CheckIcon from "@/assets/Icons/check.svg?react";
-import XIcon from "@/assets/Icons/x.svg?react";
+import CheckIcon from "@/assets/icons/check.svg?react";
+import XIcon from "@/assets/icons/x.svg?react";
 
 const iconStyle = "w-4 h-4 mr-2";
 

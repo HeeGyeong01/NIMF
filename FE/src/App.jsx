@@ -1,12 +1,12 @@
 import { Routes, Route } from "react-router-dom";
-import Header from "./Components/common/Header";
-import Footer from "./Components/common/Footer";
+import Header from "./components/common/Header";
+import Footer from "./components/common/Footer";
 import HomePage from "./pages/Home";
 import PricingPage from "./pages/Pricing";
 import LoginPage from "./pages/Login";
-import StudioHeader from "./Components/common/Studio-Header";
+import StudioHeader from "./components/common/Studio-Header";
 import Studio from "./pages/Studio/Studio";
-import StudioFooter from "./Components/common/Studio-Footer";
+import StudioFooter from "./components/common/Studio-Footer";
 import Nopage from "./pages/Nopage";
 
 function App() {
