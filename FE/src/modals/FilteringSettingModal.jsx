@@ -1,20 +1,19 @@
 import React, {useState} from 'react';
-// import useSettingStore from '@/stores/settingStore'; // store import
+import useSettingStore from '@/stores/settingStore'; // store import
 
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
-import XIcon from '@/assets/Icons/x.svg?react';
-import InfoCircle from '@/assets/Icons/info-circle.svg?react';
+import XIcon from '@/assets/icons/x.svg?react';
+import InfoCircle from '@/assets/icons/info-circle.svg?react';
 
 function FilteringSettingModal({ isOpen, onClose, name }) {
-  if (!isOpen) return null
-
   // preset 값 상태관리
-  // const { settings, setSettings, updateSetting } = useSettingStore()  
-
   const stopPropagation = (e) => e.stopPropagation() // 버블링 방지
+  const { settings, setSettings, updateSetting } = useSettingStore()  
   const [selected, setSelected] = useState('mild')  // 선택된 preset 상태관리
-
+  
+  if (!isOpen) return null
+  
   return (
     <div
       className="fixed inset-0 z-50 bg-zinc-900/90 flex items-center justify-center"

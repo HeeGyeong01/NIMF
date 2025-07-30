@@ -5,7 +5,7 @@
 
 import React from 'react';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/Components/ui/button';
+import { Button } from '@/components/ui/button';
 
 const voiceSettingData = {
   category: {
