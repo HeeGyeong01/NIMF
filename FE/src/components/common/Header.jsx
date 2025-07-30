@@ -1,127 +1,168 @@
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
 import profileIcon from '@/assets/icons/profile.svg';
 
-//////////////////////////////////////////////////////////////////////////////////
-// 임시로 회원가입 버튼 -> 로그인 기능으로 변경 // 추후 회원가입 페이지 구현 후 수정 필요
-// 임시로 프로필 이미지 클릭 -> 로그아웃 기능으로 변경 // 추후 프로필 페이지 구현 후 수정 필요
-//////////////////////////////////////////////////////////////////////////////////
-
 export default function Header() {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuthStore();
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const handleLogout = () => {
+    useAuthStore.getState().logout();
+    alert('로그아웃 되었습니다.');
+  };
+
+  const handleFakeLogin = () => {
+    useAuthStore.getState().login({
+      user_id: 'test_user',
+      name: '홍길동',
+      first_name: '홍',
+      last_name: '길동',
+      picture: '',
+      pricing: 'free',
+      access_token: 'test_token',
+      expires_in: 3600,
+      setting: {
+        video: {
+          category: {
+            smoke: false,
+            drink: false,
+            sharp_objects: false,
+            flammables: false,
+            firearms: false,
+            exposure: false,
+          },
+          action: {
+            filtering: false,
+            alert: false,
+            logging: false,
+          },
+        },
+        audio: {
+          category: {
+            profanity: 'low',
+            religious_expression: false,
+            political_expression: false,
+            hate_speech: false,
+            banned_words: [],
+          },
+          action: {
+            filtering: false,
+            alert: false,
+            logging: false,
+          },
+        },
+      },
+    });
+    alert('로그인 되었습니다.');
+  };
 
   return (
-    <div className="w-full h-16 bg-zinc-900 flex justify-center">
-      <div className="w-full max-w-screen-xl px-8 flex justify-between items-center">
+    <header className="w-full bg-zinc-900">
+      <div className="max-w-screen-xl mx-auto px-4 sm:px-6 md:px-8 h-16 flex justify-between items-center">
         {/* 로고 */}
         <div
-          className="text-emerald-400 text-3xl font-black cursor-pointer"
+          className="text-emerald-400 text-2xl sm:text-3xl font-black cursor-pointer"
           onClick={() => navigate('/')}
         >
           NIMF
         </div>
 
-        {/* 오른쪽 메뉴 */}
-        {isLoggedIn ? (
-          <div className="flex items-center gap-5">
-            {/* PRICING 버튼 */}
-            <div
-              className="px-4 py-2 rounded-full outline outline-1 outline-offset-[-1px] outline-emerald-400 flex items-center gap-2.5 cursor-pointer"
-              onClick={() => navigate('/pricing')}
-            >
-              <div className="text-emerald-400 text-base font-semibold leading-normal">PRICING</div>
-            </div>
+        {/* 모바일 햄버거 버튼 */}
+        <button
+          className="sm:hidden text-white focus:outline-none"
+          onClick={() => setMenuOpen(!menuOpen)}
+        >
+          ☰
+        </button>
 
-            {/* 프로필 (로그아웃 처리) */}
+        {/* 데스크탑 메뉴 */}
+        <div className="hidden sm:flex items-center gap-4">
+          <div
+            className="px-4 py-2 rounded-full outline outline-1 outline-offset-[-1px] outline-emerald-400 flex items-center gap-2.5 cursor-pointer"
+            onClick={() => navigate('/pricing')}
+          >
+            <div className="text-emerald-400 text-base font-semibold">PRICING</div>
+          </div>
+
+          {isLoggedIn ? (
             <div
               className="w-10 h-10 relative bg-emerald-600 rounded-full overflow-hidden cursor-pointer"
-              onClick={() => {
-                useAuthStore.getState().logout();
-                alert('로그아웃 되었습니다.');
-              }}
+              onClick={handleLogout}
             >
               <img
-                className="w-7 h-7 left-[34px] top-[37px] absolute origin-top-left rotate-180"
+                className="w-7 h-7 absolute left-1.5 top-1.5 rotate-180"
                 src={profileIcon}
                 alt="프로필"
               />
             </div>
-          </div>
-        ) : (
-          <div className="flex items-center gap-5">
-            {/* PRICING 버튼 */}
-            <div
-              className="px-4 py-2 rounded-full outline outline-1 outline-offset-[-1px] outline-emerald-400 flex items-center gap-2.5 cursor-pointer"
-              onClick={() => navigate('/pricing')}
-            >
-              <div className="text-emerald-400 text-base font-semibold leading-normal">PRICING</div>
-            </div>
-
-            {/* 로그인 & 회원가입 */}
-            <div className="flex items-center gap-2">
-              {/* 로그인 */}
+          ) : (
+            <>
               <div
-                className="px-4 py-2 bg-zinc-700 rounded-lg flex items-center gap-2.5 cursor-pointer"
+                className="px-4 py-2 bg-zinc-700 rounded-lg text-white font-semibold cursor-pointer"
                 onClick={() => navigate('/login')}
               >
-                <div className="text-neutral-50 text-base font-semibold leading-normal">로그인</div>
+                로그인
               </div>
-
-              {/* 회원가입(임시 로그인 처리) */}
               <div
-                className="px-4 py-2 bg-neutral-50 rounded-lg flex items-center gap-2.5 cursor-pointer"
+                className="px-4 py-2 bg-white rounded-lg text-zinc-900 font-semibold cursor-pointer"
+                onClick={handleFakeLogin}
+              >
+                회원가입
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* 모바일 메뉴 */}
+      {menuOpen && (
+        <div className="sm:hidden px-4 py-4 bg-zinc-800 flex flex-col gap-3 items-start">
+          <div
+            className="text-emerald-400 font-semibold cursor-pointer"
+            onClick={() => {
+              navigate('/pricing');
+              setMenuOpen(false);
+            }}
+          >
+            PRICING
+          </div>
+
+          {isLoggedIn ? (
+            <div
+              className="text-red-300 font-semibold cursor-pointer"
+              onClick={() => {
+                handleLogout();
+                setMenuOpen(false);
+              }}
+            >
+              로그아웃
+            </div>
+          ) : (
+            <>
+              <div
+                className="text-white font-semibold cursor-pointer"
                 onClick={() => {
-                  useAuthStore.getState().login({
-                    user_id: 'test_user',
-                    name: '홍길동',
-                    first_name: '홍',
-                    last_name: '길동',
-                    picture: '',
-                    pricing: 'free',
-                    access_token: 'test_token',
-                    expires_in: 3600,
-                    setting: {
-                      video: {
-                        category: {
-                          smoke: false,
-                          drink: false,
-                          sharp_objects: false,
-                          flammables: false,
-                          firearms: false,
-                          exposure: false,
-                        },
-                        action: {
-                          filtering: false,
-                          alert: false,
-                          logging: false,
-                        },
-                      },
-                      audio: {
-                        category: {
-                          profanity: 'low',
-                          religious_expression: false,
-                          political_expression: false,
-                          hate_speech: false,
-                          banned_words: [],
-                        },
-                        action: {
-                          filtering: false,
-                          alert: false,
-                          logging: false,
-                        },
-                      },
-                    },
-                  });
-                  alert('로그인 되었습니다.');
+                  navigate('/login');
+                  setMenuOpen(false);
                 }}
               >
-                <div className="text-zinc-900 text-base font-semibold leading-normal">회원가입</div>
+                로그인
               </div>
-            </div>
-          </div>
-        )}
-      </div>
-    </div>
+              <div
+                className="text-white font-semibold cursor-pointer"
+                onClick={() => {
+                  handleFakeLogin();
+                  setMenuOpen(false);
+                }}
+              >
+                회원가입
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </header>
   );
 }
