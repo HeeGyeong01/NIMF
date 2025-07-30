@@ -31,4 +31,4 @@ EXPOSE 3000
 
 # 애플리케이션 시작
 USER nodejs
-CMD ["serve", "-s", "dist", "-p", "${PORT:-3000}"]
+CMD ["serve", "-s", "dist", "--listen", "3000"]
