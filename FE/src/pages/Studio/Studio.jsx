@@ -5,9 +5,9 @@
 
 import React, { useRef, useEffect, useState } from 'react';
 import { useBroadcastStore } from '@/stores/broadcastStore';
-import StudioVideoSettingModal from '@/pages/Studio/StudioVideoSettingModal';
-import StudioVoiceSettingModal from '@/pages/Studio/StudioVoiceSettingModal';
-import StudioLogModal from '@/pages/Studio/StudioLogModal';
+import StudioVideoSettingModal from '@/pages/studio/StudioVideoSettingModal';
+import StudioVoiceSettingModal from '@/pages/studio/StudioVoiceSettingModal';
+import StudioLogModal from '@/pages/studio/StudioLogModal';
 // import { useAuthStore } from "@//stores/authStore";
 
 function Studio() {
