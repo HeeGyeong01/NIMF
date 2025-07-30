@@ -2,7 +2,7 @@ import { useNavigate } from 'react-router-dom';
 import YouTubeLogo from '@/assets/logos/YouTube_logo.svg';
 import TwitchLogo from '@/assets/logos/Twitch_logo.svg';
 import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
-import profileIcon from '@/assets/Icons/profile.svg';
+import profileIcon from '@/assets/icons/profile.svg';
 
 export default function StudioHeader() {
   const navigate = useNavigate();

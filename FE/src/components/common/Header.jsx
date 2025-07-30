@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
-import profileIcon from '@/assets/Icons/profile.svg';
+import profileIcon from '@/assets/icons/profile.svg';
 
 //////////////////////////////////////////////////////////////////////////////////
 // 임시로 회원가입 버튼 -> 로그인 기능으로 변경 // 추후 회원가입 페이지 구현 후 수정 필요
