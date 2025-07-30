@@ -29,6 +29,7 @@ const actionLabels = {
 const categoryLabels = {
   profanity: '욕설',
   hate_speech: '혐오발언',
+  banned_words: '금지어',
 };
 
 const levelBadgeText = {
@@ -67,9 +68,13 @@ const StudioVoiceSettingModal = () => {
         <div className="text-xs font-semibold text-zinc-500">현재 필터링</div>
         <div className="flex flex-row flex-wrap gap-x-4 gap-y-2 w-full">
           {Object.entries(voiceSettingData.category).map(([key, value]) => {
-            if (key === 'banned_words') return null;
-
             const label = categoryLabels[key] ?? key;
+
+            if (key === 'banned_words') {
+              const status = Array.isArray(value) && value.length > 0 ? 'on' : 'off';
+              return <SettingItem key={key} label={label} status={status} />;
+            }
+
             const isBoolean = typeof value === 'boolean';
             const status = isBoolean ? (value ? 'on' : 'off') : 'on';
             const badge2 = !isBoolean ? levelBadgeText[value] : undefined;

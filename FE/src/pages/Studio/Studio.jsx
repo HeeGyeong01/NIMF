@@ -8,6 +8,8 @@ import { useBroadcastStore } from '@/stores/broadcastStore';
 import StudioVideoSettingModal from '@/pages/studio/StudioVideoSettingModal';
 import StudioVoiceSettingModal from '@/pages/studio/StudioVoiceSettingModal';
 import StudioLogModal from '@/pages/studio/StudioLogModal';
+import StudioHeader from '@/components/common/Studio-Header';
+import StudioFooter from '@/components/common/Studio-Footer';
 // import { useAuthStore } from "@//stores/authStore";
 
 function Studio() {
@@ -68,7 +70,7 @@ function Studio() {
 
   return (
     <div className="bg-zinc-900 flex flex-col gap-0 items-start justify-start relative overflow-hidden">
-
+      <StudioHeader />
       <div className="flex flex-row w-full gap-x-6 items-center py-3">
         <div className="w-full flex items-center justify-center text-center text-xl font-bold text-zinc-500">
           원본 화면
@@ -82,7 +84,7 @@ function Studio() {
       <div className="flex flex-row w-full gap-x-6 items-center justify-center px-5">
         {/* 로컬 웹캠 */}
         <div className='relative flex justify-center items-center w-full h-auto'>
-          <div className=" bg-black w-full h-full max-w-[calc(100vh*16/9)]">
+          <div className="aspect-video relative flex justify-center items-center bg-black w-full h-full max-w-[calc(100vh*16/9)]">
             <video
               ref={localVideoRef}
               autoPlay
@@ -94,7 +96,7 @@ function Studio() {
         </div>
         {/* 송출 영상 */}
         <div className="relative flex justify-center items-center w-full h-full ">
-          <div className=" bg-black w-full h-full max-w-[calc(100vh*16/9)]">
+          <div className="aspect-video relative flex justify-center items-center bg-black w-full h-full max-w-[calc(100vh*16/9)]">
             <video
               ref={remoteVideoRef}
               autoPlay
@@ -124,6 +126,7 @@ function Studio() {
           <StudioLogModal logs={logs} />
         </div>
       </div>
+      <StudioFooter/>
     </div>
   );
 }
