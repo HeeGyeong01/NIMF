@@ -3,9 +3,9 @@
 // Author: Junghyun Park
 // Date: 2025-07-28
 
-import React from 'react';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import React from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 
 const voiceSettingData = {
   category: {
