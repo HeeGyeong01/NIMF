@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate } from 'react-router-dom';
 
 function Nopage() {
   const navigate = useNavigate();
@@ -25,7 +25,7 @@ function Nopage() {
             이전 페이지로
           </button>
           <button
-            onClick={() => navigate("/")}
+            onClick={() => navigate('/')}
             className="bg-emerald-500 text-white text-sm font-semibold py-2 px-6 rounded-lg hover:bg-emerald-400 transition"
           >
             메인으로 이동

@@ -3,10 +3,10 @@
 // Author: Junghyun Park
 // Date: 2025-07-28
 
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef } from 'react';
 
 const formatMessage = (type, category, detail) => {
-  if (type === "video") {
+  if (type === 'video') {
     return (
       <>
         <span className="font-semibold">{category}</span>
@@ -27,27 +27,28 @@ const formatMessage = (type, category, detail) => {
 const StudioLogModal = () => {
   const containerRef = useRef(null);
   const logs = [
-    { type: "video", category: "날카로운 도구", detail: "칼", time: "00:00:24" },
-    { type: "voice", category: "욕설", detail: null, time: "00:15:24" },
-    { type: "video", category: "흡연", detail: null, time: "00:30:00" },
+    { type: 'video', category: '날카로운 도구', detail: '칼', time: '00:00:24' },
+    { type: 'voice', category: '욕설', detail: null, time: '00:15:24' },
+    { type: 'video', category: '흡연', detail: null, time: '00:30:00' },
   ];
 
-
   // 로그가 추가될 때마다 스크롤 맨 아래로 이동
-  useEffect(() => {
-    if (containerRef.current) {
-      containerRef.current.scrollTop = 0;
-    }
-  }, [logs]);
+  useEffect(
+    () => {
+      if (containerRef.current) {
+        containerRef.current.scrollTop = 0;
+      }
+    },
+    [
+      /*logs*/
+    ],
+  );
 
   return (
     <div className="bg-zinc-800 rounded-xl p-5 h-[188px] relative flex-1 overflow-hidden">
-      <div
-        ref={containerRef}
-        className="overflow-y-auto h-full pr-2 space-y-2"
-      >
+      <div ref={containerRef} className="overflow-y-auto h-full pr-2 space-y-2">
         {[...logs].reverse().map((log, idx) => (
-          <LogItem key={idx} {...log} highlight={idx === 0}/>
+          <LogItem key={idx} {...log} highlight={idx === 0} />
         ))}
       </div>
     </div>
@@ -55,15 +56,13 @@ const StudioLogModal = () => {
 };
 
 const LogItem = ({ type, category, detail, time, highlight }) => {
-  const typeLabel = type === "voice" ? "음성" : "영상";
+  const typeLabel = type === 'voice' ? '음성' : '영상';
   const message = formatMessage(type, category, detail);
 
   return (
     <div
       className={`rounded-lg px-5 ${
-        highlight
-          ? "py-4 bg-zinc-900 border border-emerald-400"
-          : "py-1.5 bg-transparent"
+        highlight ? 'py-4 bg-zinc-900 border border-emerald-400' : 'py-1.5 bg-transparent'
       } flex flex-row justify-between items-center w-full`}
     >
       <div className="flex flex-row items-center gap-2">
@@ -76,7 +75,9 @@ const LogItem = ({ type, category, detail, time, highlight }) => {
             {typeLabel}
           </span>
         )}
-        <div className={`${highlight ? "text-white text-sm" : "text-zinc-400 text-sm font-semibold"}`}>
+        <div
+          className={`${highlight ? 'text-white text-sm' : 'text-zinc-400 text-sm font-semibold'}`}
+        >
           {message}
         </div>
       </div>
@@ -84,7 +85,7 @@ const LogItem = ({ type, category, detail, time, highlight }) => {
       <div className="flex items-center text-sm">
         <span
           className={`${
-            highlight ? "text-white font-bold text-sm" : "text-zinc-400 font-semibold text-sm"
+            highlight ? 'text-white font-bold text-sm' : 'text-zinc-400 font-semibold text-sm'
           }`}
         >
           {time}
@@ -93,7 +94,5 @@ const LogItem = ({ type, category, detail, time, highlight }) => {
     </div>
   );
 };
-
-
 
 export default StudioLogModal;

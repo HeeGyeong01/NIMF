@@ -4,9 +4,10 @@
 // Date: 2025-07-28
 
 import React, { useRef, useEffect, useState } from 'react';
-import StudioVideoSettingModal from '@/pages/Studio/StudioVideoSettingModal';
-import StudioVoiceSettingModal from '@/pages/Studio/StudioVoiceSettingModal';
-import StudioLogModal from '@/pages/Studio/StudioLogModal';
+import { useBroadcastStore } from '@/stores/broadcastStore';
+import StudioVideoSettingModal from '@/pages/studio/StudioVideoSettingModal';
+import StudioVoiceSettingModal from '@/pages/studio/StudioVoiceSettingModal';
+import StudioLogModal from '@/pages/studio/StudioLogModal';
 // import { useAuthStore } from "@//stores/authStore";
 
 function Studio() {
@@ -15,49 +16,72 @@ function Studio() {
   const [logs, setLogs] = useState([]);
   // const { user, isLoggedIn } = useAuthStore();
 
-useEffect(() => {
-  // 웹캠 연결 (30fps 설정)
-  navigator.mediaDevices.getUserMedia({
-    video: { frameRate: { ideal: 30, max: 30 } }, // fps 설정
-    audio: false,
-  })
-    .then((stream) => {
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = stream;
-      }
-    })
-    .catch((err) => {
-      console.error("웹 캠 스트림 연결 실패:", err);
-    });
-}, []);
-
+  const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
 
   useEffect(() => {
-  const interval = setInterval(() => {
-    setLogs((prevLogs) => [
-      ...prevLogs,
-      {
-        type: "영상",
-        message: "날카로운 도구 (칼) 이 감지되었습니다.",
-        time: new Date().toLocaleTimeString(),
-      },
-    ]);
-  }, 3000); // 3초마다 로그 추가, 테스트용
+    // 캠 상태가 바뀔 때마다 스트림 ON/OFF 처리
+    let stream;
 
-  return () => clearInterval(interval);
-}, []);
+    if (isCameraOn) {
+      // 웹캠 연결 (30fps 설정)
+      navigator.mediaDevices
+        .getUserMedia({
+          video: { frameRate: { ideal: 30, max: 30 } }, // fps 설정
+          audio: false,
+        })
+        .then((mediaStream) => {
+          stream = mediaStream;
+          if (localVideoRef.current) {
+            localVideoRef.current.srcObject = stream;
+          }
+        })
+        .catch((err) => {
+          console.error('웹 캠 스트림 연결 실패:', err);
+        });
+    } else {
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = null;
+      }
+    }
+
+    return () => {
+      if (stream) {
+        stream.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, [isCameraOn]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setLogs((prevLogs) => [
+        ...prevLogs,
+        {
+          type: '영상',
+          message: '날카로운 도구 (칼) 이 감지되었습니다.',
+          time: new Date().toLocaleTimeString(),
+        },
+      ]);
+    }, 3000); // 3초마다 로그 추가, 테스트용
+
+    return () => clearInterval(interval);
+  }, []);
 
   return (
-    <div className="bg-zinc-900 flex flex-col gap-0 items-start justify-start h-[940px] relative overflow-hidden">
+    <div className="bg-zinc-900 flex flex-col gap-0 items-start justify-start relative overflow-hidden">
 
       <div className="flex flex-row w-full gap-x-6 items-center py-3">
-        <div class="w-full flex items-center justify-center text-center text-xl font-bold text-zinc-500">원본 화면</div>
-        <div class="w-full flex items-center justify-center text-center text-xl font-bold text-zinc-500">송출 중인 화면</div>
+        <div className="w-full flex items-center justify-center text-center text-xl font-bold text-zinc-500">
+          원본 화면
+        </div>
+        <div className="w-full flex items-center justify-center text-center text-xl font-bold text-zinc-500">
+          송출 중인 화면
+        </div>
       </div>
 
+      {/* 비디오 영역 */}
       <div className="flex flex-row w-full gap-x-6 items-center justify-center px-5">
         {/* 로컬 웹캠 */}
-        <div className='relative flex justify-center items-center w-full h-full'>
+        <div className='relative flex justify-center items-center w-full h-auto'>
           <div className=" bg-black w-full h-full max-w-[calc(100vh*16/9)]">
             <video
               ref={localVideoRef}
@@ -69,7 +93,7 @@ useEffect(() => {
           </div>
         </div>
         {/* 송출 영상 */}
-        <div className='relative flex justify-center items-center w-full h-full '>
+        <div className="relative flex justify-center items-center w-full h-full ">
           <div className=" bg-black w-full h-full max-w-[calc(100vh*16/9)]">
             <video
               ref={remoteVideoRef}
@@ -86,24 +110,22 @@ useEffect(() => {
         {/* 설정창 */}
         <div className="flex flex-row gap-3 items-center justify-start w-full relative">
           {/* 영상 설정창 */}
-          <div className='w-full h-screen'>
+          <div className='w-full'>
             <StudioVideoSettingModal/>
           </div>
           {/* 음성 설정창 */}
-          <div className="w-full h-screen">
+          <div className="w-full">
             <StudioVoiceSettingModal />
           </div>
         </div>
 
         {/* 로그창 */}
-        <div className="w-full h-screen">
+        <div className="w-full">
           <StudioLogModal logs={logs} />
         </div>
       </div>
-      
     </div>
-
-  )
+  );
 }
 
 export default Studio;
