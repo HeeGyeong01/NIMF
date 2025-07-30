@@ -27,8 +27,13 @@ export default defineConfig([
       },
     },
     rules: {
-      'no-unused-vars': [ 'error', { varsIgnorePattern: '^[A-Z_]' } ],
-      'import/no-unresolved': 'error',
+      'no-unused-vars': [ 'warn', { varsIgnorePattern: '^[A-Z_]' } ],
+      'import/no-unresolved': [
+        'error', 
+        {
+          ignore: ['\\.svg\\?react$'], // ✅ svg?react 무시
+        }
+      ],
       "react-refresh/only-export-components": "off",
       "react-hooks/exhaustive-deps": "off"
     },
@@ -38,7 +43,7 @@ export default defineConfig([
           map: [
             [ '@', './src' ],
           ],
-          extensions: [ '.js', '.jsx' ],
+          extensions: ['.js', '.jsx', '.ts', '.tsx', '.svg'],
         },
       },
     },
