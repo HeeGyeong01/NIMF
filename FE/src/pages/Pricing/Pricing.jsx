@@ -16,56 +16,6 @@ function Pricing() {
   const { user, isLoggedIn } = useAuthStore();
   const navigate = useNavigate();
 
-  //////////////////////////////////////////////////////////////////////
-  // 테스트용 강제 로그인 상태 설정
-  useEffect(() => {
-    useAuthStore.setState({
-      isLoggedIn: true,
-      user: {
-        user_id: 'test_user',
-        name: '홍길동',
-        first_name: '홍',
-        last_name: '길동',
-        picture: '',
-        pricing: 'pro',
-        access_token: 'test_token',
-        expires_in: 3600,
-        setting: {
-          video: {
-            category: {
-              smoke: false,
-              drink: false,
-              sharp_objects: false,
-              flammables: false,
-              firearms: false,
-              exposure: false,
-            },
-            action: {
-              filtering: false,
-              alert: false,
-              logging: false,
-            },
-          },
-          audio: {
-            category: {
-              profanity: 'low',
-              religious_expression: false,
-              political_expression: false,
-              hate_speech: false,
-              banned_words: [],
-            },
-            action: {
-              filtering: false,
-              alert: false,
-              logging: false,
-            },
-          },
-        },
-      },
-    });
-  }, []);
-  //////////////////////////////////////////////////////////////////////
-
   const updateUserPlan = async (newPlan) => {
     console.log('플랜 변경 시도:', newPlan);
 
