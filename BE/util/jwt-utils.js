@@ -17,6 +17,7 @@ const JWT_SECRET = process.env.JWT_SECRET;
  * @param {string} payload.userId - 사용자 ID
  * @param {string} payload.email - 사용자 이메일
  * @param {string} payload.name - 사용자 이름
+ * @param {string} payload.picture - 사용자 프로필 이미지
  * @param {Object} options - 토큰 옵션
  * @param {string} options.expiresIn - 토큰 만료 시간 (기본값: '24h')
  * @param {string} options.algorithm - 암호화 알고리즘 (기본값: 'HS256')

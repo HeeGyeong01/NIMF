@@ -68,7 +68,6 @@ function Studio() {
 
   return (
     <div className="bg-zinc-900 flex flex-col gap-0 items-start justify-start relative overflow-hidden">
-
       <div className="flex flex-row w-full gap-x-6 items-center py-3">
         <div className="w-full flex items-center justify-center text-center text-xl font-bold text-zinc-500">
           원본 화면
@@ -81,7 +80,7 @@ function Studio() {
       {/* 비디오 영역 */}
       <div className="flex flex-row w-full gap-x-6 items-center justify-center px-5">
         {/* 로컬 웹캠 */}
-        <div className='relative flex justify-center items-center w-full h-auto'>
+        <div className="relative flex justify-center items-center w-full h-auto">
           <div className=" bg-black w-full h-full max-w-[calc(100vh*16/9)]">
             <video
               ref={localVideoRef}
@@ -110,8 +109,8 @@ function Studio() {
         {/* 설정창 */}
         <div className="flex flex-row gap-3 items-center justify-start w-full relative">
           {/* 영상 설정창 */}
-          <div className='w-full'>
-            <StudioVideoSettingModal/>
+          <div className="w-full">
+            <StudioVideoSettingModal />
           </div>
           {/* 음성 설정창 */}
           <div className="w-full">

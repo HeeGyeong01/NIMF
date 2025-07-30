@@ -19,6 +19,8 @@ const mongoose = require('mongoose');
 const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   name: { type: String },
+  provider: { type: String },
+  providerId: { type: String },
   firstName: { type: String },
   lastName: { type: String },
   picture: { type: String },
@@ -62,14 +64,20 @@ const userSchema = new mongoose.Schema({
   lastLoginAt: { type: Date },
   isActive: { type: Boolean, default: true },
   isEmailVerified: { type: Boolean, default: false }
+}, {
+  timestamps: true
 });
 
 
-// 저장 전 updatedAt 자동 갱신 미들웨어
-userSchema.pre('save', function (next) {
-  this.updatedAt = new Date();
-  next();
+// provider, providerId 복합 유니크 인덱스 설정
+userSchema.index({
+  provider: 1,
+  providerId: 1       
+}, {
+  unique: true,
+  sparse: true,
 });
+
 
 /**
  * User 모델
