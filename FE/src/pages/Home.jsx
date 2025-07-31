@@ -63,9 +63,9 @@ function Home() {
             NIMF와 함께 걱정 없이 방송하세요!
           </div>
         </div>
-        <div className="px-7 py-3.5 bg-neutral-50 rounded-[99px] inline-flex justify-center items-center gap-2.5">
+        <div className="px-5 py-2.5 bg-neutral-50 rounded-full inline-flex justify-center items-center gap-2">
           <div
-            className="justify-start text-zinc-900 text-2xl font-extrabold leading-loose hover:cursor-pointer"
+            className="text-zinc-900 text-base font-semibold leading-normal cursor-pointer"
             onClick={() => navigate(isLoggedIn ? '/pricing' : '/login')}
           >
             사용하러 가기
