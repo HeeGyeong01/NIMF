@@ -26,7 +26,8 @@ router.get('/login', (req, res) => {
     switch (provider) {
         case 'google':
             console.log("provider : google");
-            return res.redirect('/auth/google');
+            const baseUrl = `${req.protocol}://${req.get('host')}`;
+            return res.redirect(`${baseUrl}/auth/google`);
         default:
             return res.status(400).json({
                 success: false,
