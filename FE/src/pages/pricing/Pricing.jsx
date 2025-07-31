@@ -234,13 +234,14 @@ function Pricing() {
             NIMF는 다양한 니즈에 맞춘 요금제를 제공합니다.
           </div>
         </div>
-
-        <div className="flex flex-wrap justify-center items-start gap-10 w-full min-h-[496px]">
+        {/* 요금제 카드 배치 */}
+        <div className="flex flex-wrap justify-center items-stretch gap-x-6 gap-y-8 w-full">
           {plans.map((plan, idx) => (
-            <PricingCard key={idx} {...plan} />
+            <div key={idx} className="basis-[360px] grow-0 shrink-0 flex">
+              <PricingCard {...plan} />
+            </div>
           ))}
         </div>
-
         <button
           onClick={() => navigate('/studio')}
           className="self-stretch text-center text-neutral-400 text-sm font-semibold leading-tight"

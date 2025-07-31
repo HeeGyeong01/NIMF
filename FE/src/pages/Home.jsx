@@ -48,8 +48,13 @@ function Home() {
       <div className="w-full max-w-[1200px] px-4 h-auto flex flex-col items-center justify-between gap-8">
         <div className="text-3xl font-bold text-neutral-50 text-center">싫은 건 프레임 밖으로!</div>
         <div className="flex flex-col items-center gap-6">
-          <div className="text-7xl font-extrabold leading-[72px] text-neutral-50 text-center font-['Orbitron']">
-            Not In My Frame - NIMF
+          <div className="flex flex-wrap justify-center items-center gap-2 text-center font-['Orbitron'] leading-snug">
+            <span className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-neutral-50 whitespace-nowrap">
+              Not In My Frame
+            </span>
+            <span className="text-6xl font-extrabold text-emerald-400 whitespace-nowrap">
+              - NIMF
+            </span>
           </div>
           <div className="text-base font-medium leading-normal text-neutral-50 text-center">
             NIMF는 당신의 스트리밍을 보호하는 AI 필터링 솔루션입니다.
