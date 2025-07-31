@@ -4,7 +4,8 @@ pipeline {
     environment {        
         // Git 관련
         GIT_REPO = credentials('gitlab-repo-url')
-        GIT_BRANCH = 'master'
+        // GIT_BRANCH = 'master'
+        GIT_BRANCH = 'test/ec2-deploy'
         
         // Docker 이미지 이름
         BE_IMAGE = 'backend-app'
