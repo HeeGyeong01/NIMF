@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import clsx from 'clsx';
 import PricingCard from '@/pages/pricing/PricingCard';
 ////////////////////////////////////////////////////////////////////
