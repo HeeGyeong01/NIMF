@@ -20,10 +20,12 @@ const googleProvider = require('./providers/google');
  * @returns {Object} 400 에러 또는 해당 프로바이더로 리다이렉트
  */
 router.get('/login', (req, res) => {
+    console.log("login 라우터 진입");
     const { provider } = req.query;
 
     switch (provider) {
         case 'google':
+            console.log("provider : google");
             return res.redirect('/auth/google');
         default:
             return res.status(400).json({
