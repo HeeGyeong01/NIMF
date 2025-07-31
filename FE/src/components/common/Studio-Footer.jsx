@@ -59,7 +59,7 @@ export default function StudioFooter() {
           size="sm"
           onClick={toggleCamera}
           className={`px-4 py-2 rounded-full flex items-center gap-2 cursor-pointer ${
-            isCameraOn ? 'bg-zinc-700 hover:bg-zinc-700' : 'bg-zinc-800 hover:bg-zinc-800 border-zinc-500'
+            isCameraOn ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-zinc-800 hover:bg-zinc-900 border-zinc-500'
           }`}
         >
           <img
@@ -78,7 +78,7 @@ export default function StudioFooter() {
           size="sm"
           onClick={toggleMic}
           className={`px-4 py-2 rounded-full flex items-center gap-2 cursor-pointer ${
-            isMicOn ? 'bg-zinc-700 hover:bg-zinc-700' : 'bg-zinc-800 hover:bg-zinc-800 border-zinc-500'
+            isMicOn ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-zinc-800 hover:bg-zinc-900 border-zinc-500'
           }`}
         >
           <img
@@ -110,7 +110,7 @@ export default function StudioFooter() {
           <Button
             onClick={toggleLive}
             variant="default"
-            className={`px-5 py-3 sm:px-7 sm:py-3 rounded-xl flex items-center text-sm sm:text-xl font-bold ${
+            className={`px-5 py-3 sm:px-7 sm:py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
               isLive
                 ? "bg-rose-500 text-white hover:bg-rose-600"
                 : "bg-emerald-300 text-zinc-900 hover:bg-emerald-400"
@@ -122,7 +122,7 @@ export default function StudioFooter() {
           <Button
             onClick={toggleRecording}
             variant="default"
-            className={`px-5 py-3 sm:px-7 sm:py-3 rounded-xl flex items-center text-sm sm:text-xl font-bold ${
+            className={`px-5 py-3 sm:px-7 sm:py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
               isRecording
                 ? 'bg-zinc-600 text-white hover:bg-zinc-700' : 'bg-neutral-50 hover:bg-neutral-200 text-zinc-900'
             }`}
