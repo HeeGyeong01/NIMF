@@ -20,9 +20,9 @@ function useScrollDirection(throttleDelay = 200) {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
       if (currentScrollY > lastScrollY.current) {
-        setShowHeader(false); // scroll down
+        setShowHeader(false);
       } else {
-        setShowHeader(true); // scroll up
+        setShowHeader(true);
       }
       lastScrollY.current = currentScrollY;
     };
@@ -46,33 +46,44 @@ function useScrollDirection(throttleDelay = 200) {
 function Studio() {
   const localVideoRef = useRef(null);
   const remoteVideoRef = useRef(null);
-  const [logs, setLogs] = useState([]);
-  
   const footerRef = useRef(null);
+  const headerRef = useRef(null);
+
+  const [logs, setLogs] = useState([]);
   const [footerHeight, setFooterHeight] = useState(0);
+  const [headerHeight, setHeaderHeight] = useState(96);
 
   const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
-
-  // 헤더 관련
   const showHeader = useScrollDirection();
-  const headerRef = useRef(null);
-  const [headerHeight, setHeaderHeight] = useState(96); // 기본 fallback
 
+  // ✅ Footer 높이 측정
+  useLayoutEffect(() => {
+    const observer = new ResizeObserver(() => {
+      if (footerRef.current) {
+        setFooterHeight(footerRef.current.offsetHeight);
+      }
+    });
+
+    if (footerRef.current) {
+      observer.observe(footerRef.current);
+    }
+
+    return () => observer.disconnect();
+  }, []);
+
+  // ✅ Header 높이 측정
   useLayoutEffect(() => {
     if (headerRef.current) {
       setHeaderHeight(headerRef.current.offsetHeight);
     }
   }, []);
 
-  // 캠 ON/OFF 처리
+  // ✅ 캠 ON/OFF 처리
   useEffect(() => {
     let stream;
     if (isCameraOn) {
       navigator.mediaDevices
-        .getUserMedia({
-          video: { frameRate: { ideal: 30, max: 30 } },
-          audio: false,
-        })
+        .getUserMedia({ video: { frameRate: { ideal: 30, max: 30 } }, audio: false })
         .then((mediaStream) => {
           stream = mediaStream;
           if (localVideoRef.current) {
@@ -80,7 +91,7 @@ function Studio() {
           }
         })
         .catch((err) => {
-          console.error('웹 캠 스트림 연결 실패:', err);
+          console.error('웹캠 연결 실패:', err);
         });
     } else {
       if (localVideoRef.current) {
@@ -89,17 +100,15 @@ function Studio() {
     }
 
     return () => {
-      if (stream) {
-        stream.getTracks().forEach((track) => track.stop());
-      }
+      if (stream) stream.getTracks().forEach((t) => t.stop());
     };
   }, [isCameraOn]);
 
-  // 로그 테스트용
+  // ✅ 로그 더미 추가
   useEffect(() => {
     const interval = setInterval(() => {
-      setLogs((prevLogs) => [
-        ...prevLogs,
+      setLogs((prev) => [
+        ...prev,
         {
           type: '영상',
           message: '날카로운 도구 (칼) 이 감지되었습니다.',
@@ -111,84 +120,64 @@ function Studio() {
   }, []);
 
   return (
-    <div style={{paddingBottom: `${footerHeight}px`}}>
+    <div className="min-h-screen bg-zinc-900 text-white flex flex-col relative">
+      {/* ✅ 고정 헤더 */}
+      <div
+        ref={headerRef}
+        className={`sticky top-0 z-50 transition-transform duration-300 ease-in-out ${
+          showHeader ? 'translate-y-0' : '-translate-y-full'
+        } bg-zinc-800`}
+      >
+        <StudioHeader />
+      </div>
 
-      <div className="bg-zinc-900 text-white min-h-screen relative">
-        {/* 헤더 (sticky + 슬라이딩) */}
-        <div
-          ref={headerRef}
-          className={`
-            sticky top-0 z-50
-            transition-transform duration-300 ease-in-out
-            ${showHeader ? 'translate-y-0' : '-translate-y-full'}
-            bg-zinc-800
-          `}
-        >
-          <StudioHeader />
-        </div>
-
-        <div>
+      {/* ✅ 스크롤 가능한 콘텐츠 */}
+      <div className="flex-1 overflow-auto" style={{ paddingBottom: `${footerHeight}px` }}>
+        <div className='sticky top-0 z-100'>
           {/* 타이틀 */}
           <div className="flex flex-row w-full gap-x-6 items-center h-12 px-5">
             <div className="w-full text-center text-xl font-bold text-zinc-500">원본 화면</div>
             <div className="w-full text-center text-xl font-bold text-zinc-500">송출 중인 화면</div>
           </div>
 
-          {/* 비디오 영역 */}
+          {/* 비디오 */}
           <div className="flex flex-row w-full gap-x-6 items-center justify-center px-3">
             <div className="relative flex justify-center items-center w-full h-auto">
-              <div className="relative bg-black w-full max-w-[calc(100vh*16/9)] aspect-video flex items-center justify-center">
-                <video
-                  ref={localVideoRef}
-                  autoPlay
-                  muted
-                  playsInline
-                  className="w-full h-full object-contain"
-                />
+              <div className="bg-black w-full max-w-[calc(100vh*16/9)] aspect-video flex items-center justify-center">
+                <video ref={localVideoRef} autoPlay muted playsInline className="w-full h-full object-contain" />
               </div>
             </div>
-            <div className="relative flex justify-center items-center w-full h-full">
-              <div className="relative bg-black w-full max-w-[calc(100vh*16/9)] aspect-video flex items-center justify-center">
-                <video
-                  ref={remoteVideoRef}
-                  autoPlay
-                  playsInline
-                  className="w-full h-full object-contain"
-                />
+            <div className="relative flex justify-center items-center w-full h-auto">
+              <div className="bg-black w-full max-w-[calc(100vh*16/9)] aspect-video flex items-center justify-center">
+                <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-contain" />
               </div>
             </div>
-          </div>
-
-          
-            {/* 설정, 로그창 */}
-            <div className="flex flex-col lg:flex-row items-center justify-start w-full shrink-0 relative gap-3 pr-2 px-5 py-3">
-              <div
-                className="
-                  py-3 w-full
-                  overflow-y-auto max-h-[200px]
-                "
-              >
-                <div className="flex flex-col lg:flex-row gap-3 w-full">
-                  <div className="flex flex-row gap-3 w-full lg:w-2/3">
-                    <div className="w-full pr-2">
-                      <StudioVideoSettingModal />
-                    </div>
-                    <div className="w-full pr-2">
-                      <StudioVoiceSettingModal />
-                    </div>
-                  </div>
-                  <div className="w-full pr-2 lg:w-1/3">
-                    <StudioLogModal logs={logs} />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-          {/* Footer */}
-          <div className='fixed bottom-0 left-0 w-full z-40'>
-            <StudioFooter />
           </div>
         </div>
+
+        {/* 설정, 로그창 */}
+        <div className="flex flex-col lg:flex-row items-center justify-start w-full gap-3 pr-2 px-5 py-3">
+          <div className="py-3 w-full overflow-y-auto ">
+            <div className="flex flex-col lg:flex-row gap-3 w-full">
+              <div className="flex flex-row gap-3 w-full">
+                <div className="w-full pr-2">
+                  <StudioVideoSettingModal />
+                </div>
+                <div className="w-full pr-2">
+                  <StudioVoiceSettingModal />
+                </div>
+              </div>
+              <div className="w-full pr-2">
+                <StudioLogModal logs={logs} />
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ✅ 고정 Footer */}
+      <div ref={footerRef} className="fixed bottom-0 left-0 w-full z-40">
+        <StudioFooter />
       </div>
     </div>
   );

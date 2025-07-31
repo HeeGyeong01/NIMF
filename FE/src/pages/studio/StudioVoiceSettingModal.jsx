@@ -40,7 +40,7 @@ const levelBadgeText = {
 
 const StudioVoiceSettingModal = () => {
   return (
-    <div className="bg-zinc-800 rounded-xl pr-3 p-5 pt-5 min-w-[100px] relative h-[188px] flex flex-col">
+    <div className="bg-zinc-800 rounded-xl pr-3 p-5 pt-5 min-w-[100px] relative h-[135px] flex flex-col">
       {/* 상단 고정 영역 */}
       <div className="flex flex-col gap-3 pb-2 shrink-0">
         {/* 설정 변경 버튼 */}
