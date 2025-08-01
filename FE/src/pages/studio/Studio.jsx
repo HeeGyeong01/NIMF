@@ -155,26 +155,34 @@ function Studio() {
           </div>
         </div>
 
-        {/* 설정, 로그창 */}
-        <div className="flex flex-col lg:flex-row items-center justify-start w-full gap-3 pr-2 px-5 py-3">
-          <div className="py-3 w-full overflow-y-auto ">
+        
+      </div>
+
+      {/* 설정, 로그창 */}
+      {/* <div className="flex flex-col lg:flex-row items-center justify-start w-full gap-3 pr-2 px-5 py-3">
+        <div className="py-3 w-full overflow-y-auto "> */}
+          <div
+            className="fixed bottom-[60px] left-0 w-full z-40 px-3 py-3 bg-zinc-900"
+            style={{ paddingBottom: '1rem' }} // optionally tweak
+          >
+
             <div className="flex flex-col lg:flex-row gap-3 w-full">
               <div className="flex flex-row gap-3 w-full">
-                <div className="w-full pr-2">
+                <div className="w-full">
                   <StudioVideoSettingModal />
                 </div>
-                <div className="w-full pr-2">
+                <div className="w-full">
                   <StudioVoiceSettingModal />
                 </div>
               </div>
-              <div className="w-full pr-2">
+              <div className="w-full">
                 <StudioLogModal logs={logs} />
               </div>
             </div>
           </div>
-        </div>
-      </div>
-
+        {/* </div>
+      </div> */}
+      
       {/* ✅ 고정 Footer */}
       <div ref={footerRef} className="fixed bottom-0 left-0 w-full z-40">
         <StudioFooter />

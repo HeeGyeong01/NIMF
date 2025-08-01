@@ -94,7 +94,7 @@ export default function StudioFooter() {
       </div>
 
       {/* 오른쪽: LIVE / 녹화 */}
-      <div className="flex flex-wrap items-center gap-5 min-w-[280px] justify-end">
+      <div className="flex flex-wrap items-center sm:gap-5 min-w-[280px] justify-end">
         {/* LIVE 상태 표시 */}
         <div className="flex items-center gap-2 w-28">
           <span className={`${isLive ? 'text-rose-500' : 'text-zinc-500'} sm:text-base text-sm font-bold`}>
