@@ -45,8 +45,8 @@ const StudioLogModal = () => {
   );
 
   return (
-    <div className="bg-zinc-800 rounded-xl p-3 h-[188px] relative flex-1 overflow-hidden">
-      <div ref={containerRef} className="overflow-y-auto h-full pr-2 space-y-2">
+    <div className="bg-zinc-800 rounded-xl p-3 h-[135px] relative flex-1 overflow-hidden">
+      <div ref={containerRef} className="overflow-y-auto h-full pr-2">
         {[...logs].reverse().map((log, idx) => (
           <LogItem key={idx} {...log} highlight={idx === 0} />
         ))}
@@ -61,8 +61,8 @@ const LogItem = ({ type, category, detail, time, highlight }) => {
 
   return (
     <div
-      className={`rounded-lg px-5 min-h-[48px] ${
-        highlight ? 'py-4 bg-zinc-900 border border-emerald-400' : 'py-1.5 bg-transparent'
+      className={`rounded-lg px-5 min-h-[40px] ${
+        highlight ? 'py-2.5 mb-1 bg-zinc-900 border border-emerald-400' : 'bg-transparent'
       } flex flex-row justify-between items-center w-full`}
     >
       <div className="flex flex-row items-center gap-2 overflow-hidden w-full">
