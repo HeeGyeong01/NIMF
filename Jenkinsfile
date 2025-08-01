@@ -4,7 +4,8 @@ pipeline {
     environment {        
         // Git 관련
         GIT_REPO = credentials('gitlab-repo-url')
-        GIT_BRANCH = 'master'
+        // GIT_BRANCH = 'master'
+        GIT_BRANCH = 'test/ec2-deploy'
         
         // Docker 이미지 이름
         BE_IMAGE = 'backend-app'
@@ -15,12 +16,22 @@ pipeline {
         BE_PORT = '3000'
         FE_PORT = '3001'
 
+        // MongoDB 환경변수
         MONGO_HOSTS = credentials('mongo-hosts')
         MONGO_DATABASE_NAME = credentials('mongo-database')
         MONGO_REPLICA = credentials('mongo-replica')
         MONGO_USER = credentials('mongo-user')
         MONGO_PASS = credentials('mongo-password')
         MONGO_APP_NAME = credentials('mongo-app-name')
+
+        // OAuth 환경변수
+        GOOGLE_LOGIN_ENDPOINT = credentials('GOOGLE_LOGIN_ENDPOINT')
+        GOOGLE_CLIENT_ID = credentials('GOOGLE_CLIENT_ID')
+        GOOGLE_CLIENT_SECRET = credentials('GOOGLE_CLIENT_SECRET')
+        REDIRECT_URI = credentials('REDIRECT_URI')
+        SERVER_BASE_URL = credentials('SERVER_BASE_URL')	
+
+        // 기타 환경변수
         JWT_SECRET = credentials('jwt-secret')
     }
     
@@ -73,6 +84,11 @@ pipeline {
                             -e MONGO_PASS="\$MONGO_PASS" \\
                             -e MONGO_APP_NAME="\$MONGO_APP_NAME" \\
                             -e JWT_SECRET="\$JWT_SECRET" \\
+                            -e GOOGLE_LOGIN_ENDPOINT="\$GOOGLE_LOGIN_ENDPOINT" \\
+                            -e GOOGLE_CLIENT_ID="\$GOOGLE_CLIENT_ID" \\
+                            -e GOOGLE_CLIENT_SECRET="\$GOOGLE_CLIENT_SECRET" \\
+                            -e REDIRECT_URI="\$REDIRECT_URI" \\
+                            -e SERVER_BASE_URL="\$SERVER_BASE_URL" \\
                             ${BE_IMAGE}:${DOCKER_TAG}
                         
                         # 프론트엔드 컨테이너 시작
