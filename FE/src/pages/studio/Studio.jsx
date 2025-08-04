@@ -83,6 +83,7 @@ function Studio() {
   const [isPresetOpen, setIsPresetOpen] = useState(false);
   const showHeader = useScrollDirection();
 
+  // WebRTC 초기화
   useEffect(() => {
     if (isNewUser) {
       setIsPresetOpen(true);
@@ -134,6 +135,26 @@ function Studio() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!user?.access_token) return;
+    
+    const initWebRTC = async () => {
+      try {
+        await connect("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODhhZjc1YjRmMWRkZGRkMzIwYWZhOWQiLCJlbWFpbCI6ImJlYXJzMDgxODg3QGdtYWlsLmNvbSIsIm5hbWUiOiLquYDspIDtmIEgKFvshJzsmrhfM-uwmF9BMzA5Xe2MgOyepSkiLCJpYXQiOjE3NTQyOTU3OTQsImV4cCI6MTc1NDMwMjk5NH0.vUN1wkrBxO67EOmdTT3R04VzNSLLe9l3vSbqikYWBVI");
+      } catch (error) {
+        console.error('WebRTC 연결 실패:', error);
+      }
+    };
+    
+    initWebRTC();
+    
+    return () => {
+      disconnect();
+      clearStreams();
+      resetWebrtc();
+    };
+  }, []);
+
   // 카메라 상태 변경
   useEffect(() => {
     console.log('isCameraOn:', isCameraOn);
@@ -150,7 +171,6 @@ function Studio() {
     }
   }, [isCameraOn, localStream]);
 
-    
   // 원격 스트림 연결
   useEffect(() => {
     if (remoteStream && remoteVideoRef.current) {
