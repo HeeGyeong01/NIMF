@@ -7,6 +7,8 @@ import React, { useRef, useEffect, useState, useLayoutEffect } from 'react';
 import { useBroadcastStore } from '@/stores/broadcastStore';
 import { useAuthStore } from '@/stores/authStore';
 
+import { useWebrtcStore } from '@/stores/webrtcStore';
+import { connect, disconnect } from '@/services/webrtc/webrtcService';
 import StudioVideoSettingModal from '@/pages/studio/StudioVideoSettingModal';
 import StudioVoiceSettingModal from '@/pages/studio/StudioVoiceSettingModal';
 import StudioLogModal from '@/pages/studio/StudioLogModal';
@@ -62,6 +64,17 @@ function Studio() {
 
   const [logs, setLogs] = useState([]);
   const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
+  // WebRTC 관련 상태들
+  const {
+    remoteStream,
+    localStream,
+  } = useWebrtcStore();
+  
+  // WebRTC 관련 액션들
+  const {
+    clearStreams,
+    reset: resetWebrtc,
+  } = useWebrtcStore();
 
   const isNewUser = useAuthStore((s) => s.isNewUser);
   const setIsNewUser = useAuthStore((s) => s.setIsNewUser);
@@ -100,29 +113,52 @@ function Studio() {
     return () => resizeLog.disconnect();
   }, []);
 
+  // WebRTC 초기화
   useEffect(() => {
-    let stream;
-    if (isCameraOn) {
-      navigator.mediaDevices
-        .getUserMedia({ video: true, audio: false })
-        .then((mediaStream) => {
-          stream = mediaStream;
-          if (localVideoRef.current) {
-            localVideoRef.current.srcObject = stream;
-          }
-        })
-        .catch((err) => console.error('웹캠 연결 실패:', err));
+    if (!user?.access_token) return;
+    
+    const initWebRTC = async () => {
+      try {
+        await connect("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODhhZjc1YjRmMWRkZGRkMzIwYWZhOWQiLCJlbWFpbCI6ImJlYXJzMDgxODg3QGdtYWlsLmNvbSIsIm5hbWUiOiLquYDspIDtmIEgKFvshJzsmrhfM-uwmF9BMzA5Xe2MgOyepSkiLCJpYXQiOjE3NTQzNjM2MjYsImV4cCI6MTc1NDM3MDgyNn0.x94PORJWNu_brnfxanJlG47wnav-ibN4IQ0Rcrrq8gA");
+      } catch (error) {
+        console.error('WebRTC 연결 실패:', error);
+      }
+    };
+    
+    initWebRTC();
+    
+    return () => {
+      disconnect();
+      clearStreams();
+      resetWebrtc();
+    };
+  }, []);
+
+  // 카메라 상태 변경
+  useEffect(() => {
+    console.log('isCameraOn:', isCameraOn);
+    console.log('localStream:', localStream);
+    
+    if (isCameraOn && localStream) {
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = localStream;
+      }
     } else {
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = null;
       }
     }
+  }, [isCameraOn, localStream]);
 
-    return () => {
-      if (stream) stream.getTracks().forEach((t) => t.stop());
-    };
-  }, [isCameraOn]);
+    
+  // 원격 스트림 연결
+  useEffect(() => {
+    if (remoteStream && remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = remoteStream;
+    }
+  }, [remoteStream]);
 
+  // 테스트용 로깅 코드
   useEffect(() => {
     const interval = setInterval(() => {
       setLogs((prev) => [
