@@ -104,7 +104,7 @@ function Studio() {
     let stream;
     if (isCameraOn) {
       navigator.mediaDevices
-        .getUserMedia({ video: { frameRate: { ideal: 30, max: 30 } }, audio: false })
+        .getUserMedia({ video: true, audio: false })
         .then((mediaStream) => {
           stream = mediaStream;
           if (localVideoRef.current) {

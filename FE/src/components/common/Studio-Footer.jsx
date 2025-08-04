@@ -82,7 +82,7 @@ export default function StudioFooter() {
           variant={isCameraOn ? "secondary" : "outline"}
           size="sm"
           onClick={toggleCamera}
-          className={`px-4 py-2 rounded-full flex items-center gap-2 cursor-pointer ${
+          className={`p-5 rounded-full flex items-center gap-2 cursor-pointer ${
             isCameraOn ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-zinc-800 hover:bg-zinc-900 border-zinc-500'
           }`}
         >
@@ -101,7 +101,7 @@ export default function StudioFooter() {
           variant={isMicOn ? "secondary" : "outline"}
           size="sm"
           onClick={toggleMic}
-          className={`px-4 py-2 rounded-full flex items-center gap-2 cursor-pointer ${
+          className={`p-5 rounded-full flex items-center gap-2 cursor-pointer ${
             isMicOn ? 'bg-zinc-700 hover:bg-zinc-600' : 'bg-zinc-800 hover:bg-zinc-900 border-zinc-500'
           }`}
         >
