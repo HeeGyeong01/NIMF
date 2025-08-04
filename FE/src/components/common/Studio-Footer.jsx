@@ -42,6 +42,30 @@ export default function StudioFooter() {
     return () => clearInterval(intervalRef.current);
   }, [isLive]);
 
+  useEffect(() => {
+    let audioStream;
+
+    if (isMicOn) {
+      navigator.mediaDevices
+        .getUserMedia({ audio: true })
+        .then((stream) => {
+          audioStream = stream;
+          // 실제 마이크 스트림이 필요하다면 저장해둘 수도 있음
+          // 예: remoteAudioRef.current.srcObject = stream;
+        })
+        .catch((err) => {
+          console.error('마이크 연결 실패:', err);
+        });
+    }
+
+    return () => {
+      if (audioStream) {
+        audioStream.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, [isMicOn]);
+
+
   const formatTime = (seconds) => {
     const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
     const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
@@ -68,7 +92,7 @@ export default function StudioFooter() {
             alt="camera icon"
           />
           <span className="text-zinc-400 text-sm sm:text-base font-semibold">
-            {isCameraOn ? "카메라 끄기" : "카메라 켜기"}
+            {isCameraOn ? "카메라끄기" : "카메라켜기"}
           </span>
         </Button>
 
@@ -87,7 +111,7 @@ export default function StudioFooter() {
             alt="mic icon"
           />
           <span className="text-zinc-400 text-sm sm:text-base font-semibold">
-            {isMicOn ? "마이크 끄기" : "마이크 켜기"}
+            {isMicOn ? "마이크끄기" : "마이크켜기"}
           </span>
         </Button>
         

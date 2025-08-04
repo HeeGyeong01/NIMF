@@ -40,17 +40,17 @@ const categoryLabels = {
 
 const StudioVideoSettingModal = () => {
   return (
-    <div className="bg-zinc-800 rounded-xl pr-3 p-5 min-w-[100px] relative h-[135px] flex flex-col">
+    <div className="bg-zinc-800 rounded-xl pr-3 p-4 min-w-[100px] relative h-[135px] flex flex-col">
       {/* 상단 고정 영역 */}
       <div className="flex flex-row justify-between items-start w-full pb-2 shrink-0">
         <div className="text-white text-base font-bold">영상 설정값</div>
-        <Button
+        {/* <Button
           className="absolute top-4 right-3 bg-zinc-700 rounded-md px-2 py-1 text-sm font-semibold text-zinc-400 hover:bg-zinc-500 hover:text-zinc-50"
           variant="ghost"
           size="xs"
         >
           설정 변경하기
-        </Button>
+        </Button> */}
       </div>
 
       {/* 스크롤 가능한 영역 */}
