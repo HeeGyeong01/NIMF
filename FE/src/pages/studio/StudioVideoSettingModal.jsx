@@ -40,12 +40,12 @@ const categoryLabels = {
 
 const StudioVideoSettingModal = () => {
   return (
-    <div className="bg-zinc-800 rounded-xl p-5 flex flex-col gap-3 h-[188px] overflow-y-auto min-w-[240px]">
-      {/* 헤더 */}
-      <div className="flex flex-row justify-between items-start w-full">
+    <div className="bg-zinc-800 rounded-xl pr-3 p-5 min-w-[100px] relative h-[135px] flex flex-col">
+      {/* 상단 고정 영역 */}
+      <div className="flex flex-row justify-between items-start w-full pb-2 shrink-0">
         <div className="text-white text-base font-bold">영상 설정값</div>
         <Button
-          className="bg-zinc-700 rounded-md px-3 py-1 text-sm font-semibold text-zinc-400 hover:bg-zinc-500 hover:text-zinc-50"
+          className="absolute top-4 right-3 bg-zinc-700 rounded-md px-2 py-1 text-sm font-semibold text-zinc-400 hover:bg-zinc-500 hover:text-zinc-50"
           variant="ghost"
           size="xs"
         >
@@ -53,23 +53,26 @@ const StudioVideoSettingModal = () => {
         </Button>
       </div>
 
-      {/* 현재 옵션 */}
-      <div className="flex flex-col gap-1 w-full">
-        <div className="text-xs font-semibold text-zinc-500">현재 옵션</div>
-        <div className="flex flex-row flex-wrap gap-x-4 gap-y-2 w-full">
-          {Object.entries(videoSettingData.action).map(([key, value]) => (
-            <SettingItem key={key} label={actionLabels[key]} status={value ? 'on' : 'off'} />
-          ))}
+      {/* 스크롤 가능한 영역 */}
+      <div className="flex flex-col gap-3 overflow-y-auto">
+        {/* 현재 옵션 */}
+        <div className="flex flex-col gap-1 w-full">
+          <div className="text-xs font-semibold text-zinc-500">현재 옵션</div>
+          <div className="flex flex-row flex-wrap gap-x-4 gap-y-2 w-full">
+            {Object.entries(videoSettingData.action).map(([key, value]) => (
+              <SettingItem key={key} label={actionLabels[key]} status={value ? 'on' : 'off'} />
+            ))}
+          </div>
         </div>
-      </div>
 
-      {/* 현재 필터링 */}
-      <div className="flex flex-col gap-1 w-full">
-        <div className="text-xs font-semibold text-zinc-500">현재 필터링</div>
-        <div className="flex flex-row flex-wrap gap-x-4 gap-y-2 w-full">
-          {Object.entries(videoSettingData.category).map(([key, value]) => (
-            <SettingItem key={key} label={categoryLabels[key]} status={value ? 'on' : 'off'} />
-          ))}
+        {/* 현재 필터링 */}
+        <div className="flex flex-col gap-1 w-full">
+          <div className="text-xs font-semibold text-zinc-500">현재 필터링</div>
+          <div className="flex flex-row flex-wrap gap-x-4 gap-y-2 w-full">
+            {Object.entries(videoSettingData.category).map(([key, value]) => (
+              <SettingItem key={key} label={categoryLabels[key]} status={value ? 'on' : 'off'} />
+            ))}
+          </div>
         </div>
       </div>
     </div>
