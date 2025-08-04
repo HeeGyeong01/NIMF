@@ -18,8 +18,12 @@ function Pricing() {
   const updateUserPlan = async (newPlan) => {
     console.log('플랜 변경 시도:', newPlan);
 
-    if (!user?.user_id) {
+    if (!user?.email) {
       alert('로그인이 필요합니다.');
+      return;
+    }
+
+    if (user.pricing === newPlan) {
       return;
     }
 
@@ -45,15 +49,13 @@ function Pricing() {
       /////////////////////////////////////////////////////////////////
 
       // 테스트용: 상태 업데이트
-      useAuthStore.setState((prev) => ({
+      useAuthStore.setState((state) => ({
         user: {
-          ...prev.user,
+          ...state.user,
           pricing: newPlan,
         },
       }));
-
       alert(`플랜이 ${newPlan}로 변경되었습니다.`);
-      ///////////////////////////////////////////////////////////////////////////
     } catch (error) {
       console.error('에러 발생:', error);
     }

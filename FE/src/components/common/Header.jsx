@@ -15,46 +15,48 @@ export default function Header() {
 
   const handleFakeLogin = () => {
     useAuthStore.getState().login({
-      user_id: 'test_user',
-      name: '홍길동',
-      first_name: '홍',
-      last_name: '길동',
-      picture: '',
-      pricing: 'free',
-      access_token: 'test_token',
-      expires_in: 3600,
-      setting: {
-        video: {
-          category: {
-            smoke: false,
-            drink: false,
-            sharp_objects: false,
-            flammables: false,
-            firearms: false,
-            exposure: false,
+      success: true,
+      is_new_user: true,
+      token: 'test_token',
+      result: {
+        email: 'test@example.com',
+        name: '홍길동',
+        first_name: '홍',
+        last_name: '길동',
+        picture: '',
+        pricing: 'free',
+        setting: {
+          video: {
+            category: {
+              smoke: false,
+              drink: false,
+              sharpObjects: false,
+              flammables: false,
+              firearms: false,
+              exposure: false,
+            },
+            action: {
+              filtering: false,
+              alert: false,
+              logging: false,
+            },
           },
-          action: {
-            filtering: false,
-            alert: false,
-            logging: false,
-          },
-        },
-        audio: {
-          category: {
-            profanity: 'low',
-            religious_expression: false,
-            political_expression: false,
-            hate_speech: false,
-            banned_words: [],
-          },
-          action: {
-            filtering: false,
-            alert: false,
-            logging: false,
+          audio: {
+            category: {
+              profanity: 'low',
+              hateSpeech: false,
+              bannedWords: [],
+            },
+            action: {
+              filtering: false,
+              alert: false,
+              logging: false,
+            },
           },
         },
       },
     });
+
     alert('로그인 되었습니다.');
   };
 
