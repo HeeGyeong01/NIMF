@@ -5,57 +5,59 @@ export const useAuthStore = create(
   persist(
     (set) => ({
       isLoggedIn: false,
+      isNewUser: true, // ← 이거 어디서 false로 바꾸지?
       user: null,
 
       login: (userData) =>
         set({
           isLoggedIn: true,
+          isNewUser: userData.is_new_user ?? false,
           user: {
-            user_id: userData.user_id,
-            name: userData.name,
-            first_name: userData.first_name,
-            last_name: userData.last_name,
-            picture: userData.picture,
-            pricing: userData.pricing,
-            access_token: userData.access_token,
-            expires_in: userData.expires_in,
+            email: userData.result.email,
+            name: userData.result.name,
+            first_name: userData.result.first_name,
+            last_name: userData.result.last_name,
+            picture: userData.result.picture,
+            pricing: userData.result.pricing,
+            access_token: userData.token,
             setting: {
               video: {
                 category: {
-                  smoke: userData.setting?.video?.category?.smoke ?? false,
-                  drink: userData.setting?.video?.category?.drink ?? false,
-                  sharp_objects: userData.setting?.video?.category?.sharp_objects ?? false,
-                  flammables: userData.setting?.video?.category?.flammables ?? false,
-                  firearms: userData.setting?.video?.category?.firearms ?? false,
-                  exposure: userData.setting?.video?.category?.exposure ?? false,
+                  smoke: userData.result.setting?.video?.category?.smoke ?? false,
+                  drink: userData.result.setting?.video?.category?.drink ?? false,
+                  sharpObjects: userData.result.setting?.video?.category?.sharpObjects ?? false,
+                  flammables: userData.result.setting?.video?.category?.flammables ?? false,
+                  firearms: userData.result.setting?.video?.category?.firearms ?? false,
+                  exposure: userData.result.setting?.video?.category?.exposure ?? false,
                 },
                 action: {
-                  filtering: userData.setting?.video?.action?.filtering ?? false,
-                  alert: userData.setting?.video?.action?.alert ?? false,
-                  logging: userData.setting?.video?.action?.logging ?? false,
+                  filtering: userData.result.setting?.video?.action?.filtering ?? false,
+                  alert: userData.result.setting?.video?.action?.alert ?? false,
+                  logging: userData.result.setting?.video?.action?.logging ?? false,
                 },
               },
               audio: {
                 category: {
-                  profanity: userData.setting?.audio?.category?.profanity ?? 'low',
-                  religious_expression:
-                    userData.setting?.audio?.category?.religious_expression ?? false,
-                  political_expression:
-                    userData.setting?.audio?.category?.political_expression ?? false,
-                  hate_speech: userData.setting?.audio?.category?.hate_speech ?? false,
-                  banned_words: userData.setting?.audio?.category?.banned_words ?? [],
+                  profanity: userData.result.setting?.audio?.category?.profanity ?? 'low',
+                  hateSpeech: userData.result.setting?.audio?.category?.hateSpeech ?? false,
+                  bannedWords: userData.result.setting?.audio?.category?.bannedWords ?? [],
                 },
                 action: {
-                  filtering: userData.setting?.audio?.action?.filtering ?? false,
-                  alert: userData.setting?.audio?.action?.alert ?? false,
-                  logging: userData.setting?.audio?.action?.logging ?? false,
+                  filtering: userData.result.setting?.audio?.action?.filtering ?? false,
+                  alert: userData.result.setting?.audio?.action?.alert ?? false,
+                  logging: userData.result.setting?.audio?.action?.logging ?? false,
                 },
               },
             },
           },
         }),
 
-      logout: () => set({ isLoggedIn: false, user: null }),
+      logout: () =>
+        set({
+          isLoggedIn: false,
+          isNewUser: false,
+          user: null,
+        }),
     }),
     {
       name: 'auth-storage',

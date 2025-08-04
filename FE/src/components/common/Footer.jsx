@@ -6,7 +6,7 @@ export default function Footer() {
 
   return (
     <footer className="w-full bg-zinc-900 px-4 py-6 flex justify-center">
-      <div className="w-full max-w-screen-xl flex flex-col items-center text-sm text-neutral-400 gap-4">
+      <div className="w-full flex flex-col items-center text-sm text-neutral-400 gap-4">
         <div className="w-full bg-zinc-800 px-4 py-10 flex flex-col items-center gap-4 text-zinc-400 font-['Pretendard'] text-[10px] sm:text-xs">
           {/* 프로젝트 이름 */}
           <div className="text-center font-semibold leading-none">SSAFY NIMF 프로젝트</div>

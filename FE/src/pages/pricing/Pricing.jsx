@@ -18,7 +18,7 @@ function Pricing() {
   const updateUserPlan = async (newPlan) => {
     console.log('플랜 변경 시도:', newPlan);
 
-    if (!user?.user_id) {
+    if (!user?.email) {
       alert('로그인이 필요합니다.');
       return;
     }

@@ -74,7 +74,7 @@ function Home() {
       </div>
 
       {/* 서비스 지표 섹션 */}
-      <div className="w-full max-w-[1200px] px-4 mt-[108px] flex flex-wrap gap-y-4 gap-x-4 justify-center md:justify-between">
+      <div className="w-full max-w-[1200px] px-4 mt-[108px] flex flex-wrap justify-center gap-4">
         {[
           { title: '100M', desc: 'Service Users' },
           { title: '4.75+', desc: 'Rating' },
@@ -83,7 +83,7 @@ function Home() {
         ].map((stat, index) => (
           <div
             key={index}
-            className="w-[280px] h-[144px] flex flex-col items-center justify-center bg-zinc-900/50 rounded-2xl"
+            className="w-[220px] h-[120px] sm:w-[240px] sm:h-[130px] md:w-[260px] md:h-[140px] lg:w-[280px] lg:h-[144px] flex flex-col items-center justify-center bg-zinc-900/50 rounded-2xl"
           >
             <div className="text-3xl font-medium text-neutral-50 text-center">{stat.title}</div>
             <div className="text-base font-medium text-zinc-300 text-center">{stat.desc}</div>
