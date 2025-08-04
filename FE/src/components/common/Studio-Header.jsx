@@ -3,7 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import YouTubeLogo from '@/assets/logos/YouTube_logo.svg';
 import TwitchLogo from '@/assets/logos/Twitch_logo.svg';
 import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
-import profileIcon from '@/assets/icons/profile.svg';
+// import profileIcon from '@/assets/icons/profile.svg';
+import nimfIcon from '@/assets/icons/nimf.svg';
 import FilteringSettingModal from '@/modals/FilteringSettingModal';
 
 export default function StudioHeader() {
@@ -86,9 +87,9 @@ export default function StudioHeader() {
         {/* 프로필 아이콘 */}
         <div className="w-10 h-10 ml-4 relative bg-emerald-600 rounded-full overflow-hidden cursor-pointer">
           <img
-            src={profileIcon}
+            src={nimfIcon}
             alt="프로필"
-            className="w-7 h-7 absolute left-[34px] top-[37px] origin-top-left rotate-180"
+            className="w-7 h-7 absolute left-[6px] top-[5px]"
           />
         </div>
       </div>
