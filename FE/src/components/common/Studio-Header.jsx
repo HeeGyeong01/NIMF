@@ -4,7 +4,7 @@ import YouTubeLogo from '@/assets/logos/YouTube_logo.svg';
 import TwitchLogo from '@/assets/logos/Twitch_logo.svg';
 import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
 // import profileIcon from '@/assets/icons/profile.svg';
-import nimfIcon from '@/assets/icons/nimf.svg'
+import nimfIcon from '@/assets/icons/nimf.svg';
 import FilteringSettingModal from '@/modals/FilteringSettingModal';
 
 export default function StudioHeader() {
