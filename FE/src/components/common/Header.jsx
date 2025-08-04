@@ -16,7 +16,7 @@ export default function Header() {
   const handleFakeLogin = () => {
     useAuthStore.getState().login({
       success: true,
-      is_new_user: false,
+      is_new_user: true,
       token: 'test_token',
       result: {
         email: 'test@example.com',

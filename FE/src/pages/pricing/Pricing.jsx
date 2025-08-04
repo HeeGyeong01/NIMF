@@ -23,6 +23,10 @@ function Pricing() {
       return;
     }
 
+    if (user.pricing === newPlan) {
+      return;
+    }
+
     try {
       // // 서버에 플랜 변경 요청 : 진짜 코드
       // const response = await axios.put("/api/user/update-pricing", {
@@ -45,15 +49,13 @@ function Pricing() {
       /////////////////////////////////////////////////////////////////
 
       // 테스트용: 상태 업데이트
-      useAuthStore.setState((prev) => ({
+      useAuthStore.setState((state) => ({
         user: {
-          ...prev.user,
+          ...state.user,
           pricing: newPlan,
         },
       }));
-
       alert(`플랜이 ${newPlan}로 변경되었습니다.`);
-      ///////////////////////////////////////////////////////////////////////////
     } catch (error) {
       console.error('에러 발생:', error);
     }

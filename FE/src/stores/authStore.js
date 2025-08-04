@@ -5,13 +5,13 @@ export const useAuthStore = create(
   persist(
     (set) => ({
       isLoggedIn: false,
-      isNewUser: true, // ← 이거 어디서 false로 바꾸지?
+      isNewUser: true,
       user: null,
 
       login: (userData) =>
         set({
           isLoggedIn: true,
-          isNewUser: userData.is_new_user ?? false,
+          isNewUser: userData.is_new_user ?? true,
           user: {
             email: userData.result.email,
             name: userData.result.name,
@@ -58,6 +58,8 @@ export const useAuthStore = create(
           isNewUser: false,
           user: null,
         }),
+
+      setIsNewUser: (value) => set({ isNewUser: value }),
     }),
     {
       name: 'auth-storage',

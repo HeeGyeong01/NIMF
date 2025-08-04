@@ -1,15 +1,18 @@
 // Studio.jsx
 // 메인 서비스 페이지
 // Author: Junghyun Park
-// Date: 2025-07-28
+// Date: 2025-08-04
 
 import React, { useRef, useEffect, useState, useLayoutEffect } from 'react';
 import { useBroadcastStore } from '@/stores/broadcastStore';
+import { useAuthStore } from '@/stores/authStore';
+
 import StudioVideoSettingModal from '@/pages/studio/StudioVideoSettingModal';
 import StudioVoiceSettingModal from '@/pages/studio/StudioVoiceSettingModal';
 import StudioLogModal from '@/pages/studio/StudioLogModal';
 import StudioHeader from '@/components/common/Studio-Header';
 import StudioFooter from '@/components/common/Studio-Footer';
+import PresetModal from '@/modals/PresetModal';
 
 function useScrollDirection(throttleDelay = 200) {
   const [showHeader, setShowHeader] = useState(true);
@@ -54,7 +57,26 @@ function Studio() {
   const [headerHeight, setHeaderHeight] = useState(96);
 
   const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
+
+  // 🔽 Auth Store 연동
+  const isNewUser = useAuthStore((s) => s.isNewUser);
+  const setIsNewUser = useAuthStore((s) => s.setIsNewUser);
+  const user = useAuthStore((s) => s.user);
+
+  const [isPresetOpen, setIsPresetOpen] = useState(false);
   const showHeader = useScrollDirection();
+
+  // ✅ Preset 모달 자동 열기 (isNewUser일 때 딱 한 번 열고 바로 false 처리)
+  useEffect(() => {
+    if (isNewUser) {
+      setIsPresetOpen(true);
+      setIsNewUser(false); // 🔥 무한 렌더링 방지
+    }
+  }, [isNewUser]);
+
+  const handlePresetClose = () => {
+    setIsPresetOpen(false);
+  };
 
   // ✅ Footer 높이 측정
   useLayoutEffect(() => {
@@ -131,62 +153,68 @@ function Studio() {
         <StudioHeader />
       </div>
 
-      {/* ✅ 스크롤 가능한 콘텐츠 */}
+      {/* ✅ 스크롤 콘텐츠 */}
       <div className="flex-1 overflow-auto" style={{ paddingBottom: `${footerHeight}px` }}>
-        <div className='sticky top-0 z-100'>
-          {/* 타이틀 */}
+        <div className="sticky top-0 z-100">
           <div className="flex flex-row w-full gap-x-6 items-center h-12 px-5">
             <div className="w-full text-center text-xl font-bold text-zinc-500">원본 화면</div>
             <div className="w-full text-center text-xl font-bold text-zinc-500">송출 중인 화면</div>
           </div>
 
-          {/* 비디오 */}
           <div className="flex flex-row w-full gap-x-6 items-center justify-center px-3">
             <div className="relative flex justify-center items-center w-full h-auto">
               <div className="bg-black w-full max-w-[calc(100vh*16/9)] aspect-video flex items-center justify-center">
-                <video ref={localVideoRef} autoPlay muted playsInline className="w-full h-full object-contain" />
+                <video
+                  ref={localVideoRef}
+                  autoPlay
+                  muted
+                  playsInline
+                  className="w-full h-full object-contain"
+                />
               </div>
             </div>
             <div className="relative flex justify-center items-center w-full h-auto">
               <div className="bg-black w-full max-w-[calc(100vh*16/9)] aspect-video flex items-center justify-center">
-                <video ref={remoteVideoRef} autoPlay playsInline className="w-full h-full object-contain" />
+                <video
+                  ref={remoteVideoRef}
+                  autoPlay
+                  playsInline
+                  className="w-full h-full object-contain"
+                />
               </div>
             </div>
           </div>
         </div>
 
-        
-      </div>
-
-      {/* 설정, 로그창 */}
-      {/* <div className="flex flex-col lg:flex-row items-center justify-start w-full gap-3 pr-2 px-5 py-3">
-        <div className="py-3 w-full overflow-y-auto "> */}
-          <div
-            className="fixed bottom-[60px] left-0 w-full z-40 px-3 py-3 bg-zinc-900"
-            style={{ paddingBottom: '1rem' }} // optionally tweak
-          >
-
-            <div className="flex flex-col lg:flex-row gap-3 w-full">
-              <div className="flex flex-row gap-3 w-full">
-                <div className="w-full">
-                  <StudioVideoSettingModal />
-                </div>
-                <div className="w-full">
-                  <StudioVoiceSettingModal />
-                </div>
+        {/* 설정/로그 섹션 */}
+        <div className="fixed bottom-[60px] left-0 w-full z-40 px-3 py-3 bg-zinc-900">
+          <div className="flex flex-col lg:flex-row gap-3 w-full">
+            <div className="flex flex-row gap-3 w-full">
+              <div className="w-full">
+                <StudioVideoSettingModal />
               </div>
               <div className="w-full">
-                <StudioLogModal logs={logs} />
+                <StudioVoiceSettingModal />
               </div>
             </div>
+            <div className="w-full">
+              <StudioLogModal logs={logs} />
+            </div>
           </div>
-        {/* </div>
-      </div> */}
-      
+        </div>
+      </div>
+
       {/* ✅ 고정 Footer */}
       <div ref={footerRef} className="fixed bottom-0 left-0 w-full z-40">
         <StudioFooter />
       </div>
+
+      {/* ✅ Preset Modal */}
+      <PresetModal
+        isOpen={isPresetOpen}
+        onClose={handlePresetClose}
+        name={user?.first_name || '방송인'}
+      />
     </div>
   );
 }
