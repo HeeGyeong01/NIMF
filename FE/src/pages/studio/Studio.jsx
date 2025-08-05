@@ -120,31 +120,9 @@ function Studio() {
 
   // WebRTC 초기화
   useEffect(() => {
-    if (!user?.access_token) return;
-    
     const initWebRTC = async () => {
       try {
-        await connect("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODhhZjc1YjRmMWRkZGRkMzIwYWZhOWQiLCJlbWFpbCI6ImJlYXJzMDgxODg3QGdtYWlsLmNvbSIsIm5hbWUiOiLquYDspIDtmIEgKFvshJzsmrhfM-uwmF9BMzA5Xe2MgOyepSkiLCJpYXQiOjE3NTQzNTY0MDksImV4cCI6MTc1NDM2MzYwOX0.vjEReT4_HjBI9B3q8Kxc7WRG6IDP4sw-KPsa3_FQxfk");
-      } catch (error) {
-        console.error('WebRTC 연결 실패:', error);
-      }
-    };
-    
-    initWebRTC();
-    
-    return () => {
-      disconnect();
-      clearStreams();
-      resetWebrtc();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!user?.access_token) return;
-    
-    const initWebRTC = async () => {
-      try {
-        await connect("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODhhZjc1YjRmMWRkZGRkMzIwYWZhOWQiLCJlbWFpbCI6ImJlYXJzMDgxODg3QGdtYWlsLmNvbSIsIm5hbWUiOiLquYDspIDtmIEgKFvshJzsmrhfM-uwmF9BMzA5Xe2MgOyepSkiLCJpYXQiOjE3NTQzNTY0MDksImV4cCI6MTc1NDM2MzYwOX0.vjEReT4_HjBI9B3q8Kxc7WRG6IDP4sw-KPsa3_FQxfk");
+        await connect();
       } catch (error) {
         console.error('WebRTC 연결 실패:', error);
       }
