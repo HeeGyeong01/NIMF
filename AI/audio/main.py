@@ -11,7 +11,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
 
 from fastapi import FastAPI, WebSocket, Depends
 from dependencies import get_connection_manager
-from websocket_handler import handle_webrtc_message
+from modules.websocket_handler import handle_webrtc_message
 import json
 
 app = FastAPI(title="FastAPI Audio Server", version="1.0.0")

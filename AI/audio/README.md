@@ -154,7 +154,7 @@ recognizer = StreamingSpeechRecognizer(model_config=model_config)
 
 
 ## 욕설 데이터
-- curse_words_severity.json
+- data/curse_words_severity.json
 - 상: 가족·성기 모욕, 강도 높은 비하 및 인신공격
 - 중: 인신공격 및 경멸적 표현, 모욕적, 강도 있는 비하
 - 하: 경미하거나 약한 욕설, 경멸 표현, 비교적 가벼운 비하
