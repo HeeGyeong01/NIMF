@@ -7,6 +7,8 @@ import React, { useRef, useEffect, useState, useLayoutEffect } from 'react';
 import { useBroadcastStore } from '@/stores/broadcastStore';
 import { useAuthStore } from '@/stores/authStore';
 
+import { useWebrtcStore } from '@/stores/webrtcStore';
+import { connect, disconnect } from '@/services/webrtc/webrtcService';
 import StudioVideoSettingModal from '@/pages/studio/StudioVideoSettingModal';
 import StudioVoiceSettingModal from '@/pages/studio/StudioVoiceSettingModal';
 import StudioLogModal from '@/pages/studio/StudioLogModal';
@@ -62,6 +64,17 @@ function Studio() {
 
   const [logs, setLogs] = useState([]);
   const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
+  // WebRTC 관련 상태들
+  const {
+    remoteStream,
+    localStream,
+  } = useWebrtcStore();
+  
+  // WebRTC 관련 액션들
+  const {
+    clearStreams,
+    reset: resetWebrtc,
+  } = useWebrtcStore();
 
   const isNewUser = useAuthStore((s) => s.isNewUser);
   const setIsNewUser = useAuthStore((s) => s.setIsNewUser);
@@ -70,6 +83,11 @@ function Studio() {
   const [isPresetOpen, setIsPresetOpen] = useState(false);
   const showHeader = useScrollDirection();
 
+  const [isMobileLandscape, setIsMobileLandscape] = useState(false);
+  // const videoAreaHeight = calc(100vh - ${headerHeight + footerHeight + logSectionHeight + labelBarHeight}px);
+  
+  // WebRTC 초기화
+  
   useEffect(() => {
     if (isNewUser) {
       setIsPresetOpen(true);
@@ -100,29 +118,71 @@ function Studio() {
     return () => resizeLog.disconnect();
   }, []);
 
+  // WebRTC 초기화
   useEffect(() => {
-    let stream;
-    if (isCameraOn) {
-      navigator.mediaDevices
-        .getUserMedia({ video: true, audio: false })
-        .then((mediaStream) => {
-          stream = mediaStream;
-          if (localVideoRef.current) {
-            localVideoRef.current.srcObject = stream;
-          }
-        })
-        .catch((err) => console.error('웹캠 연결 실패:', err));
+    if (!user?.access_token) return;
+    
+    const initWebRTC = async () => {
+      try {
+        await connect("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODhhZjc1YjRmMWRkZGRkMzIwYWZhOWQiLCJlbWFpbCI6ImJlYXJzMDgxODg3QGdtYWlsLmNvbSIsIm5hbWUiOiLquYDspIDtmIEgKFvshJzsmrhfM-uwmF9BMzA5Xe2MgOyepSkiLCJpYXQiOjE3NTQzNTY0MDksImV4cCI6MTc1NDM2MzYwOX0.vjEReT4_HjBI9B3q8Kxc7WRG6IDP4sw-KPsa3_FQxfk");
+      } catch (error) {
+        console.error('WebRTC 연결 실패:', error);
+      }
+    };
+    
+    initWebRTC();
+    
+    return () => {
+      disconnect();
+      clearStreams();
+      resetWebrtc();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user?.access_token) return;
+    
+    const initWebRTC = async () => {
+      try {
+        await connect("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODhhZjc1YjRmMWRkZGRkMzIwYWZhOWQiLCJlbWFpbCI6ImJlYXJzMDgxODg3QGdtYWlsLmNvbSIsIm5hbWUiOiLquYDspIDtmIEgKFvshJzsmrhfM-uwmF9BMzA5Xe2MgOyepSkiLCJpYXQiOjE3NTQzNTY0MDksImV4cCI6MTc1NDM2MzYwOX0.vjEReT4_HjBI9B3q8Kxc7WRG6IDP4sw-KPsa3_FQxfk");
+      } catch (error) {
+        console.error('WebRTC 연결 실패:', error);
+      }
+    };
+    
+    initWebRTC();
+    
+    return () => {
+      disconnect();
+      clearStreams();
+      resetWebrtc();
+    };
+  }, []);
+
+  // 카메라 상태 변경
+  useEffect(() => {
+    console.log('isCameraOn:', isCameraOn);
+    console.log('localStream:', localStream);
+    
+    if (isCameraOn && localStream) {
+      if (localVideoRef.current) {
+        localVideoRef.current.srcObject = localStream;
+      }
     } else {
       if (localVideoRef.current) {
         localVideoRef.current.srcObject = null;
       }
     }
+  }, [isCameraOn, localStream]);
 
-    return () => {
-      if (stream) stream.getTracks().forEach((t) => t.stop());
-    };
-  }, [isCameraOn]);
+  // 원격 스트림 연결
+  useEffect(() => {
+    if (remoteStream && remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = remoteStream;
+    }
+  }, [remoteStream]);
 
+  // 테스트용 로깅 코드
   useEffect(() => {
     const interval = setInterval(() => {
       setLogs((prev) => [
@@ -137,10 +197,21 @@ function Studio() {
     return () => clearInterval(interval);
   }, []);
 
-  const videoAreaHeight = `calc(100vh - ${headerHeight + footerHeight + logSectionHeight + labelBarHeight}px)`;
+  useEffect(() => {
+  const checkOrientation = () => {
+    const isLandscape = window.innerWidth > window.innerHeight;
+    const isMobile = window.innerWidth <= 1024; // 필요시 조건 조정
+    setIsMobileLandscape(isLandscape && isMobile);
+  };
+
+  checkOrientation(); // 초기 실행
+  window.addEventListener('resize', checkOrientation);
+  return () => window.removeEventListener('resize', checkOrientation);
+}, []);
+
 
   return (
-    <div className="min-h-screen bg-zinc-900 text-white flex flex-col relative">
+    <div className="min-h-screen bg-zinc-900 text-white flex flex-col relative overflow-x-hidden overflow-y-auto">
       {/* 헤더 */}
       <div
         ref={headerRef}
@@ -151,43 +222,88 @@ function Studio() {
         <StudioHeader />
       </div>
 
-      {/* 본문 */}
-      <div className="flex-1 overflow-auto" style={{ top: `${headerHeight}px`, paddingBottom: `${footerHeight}px` }}>
+      {/* 본문 전체 scroll 대상 */}
+      <div className="flex-1 flex flex-col" style={{ minHeight: `calc(100vh - ${footerHeight}px)` }}>
         {/* 제목줄 */}
-        <div ref={labelBarRef} className="flex flex-row w-full gap-x-6 items-center h-12 px-5">
+        <div ref={labelBarRef} className="flex w-full gap-x-6 items-center h-12 px-2">
           <div className="w-full text-center text-xl font-bold text-zinc-500">원본 화면</div>
           <div className="w-full text-center text-xl font-bold text-zinc-500">송출 중인 화면</div>
         </div>
 
-        {/* 비디오 영역 */}
+      {/* 비디오 영역 */}
+      <div
+        className="flex w-full items-center justify-center gap-x-6 px-3">
+      {/* 로컬 비디오 */}
+      <div
+        className="w-full flex items-center justify-center"
+        style={
+          isMobileLandscape
+            ? undefined
+            : {
+                height: `calc(100vh - ${headerHeight + footerHeight + logSectionHeight + labelBarHeight}px)`,
+              }
+        }
+      >
         <div
-          className="flex w-full items-center justify-center gap-x-6 px-3"
-          style={{ height: videoAreaHeight }}
+          style={{
+            aspectRatio: '16 / 9',
+            width: '100%',
+            maxHeight: '100%',
+            backgroundColor: 'black', // 영상 없을 때도 검은 화면 유지
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
         >
-          <div className="bg-black w-full max-w-[calc(100vh*16/9)] aspect-video flex items-center justify-center">
-            <video
-              ref={localVideoRef}
-              autoPlay
-              muted
-              playsInline
-              className="w-full h-full object-contain"
-            />
-          </div>
-          <div className="bg-black w-full max-w-[calc(100vh*16/9)] aspect-video flex items-center justify-center">
-            <video
-              ref={remoteVideoRef}
-              autoPlay
-              playsInline
-              className="w-full h-full object-contain"
-            />
-          </div>
+          <video
+            ref={localVideoRef}
+            autoPlay
+            muted
+            playsInline
+            className="w-full h-full object-contain"
+          />
         </div>
+      </div>
+
+      {/* 원격 비디오 */}
+      <div
+        className="w-full flex items-center justify-center"
+        style={
+          isMobileLandscape
+            ? undefined
+            : {
+                height: `calc(100vh - ${headerHeight + footerHeight + logSectionHeight + labelBarHeight}px)`,
+              }
+        }
+      >
+        <div
+          style={{
+            aspectRatio: '16 / 9',
+            width: '100%',
+            maxHeight: '100%',
+            backgroundColor: 'black', // 영상 없을 때도 검은 화면 유지
+            display: 'flex',
+            justifyContent: 'center',
+            alignItems: 'center',
+          }}
+        >
+          <video
+            ref={remoteVideoRef}
+            autoPlay
+            playsInline
+            className="w-full h-full object-contain bg-black"
+          />
+        </div>
+      </div>
+      </div>
 
         {/* 설정/로그 섹션 */}
         <div
           ref={logSectionRef}
-          className="fixed left-0 w-full z-40 px-3 py-3 bg-zinc-900 transition-all duration-300"
-          style={{ bottom: `${footerHeight}px` }}
+          className={`mt-4 px-3 py-3 bg-zinc-900 z-40 w-full ${
+            isMobileLandscape ? '' : 'fixed bottom-0'
+          }`}
+          style={{ marginBottom: `${footerHeight}px` }}
         >
           <div className="flex flex-col lg:flex-row gap-3 w-full">
             <div className="flex flex-row gap-3 w-full">
