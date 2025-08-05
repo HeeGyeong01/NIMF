@@ -70,8 +70,8 @@ const useSettingStore = create((set) => ({
   audio: {
     category: {
       profanity: 'low',
-      religious_expression: false,
-      political_expression: false,
+      // religious_expression: false,
+      // political_expression: false,
       hate_speech: false,
       banned_words: [],
     },
