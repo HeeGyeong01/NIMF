@@ -48,8 +48,13 @@ function Home() {
       <div className="w-full max-w-[1200px] px-4 h-auto flex flex-col items-center justify-between gap-8">
         <div className="text-3xl font-bold text-neutral-50 text-center">싫은 건 프레임 밖으로!</div>
         <div className="flex flex-col items-center gap-6">
-          <div className="text-7xl font-extrabold leading-[72px] text-neutral-50 text-center font-['Orbitron']">
-            Not In My Frame - NIMF
+          <div className="flex flex-wrap justify-center items-center gap-2 text-center font-['Orbitron'] leading-snug">
+            <span className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-neutral-50 whitespace-nowrap">
+              Not In My Frame
+            </span>
+            <span className="text-6xl font-extrabold text-emerald-400 whitespace-nowrap">
+              - NIMF
+            </span>
           </div>
           <div className="text-base font-medium leading-normal text-neutral-50 text-center">
             NIMF는 당신의 스트리밍을 보호하는 AI 필터링 솔루션입니다.
@@ -58,9 +63,9 @@ function Home() {
             NIMF와 함께 걱정 없이 방송하세요!
           </div>
         </div>
-        <div className="px-7 py-3.5 bg-neutral-50 rounded-[99px] inline-flex justify-center items-center gap-2.5">
+        <div className="px-5 py-2.5 bg-neutral-50 rounded-full inline-flex justify-center items-center gap-2">
           <div
-            className="justify-start text-zinc-900 text-2xl font-extrabold leading-loose hover:cursor-pointer"
+            className="text-zinc-900 text-base font-semibold leading-normal cursor-pointer"
             onClick={() => navigate(isLoggedIn ? '/pricing' : '/login')}
           >
             사용하러 가기
@@ -69,7 +74,7 @@ function Home() {
       </div>
 
       {/* 서비스 지표 섹션 */}
-      <div className="w-full max-w-[1200px] px-4 mt-[108px] flex flex-wrap gap-y-4 gap-x-4 justify-center md:justify-between">
+      <div className="w-full max-w-[1200px] px-4 mt-[108px] flex flex-wrap justify-center gap-4">
         {[
           { title: '100M', desc: 'Service Users' },
           { title: '4.75+', desc: 'Rating' },
@@ -78,7 +83,7 @@ function Home() {
         ].map((stat, index) => (
           <div
             key={index}
-            className="w-[280px] h-[144px] flex flex-col items-center justify-center bg-zinc-900/50 rounded-2xl"
+            className="w-[220px] h-[120px] sm:w-[240px] sm:h-[130px] md:w-[260px] md:h-[140px] lg:w-[280px] lg:h-[144px] flex flex-col items-center justify-center bg-zinc-900/50 rounded-2xl"
           >
             <div className="text-3xl font-medium text-neutral-50 text-center">{stat.title}</div>
             <div className="text-base font-medium text-zinc-300 text-center">{stat.desc}</div>

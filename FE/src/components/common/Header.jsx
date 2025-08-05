@@ -13,55 +13,58 @@ export default function Header() {
     alert('로그아웃 되었습니다.');
   };
 
-  const handleFakeLogin = () => {
-    useAuthStore.getState().login({
-      user_id: 'test_user',
-      name: '홍길동',
-      first_name: '홍',
-      last_name: '길동',
-      picture: '',
-      pricing: 'free',
-      access_token: 'test_token',
-      expires_in: 3600,
-      setting: {
-        video: {
-          category: {
-            smoke: false,
-            drink: false,
-            sharp_objects: false,
-            flammables: false,
-            firearms: false,
-            exposure: false,
-          },
-          action: {
-            filtering: false,
-            alert: false,
-            logging: false,
-          },
-        },
-        audio: {
-          category: {
-            profanity: 'low',
-            religious_expression: false,
-            political_expression: false,
-            hate_speech: false,
-            banned_words: [],
-          },
-          action: {
-            filtering: false,
-            alert: false,
-            logging: false,
-          },
-        },
-      },
-    });
-    alert('로그인 되었습니다.');
-  };
+  // 테스트용 하드코딩 로그인
+
+  // const handleFakeLogin = () => {
+  //   useAuthStore.getState().login({
+  //     success: true,
+  //     is_new_user: true,
+  //     token: 'test_token',
+  //     result: {
+  //       email: 'test@example.com',
+  //       name: '홍길동',
+  //       first_name: '홍',
+  //       last_name: '길동',
+  //       picture: '',
+  //       pricing: 'free',
+  //       setting: {
+  //         video: {
+  //           category: {
+  //             smoke: false,
+  //             drink: false,
+  //             sharpObjects: false,
+  //             flammables: false,
+  //             firearms: false,
+  //             exposure: false,
+  //           },
+  //           action: {
+  //             filtering: false,
+  //             alert: false,
+  //             logging: false,
+  //           },
+  //         },
+  //         audio: {
+  //           category: {
+  //             profanity: 'low',
+  //             hateSpeech: false,
+  //             bannedWords: [],
+  //           },
+  //           action: {
+  //             filtering: false,
+  //             alert: false,
+  //             logging: false,
+  //           },
+  //         },
+  //       },
+  //     },
+  //   });
+
+  //   alert('로그인 되었습니다.');
+  // };
 
   return (
     <header className="w-full bg-zinc-900">
       <div className="max-w-screen-xl mx-auto px-4 sm:px-6 md:px-8 h-16 flex justify-between items-center">
-        {/* 로고 */}
         <div
           className="text-emerald-400 text-2xl sm:text-3xl font-black cursor-pointer"
           onClick={() => navigate('/')}
@@ -69,7 +72,6 @@ export default function Header() {
           NIMF
         </div>
 
-        {/* 모바일 햄버거 버튼 */}
         <button
           className="sm:hidden text-white focus:outline-none"
           onClick={() => setMenuOpen(!menuOpen)}
@@ -77,7 +79,6 @@ export default function Header() {
           ☰
         </button>
 
-        {/* 데스크탑 메뉴 */}
         <div className="hidden sm:flex items-center gap-4">
           <div
             className="px-4 py-2 rounded-full outline outline-1 outline-offset-[-1px] outline-emerald-400 flex items-center gap-2.5 cursor-pointer"
@@ -107,7 +108,7 @@ export default function Header() {
               </div>
               <div
                 className="px-4 py-2 bg-white rounded-lg text-zinc-900 font-semibold cursor-pointer"
-                onClick={handleFakeLogin}
+                onClick={() => navigate('/login')}
               >
                 회원가입
               </div>
@@ -116,7 +117,6 @@ export default function Header() {
         </div>
       </div>
 
-      {/* 모바일 메뉴 */}
       {menuOpen && (
         <div className="sm:hidden px-4 py-4 bg-zinc-800 flex flex-col gap-3 items-start">
           <div
@@ -153,7 +153,7 @@ export default function Header() {
               <div
                 className="text-white font-semibold cursor-pointer"
                 onClick={() => {
-                  handleFakeLogin();
+                  navigate('/login');
                   setMenuOpen(false);
                 }}
               >

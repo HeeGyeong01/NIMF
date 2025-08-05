@@ -1,0 +1,44 @@
+// stores/webrtcStore.js
+
+import { create } from 'zustand';
+
+export const useWebrtcStore = create((set) => ({
+  
+  // WebRTC 관련 상태 변수들
+  sessionId: null,
+  localStream: null,
+  remoteStream: null,
+  remoteAudioStream: null, // 오디오 스트림 추가
+  socket: null,
+  peers: {},
+
+  // WebRTC 관련 액션들
+  setSessionId: (sessionId) => set({ sessionId }),
+  
+  setLocalStream: (stream) => set({ localStream: stream }),
+  
+  setRemoteStream: (stream) => set({ remoteStream: stream }),
+  
+  setRemoteAudioStream: (stream) => set({ remoteAudioStream: stream }), // 오디오 스트림 액션 추가
+  
+  setSocket: (socket) => set({ socket }),
+  
+  setPeers: (peers) => set({ peers }),
+  
+  // 스트림 정리
+  clearStreams: () => set({
+    localStream: null,
+    remoteStream: null,
+    remoteAudioStream: null // 오디오 스트림도 정리
+  }),
+  
+  // 모든 상태 초기화
+  reset: () => set({
+    sessionId: null,
+    localStream: null,
+    remoteStream: null,
+    remoteAudioStream: null, // 오디오 스트림도 초기화
+    socket: null,
+    peers: {},
+  }),
+}));
