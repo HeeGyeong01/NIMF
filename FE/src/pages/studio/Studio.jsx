@@ -119,7 +119,7 @@ function Studio() {
     
     const initWebRTC = async () => {
       try {
-        await connect("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODhhZjc1YjRmMWRkZGRkMzIwYWZhOWQiLCJlbWFpbCI6ImJlYXJzMDgxODg3QGdtYWlsLmNvbSIsIm5hbWUiOiLquYDspIDtmIEgKFvshJzsmrhfM-uwmF9BMzA5Xe2MgOyepSkiLCJpYXQiOjE3NTQzNjM2MjYsImV4cCI6MTc1NDM3MDgyNn0.x94PORJWNu_brnfxanJlG47wnav-ibN4IQ0Rcrrq8gA");
+        await connect("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODhhZjc1YjRmMWRkZGRkMzIwYWZhOWQiLCJlbWFpbCI6ImJlYXJzMDgxODg3QGdtYWlsLmNvbSIsIm5hbWUiOiLquYDspIDtmIEgKFvshJzsmrhfM-uwmF9BMzA5Xe2MgOyepSkiLCJpYXQiOjE3NTQzNTY0MDksImV4cCI6MTc1NDM2MzYwOX0.vjEReT4_HjBI9B3q8Kxc7WRG6IDP4sw-KPsa3_FQxfk");
       } catch (error) {
         console.error('WebRTC 연결 실패:', error);
       }

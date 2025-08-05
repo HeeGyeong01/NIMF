@@ -3,10 +3,6 @@ import { io } from 'socket.io-client';
 import { log } from '@/lib/logger';
 import { useWebrtcStore } from '@/stores/webrtcStore';
 
-// SimplePeer 사용 가능 여부 확인
-const isSimplePeerAvailable = () => {
-  return typeof SimplePeer === 'function' && SimplePeer.prototype;
-};
 
 async function connect(token) {
     const { socket, setSocket, setSessionId, setLocalStream } = useWebrtcStore.getState();
@@ -46,12 +42,6 @@ async function connect(token) {
 
     newSocket.on("start-webrtc", () => {
         log("📡 시그널링 서버로부터 연결 지시 수신", 'info');
-    
-        // 브라우저 호환성 체크
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            log("❌ 이 브라우저는 getUserMedia를 지원하지 않습니다.", 'error');
-            return;
-        }
         
         // 카메라 권한 요청
         navigator.mediaDevices.getUserMedia({ 
@@ -132,13 +122,6 @@ function disconnect() {
 
 function createPeer(target, stream) {
     log(`peer 생성 시작: ${target}`, 'info');
-    
-    // SimplePeer 사용 가능 여부 확인
-    if (!isSimplePeerAvailable()) {
-        log(`❌ SimplePeer를 사용할 수 없습니다.`, 'error');
-        console.error('SimplePeer:', SimplePeer);
-        return;
-    }
     
     try {
         const peer = new SimplePeer({ 
