@@ -40,17 +40,17 @@ const levelBadgeText = {
 
 const StudioVoiceSettingModal = () => {
   return (
-    <div className="bg-zinc-800 rounded-xl pr-3 p-5 pt-5 min-w-[100px] relative h-[135px] flex flex-col">
+    <div className="bg-zinc-800 rounded-xl pr-3 p-4 min-w-[100px] relative h-[135px] flex flex-col">
       {/* 상단 고정 영역 */}
       <div className="flex flex-col gap-3 pb-2 shrink-0">
         {/* 설정 변경 버튼 */}
-        <Button
+        {/* <Button
           className="absolute top-3 right-3 bg-zinc-700 rounded-md px-2 py-1 text-sm font-semibold text-zinc-400 hover:bg-zinc-500 hover:text-zinc-50"
           variant="ghost"
           size="xs"
         >
           설정 변경하기
-        </Button>
+        </Button> */}
 
         {/* 헤더 */}
         <div className="text-white text-base font-semibold">음성 설정값</div>
@@ -100,7 +100,7 @@ const SettingItem = ({ label, status, badge2 }) => (
     <div className="text-sm font-semibold text-zinc-400">{label}</div>
     <Badge
       variant="secondary"
-      className={`px-[6px] py-[2px] text-[11px] bg-zinc-700 hover:bg-zinc-700 ${
+      className={`px-[6px] py-[2px] text-xs bg-zinc-700 hover:bg-zinc-700 ${
         status === 'on' ? 'text-zinc-400' : 'text-zinc-500'
       }`}
     >
@@ -109,7 +109,7 @@ const SettingItem = ({ label, status, badge2 }) => (
     {badge2 && (
       <Badge
         variant="outline"
-        className="px-[6px] py-[2px] text-[11px] text-zinc-400 border-zinc-600"
+        className="px-[6px] py-[2px] text-xs text-zinc-400 border-zinc-600"
       >
         {badge2}
       </Badge>

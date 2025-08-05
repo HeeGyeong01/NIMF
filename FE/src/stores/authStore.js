@@ -1,6 +1,37 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+// ✅ 1. 디폴트 세팅 정의
+const defaultSetting = {
+  video: {
+    category: {
+      smoke: false,
+      drink: false,
+      sharpObjects: false,
+      flammables: false,
+      firearms: false,
+      exposure: false,
+    },
+    action: {
+      filtering: false,
+      alert: false,
+      logging: false,
+    },
+  },
+  audio: {
+    category: {
+      profanity: 'low',
+      hateSpeech: false,
+      bannedWords: [],
+    },
+    action: {
+      filtering: false,
+      alert: false,
+      logging: false,
+    },
+  },
+};
+
 export const useAuthStore = create(
   persist(
     (set) => ({
@@ -20,32 +51,26 @@ export const useAuthStore = create(
             picture: userData.result.picture,
             pricing: userData.result.pricing,
             access_token: userData.token,
+            // ✅ 2. defaultSetting 병합 적용
             setting: {
               video: {
                 category: {
-                  smoke: userData.result.setting?.video?.category?.smoke ?? false,
-                  drink: userData.result.setting?.video?.category?.drink ?? false,
-                  sharpObjects: userData.result.setting?.video?.category?.sharpObjects ?? false,
-                  flammables: userData.result.setting?.video?.category?.flammables ?? false,
-                  firearms: userData.result.setting?.video?.category?.firearms ?? false,
-                  exposure: userData.result.setting?.video?.category?.exposure ?? false,
+                  ...defaultSetting.video.category,
+                  ...(userData.result.setting?.video?.category || {}),
                 },
                 action: {
-                  filtering: userData.result.setting?.video?.action?.filtering ?? false,
-                  alert: userData.result.setting?.video?.action?.alert ?? false,
-                  logging: userData.result.setting?.video?.action?.logging ?? false,
+                  ...defaultSetting.video.action,
+                  ...(userData.result.setting?.video?.action || {}),
                 },
               },
               audio: {
                 category: {
-                  profanity: userData.result.setting?.audio?.category?.profanity ?? 'low',
-                  hateSpeech: userData.result.setting?.audio?.category?.hateSpeech ?? false,
-                  bannedWords: userData.result.setting?.audio?.category?.bannedWords ?? [],
+                  ...defaultSetting.audio.category,
+                  ...(userData.result.setting?.audio?.category || {}),
                 },
                 action: {
-                  filtering: userData.result.setting?.audio?.action?.filtering ?? false,
-                  alert: userData.result.setting?.audio?.action?.alert ?? false,
-                  logging: userData.result.setting?.audio?.action?.logging ?? false,
+                  ...defaultSetting.audio.action,
+                  ...(userData.result.setting?.audio?.action || {}),
                 },
               },
             },
