@@ -7,7 +7,8 @@
 
 // --- 의존성 require ---
 const express = require('express');
-const cookieParser = require('cookie-parser');
+const cors = require('cors');
+const cookieParser = require("cookie-parser");
 const routes = require('./routes');
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/user');
@@ -20,25 +21,11 @@ app.use(cookieParser());
 
 /**
  * CORS 미들웨어 설정
- * 모든 도메인에서의 요청 허용
  */
-app.use((req, res, next) => {
-  res.header('Access-Control-Allow-Origin', process.env.CLIENT_BASE_URL);
-  res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-
-  res.header('Access-Control-Allow-Credentials', 'true');
-
-  res.header(
-    'Access-Control-Allow-Headers',
-    'Origin, X-Requested-With, Content-Type, Accept, Authorization',
-  );
-
-  if (req.method === 'OPTIONS') {
-    res.sendStatus(200);
-  } else {
-    next();
-  }
-});
+app.use(cors({
+  origin: process.env.CLIENT_BASE_URL,  // ✅ 클라이언트 주소
+  credentials: true                     // ✅ withCredentials 지원
+}));
 
 // JSON 파싱을 위한 미들웨어
 app.use(express.json());
