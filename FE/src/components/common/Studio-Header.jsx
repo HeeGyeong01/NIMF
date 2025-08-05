@@ -5,7 +5,7 @@ import TwitchLogo from '@/assets/logos/Twitch_logo.svg';
 import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
 // import profileIcon from '@/assets/icons/profile.svg';
 import nimfIcon from '@/assets/icons/nimf.svg';
-import FilteringSettingModal from '@/modals/FilteringSettingModal';
+import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
 
 export default function StudioHeader() {
   const navigate = useNavigate();

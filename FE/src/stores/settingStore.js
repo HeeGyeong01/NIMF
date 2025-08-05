@@ -1,61 +1,12 @@
 import { create } from 'zustand'
 
-// 프리셋 정의
-const videoPresets = {
-  kids: {
-    category: {
-      smoke: false,
-      drink: false,
-      sharp_objects: false,
-      flammables: false,
-      firearms: false,
-      exposure: false
-    },
-    action: {
-      filtering: true,
-      alert: true,
-      logging: true
-    }
-  },
-  mild: {
-    category: {
-      smoke: false,
-      drink: false,
-      sharp_objects: true,
-      flammables: false,
-      firearms: false,
-      exposure: true
-    },
-    action: {
-      filtering: true,
-      alert: true,
-      logging: true
-    }
-  },
-  spicy: {
-    category: {
-      smoke: true,
-      drink: true,
-      sharp_objects: true,
-      flammables: true,
-      firearms: true,
-      exposure: true
-    },
-    action: {
-      filtering: true,
-      alert: true,
-      logging: true
-    }
-  }
-}
-
 // video, audio 값들 상태 관리
 const useSettingStore = create((set) => ({
   video: {
     category: {
       smoke: false,
       drink: false,
-      sharp_objects: false,
+      sharpObjects: false,
       flammables: false,
       firearms: false,
       exposure: false,
@@ -70,10 +21,8 @@ const useSettingStore = create((set) => ({
   audio: {
     category: {
       profanity: 'low',
-      religious_expression: false,
-      political_expression: false,
-      hate_speech: false,
-      banned_words: [],
+      hateSpeech: false,
+      bannedWords: [],
     },
     action: {
       filtering: false,
