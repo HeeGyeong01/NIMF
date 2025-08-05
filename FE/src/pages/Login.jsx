@@ -1,5 +1,4 @@
 import React from 'react';
-import { useNavigate } from 'react-router-dom';
 import GoogleLogo from '@/assets/logos/google_logo_login.svg';
 import KakaoTalkLogo from '@/assets/logos/KakaoTalk_logo_login.svg';
 import NaverLogo from '@/assets/logos/naver_logo_login.svg';
