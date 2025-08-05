@@ -5,25 +5,34 @@ import { useAuthStore } from '@/stores/authStore';
 export default function OAuthCallback() {
   const navigate = useNavigate();
   const location = useLocation();
-  const setUser = useAuthStore((state) => state.setUser);
+  const login = useAuthStore((state) => state.login);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const token = params.get('token');
-    const name = params.get('name');
+    // const token = params.get('token');
+    // const name = params.get('name');
+
+    const token = "testToken";
+    const name = "testName";
 
     if (token && name) {
-      setUser({
+      login({
         token,
-        name,
-        isLoggedIn: true,
+        result: {
+          name,
+          email: '', // 기본값
+          first_name: '',
+          last_name: '',
+          picture: '',
+          pricing: 'free',
+          setting: {}, // 빈 설정 넣으면 defaultSetting 병합됨
+        },
       });
 
-      // TODO: 백엔드 토큰으로 유저 정보 불러오고 상태 저장하고 싶으면 여기서 처리
       navigate('/'); // 로그인 후 홈으로 이동
     } else {
       alert('OAuth 로그인 실패!');
-      navigate('/login'); // 실패 시 로그인 페이지로 이동
+      navigate('/login');
     }
   }, []);
 

@@ -110,10 +110,16 @@ router.get('/callback', async (req, res) => {
       },
     );
 
+    // 5. 쿠키 생성
+    res.cookie("token", token, {
+      httpOnly: true,               // JS 접근 불가 (XSS 방지지)
+      // secure: true,                 // HTTPS 환경에서만 작동
+      sameSite: "Strict",           // CSRF 방지
+      maxAge: 1000 * 60 * 60 * 2    // 2시간
+    })
+
     // 5. 프론트로 리디렉트
-    const redirectUrl = `http://i13a309.p.ssafy.io:3001/oauth/callback?token=${token}&name=${encodeURIComponent(
-      loginUser.name,
-    )}`;
+    const redirectUrl = `${process.env.CLIENT_BASE_URL}/oauth/callback?is_new_user=${isNewUser}`;
     return res.redirect(redirectUrl);
   } catch (err) {
     console.log(`OAuth 오류: ${err}`);

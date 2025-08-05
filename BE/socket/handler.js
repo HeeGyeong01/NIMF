@@ -7,6 +7,7 @@
  */
 
 // --- 모듈 import ---
+const cookie = require('cookie');
 const { authenticateAndCreateSession } = require('./auth-session');
 const { connectToGpuServers } = require('./gpu-connector');
 const { bindServerSocketEvents } = require('./signal-handler');
@@ -21,8 +22,14 @@ const { bindWebRTCEvents } = require('./webrtc-flow');
 const handleSocketConnection = async (socket) => {
   console.log('클라이언트 연결됨:', socket.id);
 
+  // ✅ 쿠키 파싱
+  const rawCookie = socket.handshake.headers.cookie;
+  if (!rawCookie) return next(new Error("No cookie provided"));
+
+  const cookies = cookie.parse(rawCookie);
+
   // 1. 소켓 연결 시 전달된 JWT 토큰 확인
-  const token = socket.handshake.query.token;
+  const token = cookies.token;
   if (!token) {
     console.log('❌ 토큰 없음');
     return socket.disconnect();
