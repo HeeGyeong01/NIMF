@@ -20,7 +20,7 @@ const useSettingStore = create((set) => ({
 
   audio: {
     category: {
-      profanity: 'low',
+      profanity: null,
       hateSpeech: false,
       bannedWords: [],
     },
