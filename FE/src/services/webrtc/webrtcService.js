@@ -15,10 +15,8 @@ async function connect(token) {
     log('🔌 웹소켓 연결 시도...', 'info');
     
     // 시그널링 서버에 웹소켓 연결
-    const newSocket = io("http://localhost:3000", {
-        query: { 
-            token, 
-        }
+    const newSocket = io(import.meta.env.VITE_API_BASE_URL, {
+        withCredentials: true,
     });
     
     // 스토어에 소켓 저장

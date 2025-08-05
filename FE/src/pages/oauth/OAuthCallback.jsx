@@ -9,8 +9,11 @@ export default function OAuthCallback() {
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
-    const token = params.get('token');
-    const name = params.get('name');
+    // const token = params.get('token');
+    // const name = params.get('name');
+
+    const token = "testToken";
+    const name = "testName";
 
     if (token && name) {
       login({
