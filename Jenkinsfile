@@ -128,7 +128,6 @@ pipeline {
         always {
             // 워크스페이스 정리 (디스크 공간 절약)
             cleanWs()
-            
             // Docker 이미지 정리 (디스크 공간 절약)
             sh "docker image prune -f || true"
         }
