@@ -5,20 +5,7 @@
 
 import React from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-
-const voiceSettingData = {
-  category: {
-    profanity: 'low', // 욕설 필터링 수준: low, mid, high
-    hate_speech: false,
-    banned_words: [],
-  },
-  action: {
-    filtering: true,
-    alert: true,
-    logging: true,
-  },
-};
+import SettingStore from '@/stores/settingStore';
 
 const actionLabels = {
   filtering: '필터링(음소거)',
@@ -39,18 +26,12 @@ const levelBadgeText = {
 };
 
 const StudioVoiceSettingModal = () => {
+  const audio = SettingStore((state)=>state.audio);
+
   return (
     <div className="bg-zinc-800 rounded-xl pr-3 p-4 min-w-[100px] relative h-[135px] flex flex-col">
       {/* 상단 고정 영역 */}
       <div className="flex flex-col gap-3 pb-2 shrink-0">
-        {/* 설정 변경 버튼 */}
-        {/* <Button
-          className="absolute top-3 right-3 bg-zinc-700 rounded-md px-2 py-1 text-sm font-semibold text-zinc-400 hover:bg-zinc-500 hover:text-zinc-50"
-          variant="ghost"
-          size="xs"
-        >
-          설정 변경하기
-        </Button> */}
 
         {/* 헤더 */}
         <div className="text-white text-base font-semibold">음성 설정값</div>
@@ -62,8 +43,8 @@ const StudioVoiceSettingModal = () => {
         <div className="flex flex-col gap-1 w-full">
           <div className="text-xs font-semibold text-zinc-500">현재 옵션</div>
           <div className="flex flex-row flex-wrap gap-x-4 gap-y-2 w-full">
-            {Object.entries(voiceSettingData.action).map(([key, value]) =>
-              value ? <SettingItem key={key} label={actionLabels[key]} status="on" /> : null
+            {Object.entries(audio.action).map(([key, value]) =>
+              value ? <SettingItem key={key} label={actionLabels[key]} status="on" /> : <SettingItem key={key} label={actionLabels[key]} status="off" /> 
             )}
           </div>
         </div>
@@ -72,7 +53,7 @@ const StudioVoiceSettingModal = () => {
         <div className="flex flex-col gap-1 w-full">
           <div className="text-xs font-semibold text-zinc-500">현재 필터링</div>
           <div className="flex flex-row flex-wrap gap-x-4 gap-y-2 w-full">
-            {Object.entries(voiceSettingData.category).map(([key, value]) => {
+            {Object.entries(audio.category).map(([key, value]) => {
               const label = categoryLabels[key] ?? key;
 
               if (key === 'banned_words') {
