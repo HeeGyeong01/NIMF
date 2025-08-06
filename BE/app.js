@@ -31,9 +31,9 @@ app.use(cors({
 app.use(express.json());
 
 // 라우트 설정
-app.use('/api/', routes);
-app.use('/api/auth', authRoutes);
-app.use('/api/user', userRoutes);
+app.use('/', routes);
+app.use('/auth', authRoutes);
+app.use('/user', userRoutes);
 
 // --- 모듈 export ---
 module.exports = app;
