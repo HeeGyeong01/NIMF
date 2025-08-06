@@ -119,7 +119,7 @@ router.get('/callback', async (req, res) => {
     })
 
     // 5. 프론트로 리디렉트
-    const redirectUrl = `${process.env.CLIENT_BASE_URL}/oauth/callback?is_new_user=${isNewUser}`;
+    const redirectUrl = `${process.env.CLIENT_BASE_URL}oauth/callback?is_new_user=${isNewUser}`;
     return res.redirect(redirectUrl);
   } catch (err) {
     console.log(`OAuth 오류: ${err}`);
