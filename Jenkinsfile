@@ -56,6 +56,11 @@ pipeline {
         stage('Build Frontend') {
             steps {
                 dir('FE') {
+                    // .env.production 파일 생성
+                    sh """
+                        echo "VITE_API_BASE_URL=${VITE_API_BASE_URL}" > .env.production
+                    """
+                    
                     // 프론트엔드 Docker 이미지 빌드
                     sh "docker build -t ${FE_IMAGE}:${DOCKER_TAG} ."
                     sh "docker tag ${FE_IMAGE}:${DOCKER_TAG} ${FE_IMAGE}:latest"
