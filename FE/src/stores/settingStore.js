@@ -38,16 +38,27 @@ const useSettingStore = create((set) => ({
   },
 
   // 개별 업데이트 (선택)
-  setVideo: (video) => set({ video }),
-  setAudio: (audio) => set({ audio }),
+  // setVideo: (video) => set({ video }),
+  // setAudio: (audio) => set({ audio }),
 
-  updateVideoCategory: (key, value) =>
+  updateVideoCategory: (key) =>
     set((state) => ({
       video: {
         ...state.video,
         category: {
           ...state.video.category,
-          [key]: value,
+          [key]: !state.video.category[key],
+        },
+      },
+    })),
+
+  updateVideoAction: (key) =>
+    set((state) => ({
+      video: {
+        ...state.video,
+        action: {
+          ...state.video.action,
+          [key]: !state.video.action[key],
         },
       },
     })),
@@ -59,6 +70,17 @@ const useSettingStore = create((set) => ({
         category: {
           ...state.audio.category,
           [key]: value,
+        },
+      },
+    })),
+    
+  updateAudioAction: (key) =>
+    set((state) => ({
+      audio: {
+        ...state.audio,
+        action: {
+          ...state.audio.action,
+          [key]: !state.audio.action[key],
         },
       },
     })),

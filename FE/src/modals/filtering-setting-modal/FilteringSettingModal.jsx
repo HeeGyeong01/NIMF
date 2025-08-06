@@ -3,10 +3,10 @@ import axios from 'axios';
 import useSettingStore from '@/stores/settingStore'; // store import
 import { isEqual } from 'lodash'; // 프리셋<->사용자설정 비교용 lodash 설치
 
-import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import XIcon from '@/assets/icons/x.svg?react';
 import InfoCircle from '@/assets/icons/info-circle.svg?react';
+import PresetTabs from './PresetTabs';
 import VideoFilterSection from './VideoFilterSection';
 
 /* 순서-----------------------------
@@ -143,12 +143,7 @@ function findMatchingPresetId(userSetting, presetsObj) {
 function FilteringSettingModal({ isOpen, onClose}) {
 
   // settingStore에서 사용자 설정값 가져오기
-  const {
-    video,
-    audio,
-    updateVideoCategory,
-    updateAudioCategory,
-  } = useSettingStore();
+  const { video, audio } = useSettingStore();
 
 
   // preset 탭(버튼)
@@ -162,6 +157,7 @@ function FilteringSettingModal({ isOpen, onClose}) {
       const userSetting = { video, audio };
       const matched = findMatchingPresetId(userSetting, presets);
       setActivePreset(matched);
+      console.log("모달 열림")
     }
   }, [isOpen]); // 사용자가 값을 바꿀때마다 실행시키고싶으면 배열에 [, video, audio] 추가하면 됨
 
@@ -248,14 +244,13 @@ function FilteringSettingModal({ isOpen, onClose}) {
             <div className="self-stretch inline-flex justify-start items-start gap-4">
               {/* 영상 세팅 영역 */}
               <VideoFilterSection 
-                video={video}
                 markDirty={() => setIsVideoDirty(true)}
               />
               {/* 음성 세팅 영역 */}
-              <AudioFilterSection
+              {/* <AudioFilterSection
                 audio={audio}
                 markDirty={() => setIsAudioDirty(true)}
-              />
+              /> */}
             </div>
           </div>
         </div>
