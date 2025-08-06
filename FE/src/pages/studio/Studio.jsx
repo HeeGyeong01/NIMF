@@ -176,13 +176,15 @@ function Studio() {
 
   // 원격 스트림 연결
   useEffect(() => {
-    if (isCameraOn && remoteStream) {
+    if (isCameraOn && remoteStream && remoteVideoRef.current && !remoteVideoRef.current.srcObject) {
       remoteVideoRef.current.srcObject = remoteStream;
     }
-    else{
+  }, [isCameraOn, remoteStream]);
+  useEffect(() => {
+    if (!isCameraOn && remoteVideoRef.current) {
       remoteVideoRef.current.srcObject = null;
     }
-  }, [remoteStream]);
+  }, [isCameraOn]);
 
   useEffect(() => {
     if (localStream) {
