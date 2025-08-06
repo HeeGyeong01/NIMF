@@ -3,15 +3,29 @@
 // Author: Junghyun Park
 // Date: 2025-07-25
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import ChildIcon from '@/assets/icons/child.svg';
 import Human1Icon from '@/assets/icons/human1.svg';
 import Human2Icon from '@/assets/icons/human2.svg';
 
 const PresetModal = ({ isOpen, onClose, name }) => {
-  if (!isOpen) return null;
-
   const stopPropagation = (e) => e.stopPropagation();
+  useEffect(()=>{
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape'){
+        onClose();
+      }
+    };
+    
+    if(isOpen){
+      window.addEventListener('keydown', handleKeyDown);
+    }
+    
+    return ()=>{
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
+  if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={onClose}>
