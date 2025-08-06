@@ -7,12 +7,12 @@ import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
 import nimfIcon from '@/assets/icons/nimf.svg';
 import FilteringSettingModal from '@/modals/FilteringSettingModal';
 
-export default function StudioHeader() {
+export default function StudioHeader({ onOpenSettingModal }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
   // 필터링 설정 모달 열림 여부 상태
-  const [isFilteringSettingOpen, setIsFilteringSettingOpen] = useState(false);
+  // const [isFilteringSettingOpen, setIsFilteringSettingOpen] = useState(false);
 
   //뒤로가기로 스튜디오 페이지를 벗어나는 함수
   const handleLeaveStudio = () => {
@@ -78,7 +78,7 @@ export default function StudioHeader() {
 
         {/* 필터링 설정 버튼 */}
         <div
-          onClick={() => setIsFilteringSettingOpen(true)} //모달 열기
+          onClick={ onOpenSettingModal } //모달 열기
           className="px-4 py-2 rounded-full outline outline-1 outline-offset-[-1px] outline-zinc-400 flex items-center gap-2.5 cursor-pointer"
         >
           <div className="text-base font-semibold">필터링 설정</div>
@@ -132,12 +132,12 @@ export default function StudioHeader() {
       )}
 
       {/* 필터링 설정 모달 */}
-      {isFilteringSettingOpen && (
+      {/* {isFilteringSettingOpen && (
         <FilteringSettingModal
           isOpen={isFilteringSettingOpen}
           onClose={() => setIsFilteringSettingOpen(false)}
         />
-      )}
+      )} */}
     </div>
   );
 }
