@@ -20,7 +20,7 @@ const YouTubeSettingModal = ({ isOpen, onClose }) => {
         className="bg-zinc-800 text-white rounded-2xl w-[640px] max-h-[90vh] overflow-y-auto p-8 shadow-xl"
         onClick={stopPropagation}
       >
-        <h2 className="text-2xl font-bold text-center text-emerald-400 mb-6">YouTube 방송 설정</h2>
+        <h2 className="text-2xl font-bold text-center text-zinc-50 mb-6">YouTube 방송 설정</h2>
 
         {/* 제목 */}
         <div className="mb-4">
