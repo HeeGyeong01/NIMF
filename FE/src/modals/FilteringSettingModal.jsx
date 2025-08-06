@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useState, useEffect} from 'react';
 import useSettingStore from '@/stores/settingStore'; // store import
 
 import { Switch } from '@/components/ui/switch';
@@ -12,15 +12,31 @@ function FilteringSettingModal({ isOpen, onClose, name }) {
   const { settings, setSettings, updateSetting } = useSettingStore()  
   const [selected, setSelected] = useState('mild')  // 선택된 preset 상태관리
   
+  useEffect(()=>{
+      const handleKeyDown = (e) => {
+        if (e.key === 'Escape'){
+          onClose();
+        }
+      };
+      
+      if(isOpen){
+        window.addEventListener('keydown', handleKeyDown);
+      }
+      
+      return ()=>{
+        window.removeEventListener('keydown', handleKeyDown);
+      };
+    }, [isOpen, onClose]);
+
   if (!isOpen) return null
   
   return (
     <div
       className="fixed inset-0 z-50 bg-zinc-900/90 flex items-center justify-center"
-      // onClick={onClose}
+      onClick={onClose}
     >
       {/* 실제 모달 영역 */}
-      <div className="w-[1120px] px-8 py-7 relative bg-zinc-800 rounded-3xl overflow-hidden">
+      <div className="w-[1120px] px-8 py-7 relative bg-zinc-800 rounded-3xl overflow-hidden" onClick={stopPropagation}>
         <button
           onClick={(e) => {
             stopPropagation(e);

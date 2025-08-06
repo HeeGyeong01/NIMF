@@ -89,7 +89,7 @@ function Studio() {
   const user = useAuthStore((s) => s.user);
 
   // Preset 모달
-  const [isPresetOpen, setIsPresetOpen] = useState(false);
+  const [isPresetOpen, setIsPresetOpen] = useState(true);
   const handlePresetClose = () => setIsPresetOpen(false);
 
   // FilteringSetting 모달
@@ -176,10 +176,23 @@ function Studio() {
 
   // 원격 스트림 연결
   useEffect(() => {
-    if (remoteStream && remoteVideoRef.current) {
+    if (isCameraOn && remoteStream && remoteVideoRef.current && !remoteVideoRef.current.srcObject) {
       remoteVideoRef.current.srcObject = remoteStream;
     }
-  }, [remoteStream]);
+  }, [isCameraOn, remoteStream]);
+  useEffect(() => {
+    if (!isCameraOn && remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = null;
+    }
+  }, [isCameraOn]);
+
+  useEffect(() => {
+    if (localStream) {
+      localStream.getTracks().forEach((track) => {
+        track.enabled = isCameraOn;
+      });
+    }
+  }, [isCameraOn, localStream]);
 
   // 테스트용 로깅 코드
   useEffect(() => {
