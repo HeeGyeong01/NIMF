@@ -94,7 +94,6 @@ pipeline {
                             -e REDIRECT_URI="\$REDIRECT_URI" \\
                             -e SERVER_BASE_URL="\$SERVER_BASE_URL" \\
                             -e CLIENT_BASE_URL="\$CLIENT_BASE_URL" \\
-                            -e VITE_API_BASE_URL="\$VITE_API_BASE_URL" \\
                             ${BE_IMAGE}:${DOCKER_TAG}
                         
                         # 프론트엔드 컨테이너 시작
@@ -104,6 +103,7 @@ pipeline {
                             -p ${FE_PORT}:3000 \\
                             -e PORT=3000 \\
                             ${FE_IMAGE}:${DOCKER_TAG}
+                            -e VITE_API_BASE_URL="\$VITE_API_BASE_URL" \\
                         
                         # 오래된 이미지 정리
                         docker image prune -f
