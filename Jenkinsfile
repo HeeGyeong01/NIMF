@@ -106,8 +106,8 @@ pipeline {
                             --network app-network \\
                             --restart unless-stopped \\
                             -p ${FE_PORT}:80 \\
-                            ${FE_IMAGE}:${DOCKER_TAG} \\
                             -e VITE_API_BASE_URL="\$VITE_API_BASE_URL" \\
+                            ${FE_IMAGE}:${DOCKER_TAG}
 
                         # 네트워크 상태 확인
                         docker network ls
