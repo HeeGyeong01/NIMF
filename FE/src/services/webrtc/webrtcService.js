@@ -4,7 +4,7 @@ import { log } from '@/lib/logger';
 import { useWebrtcStore } from '@/stores/webrtcStore';
 
 
-async function connect(token) {
+async function connect() {
     const { socket, setSocket, setSessionId, setLocalStream } = useWebrtcStore.getState();
     
     // 이미 연결된 소켓은 연결 해제하기

@@ -23,9 +23,7 @@ services:
     build: ./FE
     container_name: frontend
     ports:
-      - "3001:3000"  # 호스트:3001 -> 컨테이너:3000
-    environment:
-      - PORT=3000
+      - "3001:80"  # 프론트엔드 컨테이너 포트
     depends_on:
       - backend
     restart: unless-stopped

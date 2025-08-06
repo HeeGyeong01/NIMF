@@ -3,19 +3,20 @@ import react from '@vitejs/plugin-react';
 import svgr from 'vite-plugin-svgr';
 import path from 'path';
 import rollupNodePolyFill from 'rollup-plugin-node-polyfills';
+import inject from '@rollup/plugin-inject';
+import { NodeGlobalsPolyfillPlugin } from '@esbuild-plugins/node-globals-polyfill';
 
 export default defineConfig({
   plugins: [
     react(),
     svgr(),
-    // 🔧 Node.js polyfill을 위한 Rollup 플러그인 추가
-    rollupNodePolyFill()
+    // rollupNodePolyFill()는 build.rollupOptions.plugins에만 넣는 게 좋습니다
   ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
       stream: 'stream-browserify',
-      buffer: 'buffer',
+      buffer: 'buffer/',
       process: 'process/browser',
       util: 'util',
       events: 'events',
@@ -27,19 +28,35 @@ export default defineConfig({
     global: 'globalThis',
   },
   optimizeDeps: {
-    include: ['socket.io-client', 'simple-peer'],
+    include: [
+      'socket.io-client',
+      'simple-peer',
+      'react',
+      'react-dom',
+      'react-router',
+      'react-router-dom',
+    ],
     esbuildOptions: {
       define: {
         global: 'globalThis',
       },
-      plugins: [],
+      plugins: [
+        NodeGlobalsPolyfillPlugin({
+          process: true,
+          buffer: true,
+        }),
+      ],
     },
   },
   build: {
     rollupOptions: {
       plugins: [
-        // 👇 빌드 시에도 Node.js polyfill 적용
-        rollupNodePolyFill()
+        rollupNodePolyFill(),
+        inject({
+          // 자동으로 'Buffer', 'process' 글로벌 변수를 polyfill 해줍니다
+          Buffer: ['buffer', 'Buffer'],
+          process: 'process',
+        }),
       ],
     },
   },

@@ -15,6 +15,7 @@ import StudioLogModal from '@/pages/studio/StudioLogModal';
 import StudioHeader from '@/components/common/Studio-Header';
 import StudioFooter from '@/components/common/Studio-Footer';
 import PresetModal from '@/modals/PresetModal';
+import FilteringSettingModal from '@/modals/FilteringSettingModal';
 
 function useScrollDirection(throttleDelay = 200) {
   const [showHeader, setShowHeader] = useState(true);
@@ -49,21 +50,27 @@ function useScrollDirection(throttleDelay = 200) {
 }
 
 function Studio() {
-  const localVideoRef = useRef(null);
-  const remoteVideoRef = useRef(null);
+  const localVideoRef = useRef(null); // 원본 화면
+  const remoteVideoRef = useRef(null); // 미리보기 화면 (서버 통신으로 받은 화면)
 
+  // 사이즈 확인용 변수
   const headerRef = useRef(null);
   const footerRef = useRef(null);
   const logSectionRef = useRef(null);
   const labelBarRef = useRef(null);
 
+  // 사이즈 확인용 변수
   const [headerHeight, setHeaderHeight] = useState(0);
   const [footerHeight, setFooterHeight] = useState(0);
   const [logSectionHeight, setLogSectionHeight] = useState(0);
   const [labelBarHeight, setLabelBarHeight] = useState(0);
 
+  // 로그용
   const [logs, setLogs] = useState([]);
+  
+  // 카메라 관련 상태
   const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
+  
   // WebRTC 관련 상태들
   const {
     remoteStream,
@@ -76,18 +83,29 @@ function Studio() {
     reset: resetWebrtc,
   } = useWebrtcStore();
 
+  // 새 유저인지 확인
   const isNewUser = useAuthStore((s) => s.isNewUser);
   const setIsNewUser = useAuthStore((s) => s.setIsNewUser);
   const user = useAuthStore((s) => s.user);
 
-  const [isPresetOpen, setIsPresetOpen] = useState(false);
-  const showHeader = useScrollDirection();
+  // Preset 모달
+  const [isPresetOpen, setIsPresetOpen] = useState(true);
+  const handlePresetClose = () => setIsPresetOpen(false);
 
+  // FilteringSetting 모달
+  const [isSettingOpen, setIsSettingOpen] = useState(false);
+  const handleSettingClose = () => setIsSettingOpen(false);
+  
+  // 헤더 스크롤하면 닫히도록
+  const showHeader = useScrollDirection();
+  // 모바일 환경인지 확인
   const [isMobileLandscape, setIsMobileLandscape] = useState(false);
+
   // const videoAreaHeight = calc(100vh - ${headerHeight + footerHeight + logSectionHeight + labelBarHeight}px);
   
   // WebRTC 초기화
   
+  // preset 모달
   useEffect(() => {
     if (isNewUser) {
       setIsPresetOpen(true);
@@ -95,13 +113,15 @@ function Studio() {
     }
   }, [isNewUser]);
 
-  const handlePresetClose = () => setIsPresetOpen(false);
+  
 
+  // 헤더 높이 재기
   useLayoutEffect(() => {
     if (headerRef.current) setHeaderHeight(headerRef.current.offsetHeight);
     if (labelBarRef.current) setLabelBarHeight(labelBarRef.current.offsetHeight);
   }, []);
 
+  // 푸터 높이 재기
   useLayoutEffect(() => {
     const resizeFooter = new ResizeObserver(() => {
       if (footerRef.current) setFooterHeight(footerRef.current.offsetHeight);
@@ -110,6 +130,7 @@ function Studio() {
     return () => resizeFooter.disconnect();
   }, []);
 
+  // 로그 높이 재기
   useLayoutEffect(() => {
     const resizeLog = new ResizeObserver(() => {
       if (logSectionRef.current) setLogSectionHeight(logSectionRef.current.offsetHeight);
@@ -120,31 +141,9 @@ function Studio() {
 
   // WebRTC 초기화
   useEffect(() => {
-    if (!user?.access_token) return;
-    
     const initWebRTC = async () => {
       try {
-        await connect("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODhhZjc1YjRmMWRkZGRkMzIwYWZhOWQiLCJlbWFpbCI6ImJlYXJzMDgxODg3QGdtYWlsLmNvbSIsIm5hbWUiOiLquYDspIDtmIEgKFvshJzsmrhfM-uwmF9BMzA5Xe2MgOyepSkiLCJpYXQiOjE3NTQzNTY0MDksImV4cCI6MTc1NDM2MzYwOX0.vjEReT4_HjBI9B3q8Kxc7WRG6IDP4sw-KPsa3_FQxfk");
-      } catch (error) {
-        console.error('WebRTC 연결 실패:', error);
-      }
-    };
-    
-    initWebRTC();
-    
-    return () => {
-      disconnect();
-      clearStreams();
-      resetWebrtc();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!user?.access_token) return;
-    
-    const initWebRTC = async () => {
-      try {
-        await connect("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI2ODhhZjc1YjRmMWRkZGRkMzIwYWZhOWQiLCJlbWFpbCI6ImJlYXJzMDgxODg3QGdtYWlsLmNvbSIsIm5hbWUiOiLquYDspIDtmIEgKFvshJzsmrhfM-uwmF9BMzA5Xe2MgOyepSkiLCJpYXQiOjE3NTQzNTY0MDksImV4cCI6MTc1NDM2MzYwOX0.vjEReT4_HjBI9B3q8Kxc7WRG6IDP4sw-KPsa3_FQxfk");
+        await connect();
       } catch (error) {
         console.error('WebRTC 연결 실패:', error);
       }
@@ -177,10 +176,23 @@ function Studio() {
 
   // 원격 스트림 연결
   useEffect(() => {
-    if (remoteStream && remoteVideoRef.current) {
+    if (isCameraOn && remoteStream && remoteVideoRef.current && !remoteVideoRef.current.srcObject) {
       remoteVideoRef.current.srcObject = remoteStream;
     }
-  }, [remoteStream]);
+  }, [isCameraOn, remoteStream]);
+  useEffect(() => {
+    if (!isCameraOn && remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = null;
+    }
+  }, [isCameraOn]);
+
+  useEffect(() => {
+    if (localStream) {
+      localStream.getTracks().forEach((track) => {
+        track.enabled = isCameraOn;
+      });
+    }
+  }, [isCameraOn, localStream]);
 
   // 테스트용 로깅 코드
   useEffect(() => {
@@ -196,7 +208,8 @@ function Studio() {
     }, 3000);
     return () => clearInterval(interval);
   }, []);
-
+  
+  // 모바일환경인지 확인 (가로모드 특화)
   useEffect(() => {
   const checkOrientation = () => {
     const isLandscape = window.innerWidth > window.innerHeight;
@@ -219,7 +232,7 @@ function Studio() {
           showHeader ? 'translate-y-0' : '-translate-y-full'
         } bg-zinc-800`}
       >
-        <StudioHeader />
+        <StudioHeader onOpenSettingModal={()=>setIsSettingOpen(true)}/>
       </div>
 
       {/* 본문 전체 scroll 대상 */}
@@ -326,12 +339,20 @@ function Studio() {
         <StudioFooter />
       </div>
 
-      {/* Preset */}
+      {/* Preset  모달 */}
       <PresetModal
         isOpen={isPresetOpen}
         onClose={handlePresetClose}
         name={user?.first_name || '방송인'}
       />
+
+      {/* Filtering Setting  모달 */}
+      <FilteringSettingModal
+        isOpen={ isSettingOpen }
+        onClose={handleSettingClose}
+        name={user?.first_name || '방송인'}
+      />
+
     </div>
   );
 }
