@@ -30,14 +30,14 @@ const YouTubeSettingModal = ({ isOpen, onClose }) => {
           <input
             type="text"
             placeholder="방송 제목을 입력하세요"
-            className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+            className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-zinc-50 focus:outline-none focus:ring-2 focus:ring-emerald-400"
           />
         </div>
 
         {/* 카테고리 - 얜 나중에 api 뜯어봐야될듯*/}
         <div className="mb-4">
           <label className="block text-sm font-medium mb-1">카테고리</label>
-          <select className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-white focus:outline-none">
+          <select className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-zinc-50 focus:outline-none">
             <option>게임</option>
             <option>과학기술</option>
             <option>교육</option>
@@ -62,7 +62,7 @@ const YouTubeSettingModal = ({ isOpen, onClose }) => {
           <textarea
             rows="3"
             placeholder="방송 설명을 입력하세요"
-            className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-white resize-none focus:outline-none focus:ring-2 focus:ring-emerald-400"
+            className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-zinc-50 resize-none focus:outline-none focus:ring-2 focus:ring-emerald-400"
           />
         </div>
 
