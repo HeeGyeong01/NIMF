@@ -28,7 +28,7 @@ const PresetModal = ({ isOpen, onClose, name }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-zinc-900/90 flex items-center justify-center" onClick={onClose}>
       <div className="bg-zinc-800 p-10 rounded-2xl text-white w-[1120px]" onClick={stopPropagation}>
         <h4 className="text-xl font-bold text-emerald-400 text-center">반갑습니다, {name} 님!</h4>
         <div>

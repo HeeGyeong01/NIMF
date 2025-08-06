@@ -89,7 +89,7 @@ function Studio() {
   const user = useAuthStore((s) => s.user);
 
   // Preset 모달
-  const [isPresetOpen, setIsPresetOpen] = useState(false);
+  const [isPresetOpen, setIsPresetOpen] = useState(true);
   const handlePresetClose = () => setIsPresetOpen(false);
 
   // FilteringSetting 모달
