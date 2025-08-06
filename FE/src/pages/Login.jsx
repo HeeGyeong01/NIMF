@@ -5,7 +5,7 @@ import NaverLogo from '@/assets/logos/naver_logo_login.svg';
 
 const Login = () => {
   const handleOAuthLogin = (provider) => {
-    window.location.href = `${import.meta.env.VITE_API_BASE_URL}/auth/login?provider=${provider}`;
+    window.location.href = `${import.meta.env.VITE_API_BASE_URL}auth/login?provider=${provider}`;
   };
 
   return (
