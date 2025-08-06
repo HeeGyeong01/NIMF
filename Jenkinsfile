@@ -29,7 +29,11 @@ pipeline {
         GOOGLE_CLIENT_ID = credentials('GOOGLE_CLIENT_ID')
         GOOGLE_CLIENT_SECRET = credentials('GOOGLE_CLIENT_SECRET')
         REDIRECT_URI = credentials('REDIRECT_URI')
+
+        // URL 환경변수
         SERVER_BASE_URL = credentials('SERVER_BASE_URL')	
+        CLIENT_BASE_URL = credentials('CLIENT_BASE_URL')
+        VITE_API_BASE_URL = credentials('VITE_API_BASE_URL')
 
         // 기타 환경변수
         JWT_SECRET = credentials('jwt-secret')
@@ -93,6 +97,8 @@ pipeline {
                             -e GOOGLE_CLIENT_SECRET="\$GOOGLE_CLIENT_SECRET" \\
                             -e REDIRECT_URI="\$REDIRECT_URI" \\
                             -e SERVER_BASE_URL="\$SERVER_BASE_URL" \\
+                            -e CLIENT_BASE_URL="\$CLIENT_BASE_URL" \\
+                            -e VITE_API_BASE_URL="\$VITE_API_BASE_URL" \\
                             ${BE_IMAGE}:${DOCKER_TAG}
                         
                         # 프론트엔드 컨테이너 시작
