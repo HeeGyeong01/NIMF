@@ -70,10 +70,14 @@ pipeline {
                         # 기존 컨테이너 중지 및 제거
                         docker stop backend frontend || true
                         docker rm backend frontend || true
+
+                        # Docker 네트워크 생성 (이미 존재하면 무시)
+                        docker network create app-network || true
                         
                         # 백엔드 컨테이너 시작
                         docker run -d \\
                             --name backend \\
+                            --network app-network \\
                             --restart unless-stopped \\
                             -p ${BE_PORT}:${BE_PORT} \\
                             -e PORT=${BE_PORT} \\
@@ -94,10 +98,14 @@ pipeline {
                         # 프론트엔드 컨테이너 시작
                         docker run -d \\
                             --name frontend \\
+                            --network app-network \\
                             --restart unless-stopped \\
-                            -p ${FE_PORT}:3000 \\
-                            -e PORT=3000 \\
+                            -p ${FE_PORT}:80 \\
                             ${FE_IMAGE}:${DOCKER_TAG}
+
+                        # 네트워크 상태 확인
+                        docker network ls
+                        docker network inspect app-network || true
                         
                         # 오래된 이미지 정리
                         docker image prune -f
