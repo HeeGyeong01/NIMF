@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
 import YouTubeLogo from '@/assets/logos/YouTube_logo.svg';
 import TwitchLogo from '@/assets/logos/Twitch_logo.svg';
 import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
@@ -15,6 +16,32 @@ export default function StudioHeader({ onOpenSettingModal }) {
   // 필터링 설정 모달 열림 여부 상태
   const [isFilteringSettingOpen, setIsFilteringSettingOpen] = useState(false);
   const [isYouTubeSettingOpen, setIsYouTubeSettingOpen] = useState(false);
+  const [streamList, setStreamList] = useState([]);
+
+  // 유튜브 스트림 리스트 요청 함수
+  const fetchYouTubeStreams = async () => {
+    try {
+      const response = await axios.get('/auth/youtube/streams', {
+        withCredentials: true, // 쿠키 기반 JWT 인증 시 필요
+      });
+      return response.data.result;
+    } catch (error) {
+      console.error('유튜브 스트림 불러오기 실패:', error);
+      throw error;
+    }
+  };
+
+  // 유튜브 모달 열기 핸들러
+  const handleOpenYouTubeModal = async () => {
+    try {
+      const streams = await fetchYouTubeStreams();
+      setStreamList(streams);
+      setIsYouTubeSettingOpen(true);
+    } catch (err) {
+      alert('유튜브 스트림 정보를 불러오는 데 실패했습니다.');
+    }
+  };
+
   //뒤로가기로 스튜디오 페이지를 벗어나는 함수
   const handleLeaveStudio = () => {
     const confirmLeave = window.confirm('방송이 종료됩니다. 이 페이지를 벗어나시겠습니까?');
@@ -50,7 +77,7 @@ export default function StudioHeader({ onOpenSettingModal }) {
               src={YouTubeLogo}
               alt="YouTube"
               className="h-10 hover:underline cursor-pointer"
-              onClick={() => setIsYouTubeSettingOpen(true)}
+              onClick={handleOpenYouTubeModal} //  클릭 시 API 호출 + 모달 열기
             />
             <img
               src={TwitchLogo}
@@ -99,7 +126,7 @@ export default function StudioHeader({ onOpenSettingModal }) {
           <div
             className="flex items-center gap-2 cursor-pointer"
             onClick={() => {
-              setIsYouTubeSettingOpen(true);
+              handleOpenYouTubeModal();
               setMenuOpen(false);
             }}
           >
@@ -144,6 +171,7 @@ export default function StudioHeader({ onOpenSettingModal }) {
         <YouTubeSettingModal
           isOpen={isYouTubeSettingOpen}
           onClose={() => setIsYouTubeSettingOpen(false)}
+          streamList={streamList}
         />
       )}
     </div>

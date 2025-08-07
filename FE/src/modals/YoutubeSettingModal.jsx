@@ -6,7 +6,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 
-const YouTubeSettingModal = ({ isOpen, onClose }) => {
+const YouTubeSettingModal = ({ isOpen, onClose, streamList = [] }) => {
   if (!isOpen) return null;
 
   const stopPropagation = (e) => e.stopPropagation();
@@ -22,6 +22,26 @@ const YouTubeSettingModal = ({ isOpen, onClose }) => {
       >
         <h2 className="text-2xl font-bold text-center text-zinc-50 mb-6">YouTube 방송 설정</h2>
 
+        {/* 방송 선택 드롭다운 */}
+        <div className="mb-6">
+          <label className="block text-sm font-medium mb-1">방송 선택</label>
+          <select
+            className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-zinc-50 focus:outline-none"
+            defaultValue=""
+          >
+            <option value="" disabled hidden>
+              기존 방송을 선택하거나 새로 시작하세요
+            </option>
+            <option value="new">새로운 방송을 시작하겠습니다</option>
+
+            {/* 기존 스트림 리스트 */}
+            {streamList.map((stream) => (
+              <option key={stream.id} value={stream.id}>
+                {stream.snippet?.title || '(제목 없음)'}
+              </option>
+            ))}
+          </select>
+        </div>
         {/* 제목 */}
         <div className="mb-4">
           <label className="block text-sm font-medium mb-1">
