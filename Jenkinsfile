@@ -38,6 +38,10 @@ pipeline {
         CLIENT_BASE_URL = credentials('CLIENT_BASE_URL')
         VITE_API_BASE_URL = credentials('VITE_API_BASE_URL')
 
+        // Twilio 환경변수
+        ACCOUNT_SID = credentials('ACCOUNT_SID')
+        AUTH_TOKEN = credentials('AUTH_TOKEN')
+
         // 기타 환경변수
         JWT_SECRET = credentials('jwt-secret')
     }
@@ -121,6 +125,8 @@ pipeline {
                             -e SERVER_BASE_URL="\$SERVER_BASE_URL" \\
                             -e CLIENT_BASE_URL="\$CLIENT_BASE_URL" \\
                             -e AI_BASE_URL="ws://ai-server:8000/ws" \\
+                            -e ACCOUNT_SID="\$ACCOUNT_SID" \\
+                            -e AUTH_TOKEN="\$AUTH_TOKEN" \\
                             ${BE_IMAGE}:${DOCKER_TAG}
                         
                         # 프론트엔드 컨테이너 시작
