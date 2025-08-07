@@ -16,6 +16,7 @@ import StudioHeader from '@/components/common/Studio-Header';
 import StudioFooter from '@/components/common/Studio-Footer';
 import PresetModal from '@/modals/PresetModal';
 import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
+import ConfirmModal from '@/modals/ConfirmModal';
 
 function useScrollDirection(throttleDelay = 200) {
   const [showHeader, setShowHeader] = useState(true);
@@ -100,6 +101,10 @@ function Studio() {
   // FilteringSetting 모달
   const [isSettingOpen, setIsSettingOpen] = useState(false);
   const handleSettingClose = () => setIsSettingOpen(false);
+
+  // 로컬 저장 confirm 모달
+  const [isSaveConfirmOpen, setIsSaveConfirmOpen] = useState(false);
+  const handleSaveConfirmClose = ()=>setIsSaveConfirmOpen(false);
   
   // 헤더 스크롤하면 닫히도록
   const showHeader = useScrollDirection();
@@ -110,7 +115,7 @@ function Studio() {
   
   // WebRTC 초기화
   
-  // preset 모달
+  // preset 모달, 새로운 유저면 preset 모달 열기
   useEffect(() => {
     if (isNewUser) {
       setIsPresetOpen(true);
