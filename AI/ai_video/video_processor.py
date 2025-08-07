@@ -20,6 +20,58 @@ from .object_detector import (
     DetectionVisualizer, 
     DetectionResult
 )
+from config import config
+
+# 전역 YOLO 모델 인스턴스 (서버 시작 시 한 번만 로드)
+_global_yolo_detector = None
+_global_model_path = None
+
+def initialize_global_yolo_model():
+    """
+    전역 YOLO 모델을 초기화합니다.
+    서버 시작 시 한 번만 호출되어야 합니다.
+    
+    @param {str} model_path - YOLO 모델 경로
+    @returns {bool} 초기화 성공 여부
+    """
+    global _global_yolo_detector, _global_model_path
+    
+    # 모델 경로 설정에서 가져옴
+    model_path = config.get_yolo_model_path()
+    
+    try:
+        print(f"🔧 전역 YOLO 모델 초기화 시작: {model_path}")
+        _global_yolo_detector = YOLODetector(model_path=model_path, confidence_threshold=config.OBJECT_DETECTION_CONFIDENCE)
+        
+        if _global_yolo_detector.initialize():
+            _global_model_path = model_path
+            print(f"✅ 전역 YOLO 모델 초기화 완료: {model_path}")
+            return True
+        else:
+            print("❌ 전역 YOLO 모델 초기화 실패")
+            _global_yolo_detector = None
+            return False
+            
+    except Exception as e:
+        print(f"❌ 전역 YOLO 모델 초기화 중 오류: {e}")
+        _global_yolo_detector = None
+        return False
+
+def get_global_yolo_detector():
+    """
+    전역 YOLO 모델 인스턴스를 반환합니다.
+    
+    @returns {YOLODetector|None} 전역 YOLO 모델 인스턴스
+    """
+    return _global_yolo_detector
+
+def is_global_yolo_initialized():
+    """
+    전역 YOLO 모델이 초기화되었는지 확인합니다.
+    
+    @returns {bool} 초기화 여부
+    """
+    return _global_yolo_detector is not None
 
 
 class VideoProcessor:
@@ -29,12 +81,10 @@ class VideoProcessor:
     비디오 프레임에 대한 다양한 처리를 수행합니다.
     """
     
-    def __init__(self, enable_object_detection: bool = False, yolo_model_path: str = "yolov8n.pt"):
+    def __init__(self):
         """
         VideoProcessor 초기화
         
-        @param {bool} enable_object_detection - 물체 감지 기능 활성화 여부
-        @param {str} yolo_model_path - YOLO 모델 경로
         """
         self.frame_count = 0
         self.processing_stats = {
@@ -46,7 +96,7 @@ class VideoProcessor:
         }
         
         # 물체 감지 관련 컴포넌트
-        self.enable_object_detection = enable_object_detection
+        self.enable_object_detection = True
         self.object_detector = None
         self.detection_filter = DetectionFilter()
         self.visualizer = DetectionVisualizer()
@@ -56,8 +106,30 @@ class VideoProcessor:
         self.detection_callbacks: List[Callable[[List[DetectionResult]], None]] = []
         
         # 물체 감지 초기화
-        if self.enable_object_detection:
-            self._initialize_object_detection(yolo_model_path)
+        self._initialize_object_detection()
+        
+        # 블러 기능 활성화 (강한 블러)
+        self.visualizer.enable_object_blur(enable=True, blur_classes=None, blur_strength=25)
+        print("🔒 강한 블러 기능이 활성화되었습니다. (강도: 25)")
+    
+    def _initialize_object_detection(self):
+        """
+        물체 감지 모델을 초기화합니다.
+        전역 YOLO 모델을 사용합니다.
+        """
+        if not self.enable_object_detection:
+            print("⚠️ 물체 감지가 비활성화되어 있습니다.")
+            return
+        
+        # 전역 YOLO 모델 가져오기
+        self.object_detector = get_global_yolo_detector()
+        
+        if self.object_detector:
+            print("✅ 물체 감지 모델 초기화 완료")
+            print(f"   모델 경로: {_global_model_path}")
+        else:
+            print("❌ 물체 감지 모델 초기화 실패")
+            print("   전역 YOLO 모델이 초기화되지 않았습니다.")
     
     def process_frame(self, frame: VideoFrame) -> VideoFrame:
         """
@@ -94,23 +166,6 @@ class VideoProcessor:
             print(f"비디오 프레임 처리 중 오류: {e}")
             return frame
     
-    def _initialize_object_detection(self, model_path: str):
-        """
-        물체 감지기를 초기화합니다.
-        
-        @param {str} model_path - YOLO 모델 경로
-        """
-        try:
-            self.object_detector = YOLODetector(model_path=model_path)
-            if self.object_detector.initialize():
-                print(f"물체 감지기가 초기화되었습니다: {model_path}")
-            else:
-                print("물체 감지기 초기화에 실패했습니다.")
-                self.enable_object_detection = False
-        except Exception as e:
-            print(f"물체 감지기 초기화 중 오류: {e}")
-            self.enable_object_detection = False
-    
     def _detect_objects(self, img: np.ndarray) -> List[DetectionResult]:
         """
         이미지에서 물체를 감지합니다.
@@ -118,7 +173,12 @@ class VideoProcessor:
         @param {np.ndarray} img - BGR 형식의 이미지
         @returns {List[DetectionResult]} 감지 결과
         """
-        if not self.enable_object_detection or not self.object_detector:
+        if not self.enable_object_detection:
+            print("⚠️ 물체 감지가 비활성화되어 있습니다.")
+            return []
+        
+        if not self.object_detector:
+            print("❌ 물체 감지 모델이 초기화되지 않았습니다.")
             return []
         
         start_time = time()
@@ -253,12 +313,16 @@ class VideoProcessor:
         
         # 물체 감지 실행
         if self.enable_object_detection:
+            print(f"🔍 물체 감지 실행 중... (프레임 {self.frame_count})")
             detections = self._detect_objects(processed_img)
             
             # 감지 결과 시각화 (옵션)
             if detections:
+                print(f"✅ {len(detections)}개 물체 감지됨")
                 processed_img = self.visualizer.draw_detections(processed_img, detections)
                 processed_img = self.visualizer.draw_detection_count(processed_img, detections)
+            else:
+                print("📭 물체 감지 결과 없음")
         
         # 여기에 추가적인 비디오 처리 로직을 추가할 수 있습니다
         # 예: 리사이즈, 필터링, 효과 적용 등
@@ -297,6 +361,20 @@ class VideoProcessor:
             'processed_frames': 0,
             'processing_time': 0.0
         }
+    
+    def set_data_channel(self, data_channel):
+        """
+        Data Channel을 설정합니다.
+        
+        @param {RTCDataChannel} data_channel - 설정할 Data Channel
+        """
+        self.data_channel = data_channel
+        print(f"📡 VideoProcessor에 Data Channel 설정됨: {data_channel.label}")
+        
+        # 물체 감지기에도 Data Channel 전달
+        if hasattr(self, 'object_detector') and self.object_detector:
+            if hasattr(self.object_detector, 'set_data_channel'):
+                self.object_detector.set_data_channel(data_channel)
 
 
 class VideoEchoTrack(MediaStreamTrack):
@@ -307,20 +385,16 @@ class VideoEchoTrack(MediaStreamTrack):
     """
     kind = "video"
     
-    def __init__(self, track, enable_object_detection: bool = False, yolo_model_path: str = "yolov8n.pt"):
+    def __init__(self, track):
         """
         VideoEchoTrack 초기화
         
         @param {MediaStreamTrack} track - 원본 비디오 트랙
-        @param {bool} enable_object_detection - 물체 감지 기능 활성화 여부
         @param {str} yolo_model_path - YOLO 모델 경로
         """
         super().__init__()
         self.track = track
-        self.video_processor = VideoProcessor(
-            enable_object_detection=enable_object_detection,
-            yolo_model_path=yolo_model_path
-        )
+        self.video_processor = VideoProcessor()
     
     async def recv(self):
         """
@@ -331,10 +405,9 @@ class VideoEchoTrack(MediaStreamTrack):
         frame = await self.track.recv()
         
         # 비디오 프레임 처리
+        print(f"📹 비디오 프레임 수신 및 처리 중... (timestamp: {frame.pts})")
         processed_frame = self.video_processor.process_frame(frame)
-        
-        # timestamp 확인
-        print(f"Video frame timestamp: {frame.pts}")
+        print(f"✅ 비디오 프레임 처리 완료")
         
         return processed_frame
     
@@ -411,3 +484,16 @@ class VideoEchoTrack(MediaStreamTrack):
         @param {int} blur_strength - 블러 강도 (홀수 권장)
         """
         self.video_processor.enable_object_blur(enable, blur_classes, blur_strength)
+    
+    def set_data_channel(self, data_channel):
+        """
+        Data Channel을 설정합니다.
+        
+        @param {RTCDataChannel} data_channel - 설정할 Data Channel
+        """
+        self.data_channel = data_channel
+        print(f"📡 VideoEchoTrack에 Data Channel 설정됨: {data_channel.label}")
+        
+        # VideoProcessor에도 Data Channel 전달
+        if hasattr(self.video_processor, 'set_data_channel'):
+            self.video_processor.set_data_channel(data_channel)

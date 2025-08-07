@@ -66,7 +66,7 @@ class BaseObjectDetector:
 class YOLODetector(BaseObjectDetector):
     """YOLO 기반 물체 감지기"""
     
-    def __init__(self, model_path: str = "yolov8n.pt", confidence_threshold: float = 0.5):
+    def __init__(self, model_path, confidence_threshold):
         """
         YOLO 감지기 초기화
         
@@ -274,10 +274,11 @@ class DetectionVisualizer:
         self.font_scale = 0.6
         self.thickness = 2
         
-        # 블러 설정
-        self.enable_blur = False
+        # 블러 설정 (기본적으로 활성화)
+        self.enable_blur = True
         self.blur_strength = 15  # 블러 강도 (홀수)
-        self.blur_classes = set()  # 블러 적용할 클래스 ID들
+        self.blur_classes = set()  # 블러 적용할 클래스 ID들 (빈 집합 = 모든 클래스)
+        print("🔒 블러 기능이 기본적으로 활성화되었습니다.")
     
     def _generate_colors(self) -> Dict[int, Tuple[int, int, int]]:
         """클래스별 색상을 생성합니다."""
@@ -311,11 +312,15 @@ class DetectionVisualizer:
         @returns {np.ndarray} 블러가 적용된 이미지
         """
         if not self.enable_blur:
+            print("⚠️ 블러가 비활성화되어 있습니다.")
             return image
         
         # 블러 적용할 클래스인지 확인
         if self.blur_classes and detection.class_id not in self.blur_classes:
+            print(f"⚠️ 클래스 {detection.class_id} ({detection.class_name})는 블러 대상이 아닙니다.")
             return image
+        
+        print(f"🔒 블러 적용 중: {detection.class_name} (클래스 {detection.class_id})")
         
         x1, y1, x2, y2 = detection.bbox
         
@@ -340,6 +345,8 @@ class DetectionVisualizer:
             # 블러된 영역을 원본 이미지에 복사
             image[y1:y2, x1:x2] = blurred_roi
             
+            print(f"✅ 블러 적용 완료: {detection.class_name} ({x1},{y1})~({x2},{y2})")
+            
         except Exception as e:
             print(f"블러 적용 중 오류: {e}")
         
@@ -357,8 +364,11 @@ class DetectionVisualizer:
         
         # 먼저 블러 적용
         if self.enable_blur:
+            print(f"🔒 {len(detections)}개 감지 결과에 블러 적용 시작...")
             for detection in detections:
                 result_image = self._apply_blur_to_detection(result_image, detection)
+        else:
+            print("⚠️ 블러 기능이 비활성화되어 있습니다.")
         
         # 그 다음 바운딩 박스와 라벨 그리기
         for detection in detections:
