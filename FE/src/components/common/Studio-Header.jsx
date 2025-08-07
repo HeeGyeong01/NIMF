@@ -169,7 +169,7 @@ export default function StudioHeader({ onOpenSettingModal }) {
           isOpen={isFilteringSettingOpen}
           onClose={() => setIsFilteringSettingOpen(false)}
         />
-      )}
+      )} */}
 
       {/* 유튜브 설정 모달 */}
       {isYouTubeSettingOpen && (
