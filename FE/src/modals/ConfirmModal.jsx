@@ -1,8 +1,8 @@
 // components/common/Modal/ConfirmModal.jsx
 
 import React from 'react';
-import {ReactComponent as PlayIcon } from '@/assets/icons/play.svg';
-import CloseIcon from '@/assets/icons/x.svg';
+import PlayIcon from '@/assets/icons/play.svg?react';
+import CloseIcon from '@/assets/icons/x.svg?react';
 import { Button } from '@/components/ui/button';
 
 /**
