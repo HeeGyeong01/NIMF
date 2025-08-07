@@ -98,6 +98,9 @@ class VideoProcessor:
             'objects_detected': 0
         }
         
+        # ByteTrack ID 관리
+        self.max_track_id = -1  # 지금까지 본 가장 큰 track_id
+        
         # 물체 감지 관련 컴포넌트
         self.enable_object_detection = True
         self.object_detector = None
@@ -228,6 +231,7 @@ class VideoProcessor:
     def _send_detection_results_via_data_channel(self, detections: List[DetectionResult], processing_time: float):
         """
         감지 결과를 Data Channel로 전송합니다.
+        새로운 더 큰 track_id가 나타날 때만 전송합니다.
         
         @param {List[DetectionResult]} detections - 감지 결과 목록
         @param {float} processing_time - 처리 시간
@@ -235,7 +239,21 @@ class VideoProcessor:
         if not self.data_channel:
             return
         
-        current_time = time()
+        # 새로운 더 큰 track_id가 있는지 확인
+        new_max_track_id = self.max_track_id
+        has_new_track = False
+        
+        for detection in detections:
+            if detection.track_id is not None and detection.track_id > self.max_track_id:
+                new_max_track_id = max(new_max_track_id, detection.track_id)
+                has_new_track = True
+        
+        # 새로운 track_id가 없으면 전송하지 않음
+        if not has_new_track:
+            return
+        
+        # max_track_id 업데이트
+        self.max_track_id = new_max_track_id
         
         try:
             # 감지 결과를 JSON으로 직렬화 가능한 형태로 변환
@@ -252,6 +270,7 @@ class VideoProcessor:
                     'bbox': [int(x) for x in detection.bbox],  # 모든 값을 int로 변환
                     'center': [int(x) for x in detection.center],  # 모든 값을 int로 변환
                     'area': int(area),  # int로 변환
+                    'track_id': detection.track_id,  # ByteTrack ID
                     'timestamp': datetime.now().isoformat()
                 }
                 detection_data.append(detection_info)
@@ -270,6 +289,7 @@ class VideoProcessor:
             json_message = json.dumps(message, ensure_ascii=False)
             self.data_channel.send(json_message)
             
+            print(f"📨 새로운 track_id 감지! 최대 ID: {self.max_track_id}")
             print(f"   전송 시간: {message['timestamp']}")
             print(f"   감지된 물체: {[d['class_name'] for d in detection_data]}")
             

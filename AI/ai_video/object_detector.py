@@ -29,6 +29,7 @@ class DetectionResult:
     class_id: int
     class_name: str
     center: Tuple[int, int]  # 중심점 (x, y)
+    track_id: Optional[int] = None  # ByteTrack 추적 ID
 
 
 class BaseObjectDetector:
@@ -112,8 +113,8 @@ class YOLODetector(BaseObjectDetector):
         start_time = time()
         
         try:
-            # YOLO 추론 실행
-            results = self.model(image, conf=self.confidence_threshold, verbose=False)
+            # YOLO 추론 실행 (ByteTrack 적용)
+            results = self.model.track(image, conf=self.confidence_threshold, tracker="bytetrack.yaml", verbose=False)
             
             detections = []
             
@@ -128,6 +129,11 @@ class YOLODetector(BaseObjectDetector):
                         confidence = float(box.conf[0].cpu().numpy())
                         class_id = int(box.cls[0].cpu().numpy())
                         
+                        # ByteTrack ID (track_id가 있는 경우)
+                        track_id = None
+                        if hasattr(box, 'id') and box.id is not None:
+                            track_id = int(box.id[0].cpu().numpy())
+                        
                         # 클래스 이름
                         class_name = self.class_names.get(class_id, f"class_{class_id}")
                         
@@ -140,7 +146,8 @@ class YOLODetector(BaseObjectDetector):
                             confidence=confidence,
                             class_id=class_id,
                             class_name=class_name,
-                            center=(center_x, center_y)
+                            center=(center_x, center_y),
+                            track_id=track_id
                         )
                         detections.append(detection)
             
@@ -380,8 +387,11 @@ class DetectionVisualizer:
             # 바운딩 박스 그리기
             cv2.rectangle(result_image, (x1, y1), (x2, y2), color, self.thickness)
             
-            # 라벨 텍스트
-            label = f"{detection.class_name}: {detection.confidence:.2f}"
+            # 라벨 텍스트 (track_id 포함)
+            if detection.track_id is not None:
+                label = f"{detection.class_name} ID:{detection.track_id}: {detection.confidence:.2f}"
+            else:
+                label = f"{detection.class_name}: {detection.confidence:.2f}"
             
             # 텍스트 크기 계산
             (text_width, text_height), baseline = cv2.getTextSize(
