@@ -180,6 +180,7 @@ function Studio() {
       remoteVideoRef.current.srcObject = remoteStream;
     }
   }, [isCameraOn, remoteStream]);
+
   useEffect(() => {
     if (!isCameraOn && remoteVideoRef.current) {
       remoteVideoRef.current.srcObject = null;

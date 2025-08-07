@@ -14,7 +14,7 @@
 function cleanUpConnections(socket, serverSockets) {
   if (socket.connected) socket.disconnect();
 
-  for (const target of ['video', 'audio']) {
+  for (const target of Object.keys(serverSockets)) {
     try {
       serverSockets[target]?.close();
     } catch (err) {

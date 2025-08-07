@@ -61,17 +61,21 @@ async function connect() {
           
             if (videoTrack && audioTrack) {
                 // 각각 단일 트랙으로 구성된 stream 생성
-                const videoStream = new MediaStream([videoTrack]);
-                const audioStream = new MediaStream([audioTrack]);
+                // const videoStream = new MediaStream([videoTrack]);
+                // const audioStream = new MediaStream([audioTrack]);
+
+                // 두 트랙을 하나의 스트림으로 병합
+                const aiServerStream = new MediaStream([videoTrack, audioTrack]);
               
                 // 각각의 peer에 전달
                 log(`peer 생성 시작`, 'info');
-                log(`videoStream ID: ${videoStream.id}, Active: ${videoStream.active}`, 'info');
-                log(`audioStream ID: ${audioStream.id}, Active: ${audioStream.active}`, 'info');
-                log(`videoTrack: ${videoTrack.label || 'Unknown'}`, 'info');
-                log(`audioTrack: ${audioTrack.label || 'Unknown'}`, 'info');
-                createPeer('video', videoStream);
-                createPeer('audio', audioStream);
+                // log(`videoStream ID: ${videoStream.id}, Active: ${videoStream.active}`, 'info');
+                // log(`audioStream ID: ${audioStream.id}, Active: ${audioStream.active}`, 'info');
+                // log(`videoTrack: ${videoTrack.label || 'Unknown'}`, 'info');
+                // log(`audioTrack: ${audioTrack.label || 'Unknown'}`, 'info');
+                // createPeer('video', videoStream);
+                // createPeer('audio', audioStream);
+                createPeer('unified', aiServerStream);
             } else {
                 log("❌ 비디오 또는 오디오 트랙을 찾을 수 없습니다.", 'error');
             }
@@ -132,7 +136,7 @@ function createPeer(target, stream) {
         log(`peer 생성 완료: ${target}`, 'success');
         
         // 스토어에서 현재 peers 가져와서 새 peer 추가
-        const { peers, setPeers, setRemoteStream, setRemoteAudioStream } = useWebrtcStore.getState();
+        const { peers, setPeers, setRemoteStream } = useWebrtcStore.getState();
         const newPeers = { ...peers, [target]: peer };
         setPeers(newPeers);
         log(`setPeers 완료: ${target}`, 'info');
@@ -149,14 +153,13 @@ function createPeer(target, stream) {
         }); 
         
         peer.on('stream', remoteStream => {
+            log(`📡 ${target}에서 스트림 수신됨`, 'info');
+            console.log('수신된 스트림:', remoteStream);
+            console.log('스트림 트랙:', remoteStream.getTracks());
+
             // AI 서버에서 보내는 스트림을 원격 비디오에 표시
-            if (target === 'video') {
-                setRemoteStream(remoteStream);
-                log('📺 원격 비디오 스트림을 연결했습니다', 'success');
-            } else if (target === 'audio') {
-                setRemoteAudioStream(remoteStream); // 오디오 스트림 저장
-                log('🎵 원격 오디오 스트림을 연결했습니다', 'success');
-            }
+            setRemoteStream(remoteStream);
+            log('📺 원격 비디오 스트림을 연결했습니다', 'success');
         });
 
         peer.on('connect', () => {

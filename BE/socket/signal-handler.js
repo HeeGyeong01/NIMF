@@ -12,7 +12,7 @@
  * @param {Object} serverSockets - GPU 서버 소켓 목록 (video, audio)
  */
 function bindServerSocketEvents(socket, serverSockets) {
-  for (const target of ['video', 'audio']) {
+  for (const target of Object.keys(serverSockets)) {
     serverSockets[target]?.on("message", (msg) => {
       try {
         const parsed = JSON.parse(msg);
