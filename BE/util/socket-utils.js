@@ -31,18 +31,29 @@ const createAiServerSocket = (sessionId, serverUrl) => {
         }));
     });
     
+    socket.sendSignal = ({ target, signal })=>{
+        socket.send(JSON.stringfy({
+            type:'webrtc',
+            target,
+            sessionId,
+            signal,
+        }));
+    };
     // 클라이언트로부터 signal 수신
     socket.on("signal-from-client", ({ target, signal }) => {
         socket.send(JSON.stringify({
             type: "signal",
             target: target,
             signal: signal
-        }))
+        }));
     });
 
     // 웹소켓 연결 해제 이벤트 리스너
     socket.on('close', () => {
-        console.log('�� GPU 서버 연결 해제됨');
+        console.log('📴 GPU 서버 연결 해제됨');
+    });
+    socket.on('error', (err)=>{
+        console.log('❌ GPU 서버 소켓 에러:', err);
     });
 
     return socket;

@@ -15,6 +15,8 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 from aiortc import RTCPeerConnection, RTCIceServer, RTCConfiguration
 from unified_track import AudioEchoTrack, VideoEchoTrack, UnifiedMediaTrack
 import json
+import asyncio
+from streaming_connector import connect_to_streaming_server
 
 def create_unified_peer_connection(websocket):
     """
@@ -64,6 +66,7 @@ def create_unified_peer_connection(websocket):
             print("📹 비디오 트랙 수신: ", track)
             echo_track = VideoEchoTrack(track)
             pc.addTrack(echo_track)
+            asyncio.create_task(connect_to_streaming_server(track))
             
         else:
             print(f"🚨 알 수 없는 트랙 타입: {track.kind}")
