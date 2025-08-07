@@ -5,7 +5,7 @@ import startIcon from '@/assets/start.svg';
 import { useAuthStore } from '@/stores/authStore';
 
 import PresetModal from '@/modals/PresetModal';
-import FilteringSettingModal from '@/modals/FilteringSettingModal';
+import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
 import YouTubeSettingModal from '@/modals/YoutubeSettingModal';
 
 import {

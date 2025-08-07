@@ -148,6 +148,9 @@ function FilteringSettingModal({ isOpen, onClose}) {
   // settingStore에서 사용자 설정값 가져오기
   const { video, audio } = useSettingStore();
 
+  // 설정값 초기화 함수 가져오기
+  const initializeSetting = useSettingStore((s) => s.initializeSetting)
+
   // 사용자 설정값 복사 저장해둘 공간
   const originalSettingRef = useRef(null); 
 
@@ -167,7 +170,12 @@ function FilteringSettingModal({ isOpen, onClose}) {
     }
   }, [isOpen]); // 사용자가 값을 바꿀때마다 실행시키고싶으면 배열에 [, video, audio] 추가하면 됨
 
-
+  // activePreset 변경 시 store 전체 덮어쓰기 (추가)
+  useEffect(() => {
+    if (activePreset && presets[activePreset]) {
+      initializeSetting(presets[activePreset])
+    }
+  }, [activePreset, initializeSetting])
 
   // 최종 설정값 DB에 반영 (PUT요청)
   const handleSave = async (data) => {

@@ -15,7 +15,7 @@ import StudioLogModal from '@/pages/studio/StudioLogModal';
 import StudioHeader from '@/components/common/Studio-Header';
 import StudioFooter from '@/components/common/Studio-Footer';
 import PresetModal from '@/modals/PresetModal';
-import FilteringSettingModal from '@/modals/FilteringSettingModal';
+import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
 
 function useScrollDirection(throttleDelay = 200) {
   const [showHeader, setShowHeader] = useState(true);
