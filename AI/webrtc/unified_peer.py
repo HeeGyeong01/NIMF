@@ -24,10 +24,16 @@ def create_unified_peer_connection(websocket):
     @param {WebSocket} websocket - 클라이언트와의 WebSocket 연결
     @returns {RTCPeerConnection} 설정된 WebRTC 피어 연결 객체
     """
-    # STUN 서버 설정 (NAT 트래버설용)
+    # STUN/TURN 서버 설정 (NAT 트래버설용)
     ice_servers = [
         RTCIceServer(urls=["stun:stun.l.google.com:19302"]),
-        RTCIceServer(urls=["stun:stun1.l.google.com:19302"])
+        RTCIceServer(urls=["stun:stun1.l.google.com:19302"]),
+        # TURN 서버 추가 (필요시)
+        # RTCIceServer(
+        #     urls=["turn:your-turn-server.com:3478"],
+        #     username="username",
+        #     credential="password"
+        # )
     ]
     configuration = RTCConfiguration(iceServers=ice_servers)
     pc = RTCPeerConnection(configuration)
@@ -89,5 +95,9 @@ def create_unified_peer_connection(websocket):
         WebRTC 연결 상태 변경 시 호출되는 이벤트 핸들러
         """
         print(f"📶 통합 서버 연결 상태: {pc.connectionState}")
+        if pc.connectionState == "failed":
+            print("❌ WebRTC 연결 실패 - ICE 후보 확인 필요")
+        elif pc.connectionState == "connected":
+            print("✅ WebRTC 연결 성공!")
 
     return pc
