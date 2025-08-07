@@ -29,8 +29,6 @@ async def handle_webrtc_message(data, websocket, manager):
     target = data.get('target', 'unified')  # target 정보 추출 (하위 호환성)
     signal = data['signal']
 
-    breakpoint()
-
     # WebRTC Offer 처리
     if signal["type"] == "offer":
         if session_id not in manager.peer_connections:
