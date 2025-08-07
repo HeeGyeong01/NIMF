@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuthStore } from '@/stores/authStore';
 import YouTubeLogo from '@/assets/logos/YouTube_logo.svg';
 import TwitchLogo from '@/assets/logos/Twitch_logo.svg';
 import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
-// import profileIcon from '@/assets/icons/profile.svg';
 import nimfIcon from '@/assets/icons/nimf.svg';
 import FilteringSettingModal from '@/modals/FilteringSettingModal';
 import YouTubeSettingModal from '@/modals/YoutubeSettingModal';
@@ -11,6 +11,7 @@ import YouTubeSettingModal from '@/modals/YoutubeSettingModal';
 export default function StudioHeader({ onOpenSettingModal }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { user } = useAuthStore();
 
   // 필터링 설정 모달 열림 여부 상태
   const [isFilteringSettingOpen, setIsFilteringSettingOpen] = useState(false);
@@ -87,7 +88,11 @@ export default function StudioHeader({ onOpenSettingModal }) {
 
         {/* 프로필 아이콘 */}
         <div className="w-10 h-10 ml-4 relative bg-emerald-600 rounded-full overflow-hidden cursor-pointer">
-          <img src={nimfIcon} alt="프로필" className="w-7 h-7 absolute left-[6px] top-[5px]" />
+          <img
+            src={user?.picture || nimfIcon}
+            alt="프로필"
+            className="w-full h-full object-cover"
+          />
         </div>
       </div>
 
