@@ -158,6 +158,8 @@ function FilteringSettingModal({ isOpen, onClose}) {
     // kids, mild, spicy 중 하나 or null
   const [activePreset, setActivePreset] = useState(null); 
 
+  // dirty flags (사용자가 설정값을 바꿨는지 확인하는 용도)
+  const [isDirty, setIsDirty] = useState(false);
 
   // 모달 오픈(랜더링)시 사용자 값에 따라 프리셋 버튼 활성화 
   useEffect(() => {
@@ -166,16 +168,29 @@ function FilteringSettingModal({ isOpen, onClose}) {
       originalSettingRef.current = cloneDeep(userSetting);  // 원본 사용자 설정값 저장
       const matched = findMatchingPresetId(userSetting, presets); // 프리셋<->사용자값 비교
       setActivePreset(matched);
+      setIsDirty(false);
       console.log("모달 열림")
     }
   }, [isOpen]); // 사용자가 값을 바꿀때마다 실행시키고싶으면 배열에 [, video, audio] 추가하면 됨
 
-  // activePreset 변경 시 store 전체 덮어쓰기 (추가)
+
+  // Preset 변경 시 store 전체 Preset 세팅값으로 덮어쓰기
   useEffect(() => {
     if (activePreset && presets[activePreset]) {
       initializeSetting(presets[activePreset])
+      setIsDirty(false);
     }
   }, [activePreset, initializeSetting])
+
+
+  // video OR audio 바뀔 때마다 preset 버튼 해제
+  useEffect(() => {
+    // 모달이 열려 있고, 사용자가 직접 건드려서 store가 변경된 경우
+    if (isDirty && activePreset !== null) {
+      setActivePreset(null);
+    }
+  }, [isDirty]);
+
 
   // 최종 설정값 DB에 반영 (PUT요청)
   const handleSave = async (data) => {
@@ -232,14 +247,11 @@ function FilteringSettingModal({ isOpen, onClose}) {
             <div className="self-stretch flex flex-wrap justify-start items-start gap-4">
               {/* 영상 세팅 영역 */}
               <VideoFilterSection 
-                // markDirty={() => setIsVideoDirty(true)}
+                markDirty={() => setIsDirty(true)}
               />
               {/* 음성 세팅 영역 */}
-              {/* <VideoFilterSection 
-                // markDirty={() => setIsVideoDirty(true)}
-              /> */}
               <AudioFilterSection
-                // markDirty={() => setIsAudioDirty(true)}
+                markDirty={() => setIsDirty(true)}
               />
             </div>
           </div>

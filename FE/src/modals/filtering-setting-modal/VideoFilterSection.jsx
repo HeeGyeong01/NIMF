@@ -19,20 +19,20 @@ const CATEGORIES = [
   // { key: 'exposure', label: '노출', desc: '현재 노출 필드는 랜더링 x' },
 ];
 
-function VideoFilterSection() {
+function VideoFilterSection({ markDirty }) {
   const video = useSettingStore((s) => s.video);
   const updateVideoCategory = useSettingStore((s) => s.updateVideoCategory);
   const updateVideoAction = useSettingStore((s) => s.updateVideoAction);
   // const [selectedAction, setSelectedAction] = useState('필터링');
 
   const handleAction = (action) => {
+    markDirty();
     updateVideoAction(action);
-    // markDirty();
   };
 
   const handleCategory = (category) => {
+    markDirty();
     updateVideoCategory(category);
-    // markDirty();
   };
 
   return (

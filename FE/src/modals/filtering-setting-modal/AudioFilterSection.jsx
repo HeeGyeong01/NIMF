@@ -18,21 +18,24 @@ const CATEGORIES = [
 ]
 
 
-export default function AudioFilterSection() {
+export default function AudioFilterSection({ markDirty }) {
   const audio                   = useSettingStore(s => s.audio)
   const updateAudioAction       = useSettingStore(s => s.updateAudioAction)
   const updateAudioCategory     = useSettingStore(s => s.updateAudioCategory)
   const updateAudioProfanity    = useSettingStore(s => s.updateAudioProfanity)
 
   const handleAction = key => {
+    markDirty();
     updateAudioAction(key)
   }
 
   const handleCategory = key => {
+    markDirty();
     updateAudioCategory(key)
   }
 
   const handleProfanityLevel = level => {
+    markDirty();
     updateAudioProfanity(level)
   }
 
