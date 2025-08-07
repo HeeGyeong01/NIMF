@@ -3,6 +3,9 @@
 import React, {useEffect} from 'react';
 import PlayIcon from '@/assets/icons/play.svg?react';
 import CloseIcon from '@/assets/icons/x.svg?react';
+import React from 'react';
+import PlayIcon from '@/assets/icons/play.svg?react';
+import CloseIcon from '@/assets/icons/x.svg?react';
 import { Button } from '@/components/ui/button';
 
 /**
