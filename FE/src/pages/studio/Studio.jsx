@@ -103,9 +103,34 @@ function Studio() {
   const handleSettingClose = () => setIsSettingOpen(false);
 
   // 로컬 저장 confirm 모달
-  const [isSaveConfirmOpen, setIsSaveConfirmOpen] = useState(false);
-  const handleSaveConfirmClose = ()=>setIsSaveConfirmOpen(false);
-  
+  const [saveConfirmModalOpen, setSaveConfirmModalOpen] = useState(true)
+  const [saveConfirmModalProps, setSaveConfirmModalProps] = useState({
+    title: '원본 영상 저장',
+    body: '방송이 종료된 후 원본 영상을 저장할까요?',
+    confirmText: '확인',
+    cancelText: '취소',
+    onConfirm: () => {},
+    onCancel: () => {},
+  })
+
+  const openSaveConfirmModal = ({
+    title,
+    body,
+    confirmText,
+    cancelText,
+    onConfirm,
+  }) => {
+    setSaveConfirmModalProps({
+      title,
+      body,
+      confirmText,
+      cancelText,
+      onConfirm,
+      onCancel: () => setSaveConfirmModalOpen(false),
+    })
+    setSaveConfirmModalOpen(true)
+  }
+
   // 헤더 스크롤하면 닫히도록
   const showHeader = useScrollDirection();
   // 모바일 환경인지 확인
@@ -401,6 +426,13 @@ function Studio() {
         isOpen={ isSettingOpen }
         onClose={handleSettingClose}
         name={user?.first_name || '방송인'}
+      />
+
+      {/* 녹화 confirm 모달 */}
+      <ConfirmModal
+        isOpen = {saveConfirmModalOpen}
+        onClose={()=>setSaveConfirmModalOpen(false)}
+        {...saveConfirmModalProps}
       />
 
     </div>
