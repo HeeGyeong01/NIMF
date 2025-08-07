@@ -18,14 +18,18 @@ function Pricing() {
   const updateUserPlan = async (newPlan) => {
     console.log('플랜 변경 시도:', newPlan);
 
-    if (!user?.user_id) {
+    if (!user?.email) {
       alert('로그인이 필요합니다.');
+      return;
+    }
+
+    if (user.pricing === newPlan) {
       return;
     }
 
     try {
       // // 서버에 플랜 변경 요청 : 진짜 코드
-      // const response = await axios.put("/api/user/update-pricing", {
+      // const response = await axios.put("/api/user/plan", {
       //   user_email: user.email,
       //   new_pricing: newPlan,
       // })
@@ -45,15 +49,13 @@ function Pricing() {
       /////////////////////////////////////////////////////////////////
 
       // 테스트용: 상태 업데이트
-      useAuthStore.setState((prev) => ({
+      useAuthStore.setState((state) => ({
         user: {
-          ...prev.user,
+          ...state.user,
           pricing: newPlan,
         },
       }));
-
       alert(`플랜이 ${newPlan}로 변경되었습니다.`);
-      ///////////////////////////////////////////////////////////////////////////
     } catch (error) {
       console.error('에러 발생:', error);
     }
@@ -92,20 +94,12 @@ function Pricing() {
         <Feature
           key="f1"
           icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
-          text={
-            <>
-              <span>누구나 무료로 시작</span>
-            </>
-          }
+          text={<span>누구나 무료로 시작</span>}
         />,
         <Feature
           key="f2"
           icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
-          text={
-            <>
-              <span>하루에 한 시간, NIMF를 체험해보세요!</span>
-            </>
-          }
+          text={<span>하루에 한 시간, NIMF를 체험해보세요!</span>}
         />,
         <Feature
           key="f3"
@@ -121,11 +115,7 @@ function Pricing() {
         <Feature
           key="f4"
           icon={<XIcon className={clsx(iconStyle, 'text-red-500')} />}
-          text={
-            <>
-              <span>금지어 설정 기능 사용 불가능</span>
-            </>
-          }
+          text={<span>금지어 설정 기능 사용 불가능</span>}
         />,
       ],
       onClick: () => updateUserPlan('free'),
@@ -140,20 +130,12 @@ function Pricing() {
         <Feature
           key="p1"
           icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
-          text={
-            <>
-              <span>방송 매니저가 필요한 1인 크리에이터용</span>
-            </>
-          }
+          text={<span>방송 매니저가 필요한 1인 크리에이터용</span>}
         />,
         <Feature
           key="p2"
           icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
-          text={
-            <>
-              <span>시간 제한 없이 무제한 사용</span>
-            </>
-          }
+          text={<span>시간 제한 없이 무제한 사용</span>}
         />,
         <Feature
           key="p3"
@@ -179,20 +161,12 @@ function Pricing() {
         <Feature
           key="b1"
           icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
-          text={
-            <>
-              <span>실시간 모니터링 팀이 있는 MCN 전용</span>
-            </>
-          }
+          text={<span>실시간 모니터링 팀이 있는 MCN 전용</span>}
         />,
         <Feature
           key="b2"
           icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
-          text={
-            <>
-              <span>시간 제한 없이 무제한 사용</span>
-            </>
-          }
+          text={<span>시간 제한 없이 무제한 사용</span>}
         />,
         <Feature
           key="b3"
@@ -208,11 +182,7 @@ function Pricing() {
         <Feature
           key="b4"
           icon={<CheckIcon className={clsx(iconStyle, 'text-green-500')} />}
-          text={
-            <>
-              <span>최대 10명까지 공동 사용 가능</span>
-            </>
-          }
+          text={<span>최대 10명까지 공동 사용 가능</span>}
         />,
       ],
       onClick: () => updateUserPlan('business'),
@@ -222,7 +192,7 @@ function Pricing() {
 
   return (
     <div className="min-h-screen bg-zinc-900 py-16 px-4 flex justify-center">
-      <div className="w-[1200px] inline-flex flex-col justify-start items-start gap-12">
+      <div className="w-full max-w-[1200px] flex flex-col justify-start items-center gap-12">
         <div className="self-stretch flex flex-col justify-start items-center gap-2">
           <div className="self-stretch text-center text-neutral-50 text-3xl font-bold leading-9">
             PRICING
@@ -234,11 +204,9 @@ function Pricing() {
           </div>
         </div>
         {/* 요금제 카드 배치 */}
-        <div className="flex flex-wrap justify-center items-stretch gap-x-6 gap-y-8 w-full">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 w-full">
           {plans.map((plan, idx) => (
-            <div key={idx} className="basis-[360px] grow-0 shrink-0 flex">
-              <PricingCard {...plan} />
-            </div>
+            <PricingCard key={idx} {...plan} />
           ))}
         </div>
         <button

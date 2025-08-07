@@ -5,6 +5,7 @@ import HomePage from '@/pages/Home';
 import PricingPage from '@/pages/pricing/Pricing';
 import LoginPage from '@/pages/Login';
 import Studio from '@/pages/studio/Studio';
+import OAuthCallback from '@/pages/oauth/OAuthCallback';
 import Nopage from '@/pages/Nopage';
 
 function App() {
@@ -52,6 +53,15 @@ function App() {
         element={
           <>
             <Studio />
+          </>
+        }
+      />
+
+      <Route
+        path="/oauth/callback"
+        element={
+          <>
+            <OAuthCallback />
           </>
         }
       />

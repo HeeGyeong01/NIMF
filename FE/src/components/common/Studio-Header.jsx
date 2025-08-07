@@ -3,16 +3,18 @@ import { useNavigate } from 'react-router-dom';
 import YouTubeLogo from '@/assets/logos/YouTube_logo.svg';
 import TwitchLogo from '@/assets/logos/Twitch_logo.svg';
 import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
-import profileIcon from '@/assets/icons/profile.svg';
+// import profileIcon from '@/assets/icons/profile.svg';
+import nimfIcon from '@/assets/icons/nimf.svg';
 import FilteringSettingModal from '@/modals/FilteringSettingModal';
+import YouTubeSettingModal from '@/modals/YoutubeSettingModal';
 
-export default function StudioHeader() {
+export default function StudioHeader({ onOpenSettingModal }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
 
   // 필터링 설정 모달 열림 여부 상태
   const [isFilteringSettingOpen, setIsFilteringSettingOpen] = useState(false);
-
+  const [isYouTubeSettingOpen, setIsYouTubeSettingOpen] = useState(false);
   //뒤로가기로 스튜디오 페이지를 벗어나는 함수
   const handleLeaveStudio = () => {
     const confirmLeave = window.confirm('방송이 종료됩니다. 이 페이지를 벗어나시겠습니까?');
@@ -48,19 +50,19 @@ export default function StudioHeader() {
               src={YouTubeLogo}
               alt="YouTube"
               className="h-10 hover:underline cursor-pointer"
-              onClick={() => navigate('/nopage')}
+              onClick={() => setIsYouTubeSettingOpen(true)}
             />
             <img
               src={TwitchLogo}
               alt="Twitch"
               className="h-10 hover:underline cursor-pointer"
-              onClick={() => navigate('/nopage')}
+              onClick={() => alert('트위치 연동은 준비중입니다.')}
             />
             <img
               src={ChzzkLogo}
               alt="CHZZK"
               className="h-10 hover:underline cursor-pointer"
-              onClick={() => navigate('/nopage')}
+              onClick={() => alert('치지직 연동은 준비중입니다.')}
             />
           </div>
 
@@ -77,7 +79,7 @@ export default function StudioHeader() {
 
         {/* 필터링 설정 버튼 */}
         <div
-          onClick={() => setIsFilteringSettingOpen(true)} //모달 열기
+          onClick={onOpenSettingModal} //모달 열기
           className="px-4 py-2 rounded-full outline outline-1 outline-offset-[-1px] outline-zinc-400 flex items-center gap-2.5 cursor-pointer"
         >
           <div className="text-base font-semibold">필터링 설정</div>
@@ -85,11 +87,7 @@ export default function StudioHeader() {
 
         {/* 프로필 아이콘 */}
         <div className="w-10 h-10 ml-4 relative bg-emerald-600 rounded-full overflow-hidden cursor-pointer">
-          <img
-            src={profileIcon}
-            alt="프로필"
-            className="w-7 h-7 absolute left-[34px] top-[37px] origin-top-left rotate-180"
-          />
+          <img src={nimfIcon} alt="프로필" className="w-7 h-7 absolute left-[6px] top-[5px]" />
         </div>
       </div>
 
@@ -97,30 +95,33 @@ export default function StudioHeader() {
       {menuOpen && (
         <div className="lg:hidden px-6 py-4 bg-zinc-700 flex flex-col gap-3">
           <div className="text-sm font-semibold text-gray-300">플랫폼 연결하기</div>
+
           <div
             className="flex items-center gap-2 cursor-pointer"
             onClick={() => {
-              navigate('/nopage');
+              setIsYouTubeSettingOpen(true);
               setMenuOpen(false);
             }}
           >
             <img src={YouTubeLogo} alt="YouTube" className="w-6 h-6" />
             <span>YouTube</span>
           </div>
+
           <div
             className="flex items-center gap-2 cursor-pointer"
             onClick={() => {
-              navigate('/nopage');
+              alert('트위치 연동은 준비중입니다.');
               setMenuOpen(false);
             }}
           >
             <img src={TwitchLogo} alt="Twitch" className="w-6 h-6" />
             <span>Twitch</span>
           </div>
+
           <div
             className="flex items-center gap-2 cursor-pointer"
             onClick={() => {
-              navigate('/nopage');
+              alert('치지직 연동은 준비중입니다.');
               setMenuOpen(false);
             }}
           >
@@ -131,10 +132,18 @@ export default function StudioHeader() {
       )}
 
       {/* 필터링 설정 모달 */}
-      {isFilteringSettingOpen && (
+      {/* {isFilteringSettingOpen && (
         <FilteringSettingModal
           isOpen={isFilteringSettingOpen}
           onClose={() => setIsFilteringSettingOpen(false)}
+        />
+      )}
+
+      {/* 유튜브 설정 모달 */}
+      {isYouTubeSettingOpen && (
+        <YouTubeSettingModal
+          isOpen={isYouTubeSettingOpen}
+          onClose={() => setIsYouTubeSettingOpen(false)}
         />
       )}
     </div>

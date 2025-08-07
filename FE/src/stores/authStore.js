@@ -1,61 +1,90 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 
+// ✅ 1. 디폴트 세팅 정의
+const defaultSetting = {
+  video: {
+    category: {
+      smoke: false,
+      drink: false,
+      sharpObjects: false,
+      flammables: false,
+      firearms: false,
+      exposure: false,
+    },
+    action: {
+      filtering: false,
+      alert: false,
+      logging: false,
+    },
+  },
+  audio: {
+    category: {
+      profanity: 'low',
+      hateSpeech: false,
+      bannedWords: [],
+    },
+    action: {
+      filtering: false,
+      alert: false,
+      logging: false,
+    },
+  },
+};
+
 export const useAuthStore = create(
   persist(
     (set) => ({
       isLoggedIn: false,
+      isNewUser: true,
       user: null,
 
       login: (userData) =>
         set({
           isLoggedIn: true,
+          isNewUser: userData.is_new_user ?? true,
           user: {
-            user_id: userData.user_id,
-            name: userData.name,
-            first_name: userData.first_name,
-            last_name: userData.last_name,
-            picture: userData.picture,
-            pricing: userData.pricing,
-            access_token: userData.access_token,
-            expires_in: userData.expires_in,
+            email: userData.result.email,
+            name: userData.result.name,
+            first_name: userData.result.first_name,
+            last_name: userData.result.last_name,
+            picture: userData.result.picture,
+            pricing: userData.result.pricing,
+            access_token: userData.token,
+            // ✅ 2. defaultSetting 병합 적용
             setting: {
               video: {
                 category: {
-                  smoke: userData.setting?.video?.category?.smoke ?? false,
-                  drink: userData.setting?.video?.category?.drink ?? false,
-                  sharp_objects: userData.setting?.video?.category?.sharp_objects ?? false,
-                  flammables: userData.setting?.video?.category?.flammables ?? false,
-                  firearms: userData.setting?.video?.category?.firearms ?? false,
-                  exposure: userData.setting?.video?.category?.exposure ?? false,
+                  ...defaultSetting.video.category,
+                  ...(userData.result.setting?.video?.category || {}),
                 },
                 action: {
-                  filtering: userData.setting?.video?.action?.filtering ?? false,
-                  alert: userData.setting?.video?.action?.alert ?? false,
-                  logging: userData.setting?.video?.action?.logging ?? false,
+                  ...defaultSetting.video.action,
+                  ...(userData.result.setting?.video?.action || {}),
                 },
               },
               audio: {
                 category: {
-                  profanity: userData.setting?.audio?.category?.profanity ?? 'low',
-                  religious_expression:
-                    userData.setting?.audio?.category?.religious_expression ?? false,
-                  political_expression:
-                    userData.setting?.audio?.category?.political_expression ?? false,
-                  hate_speech: userData.setting?.audio?.category?.hate_speech ?? false,
-                  banned_words: userData.setting?.audio?.category?.banned_words ?? [],
+                  ...defaultSetting.audio.category,
+                  ...(userData.result.setting?.audio?.category || {}),
                 },
                 action: {
-                  filtering: userData.setting?.audio?.action?.filtering ?? false,
-                  alert: userData.setting?.audio?.action?.alert ?? false,
-                  logging: userData.setting?.audio?.action?.logging ?? false,
+                  ...defaultSetting.audio.action,
+                  ...(userData.result.setting?.audio?.action || {}),
                 },
               },
             },
           },
         }),
 
-      logout: () => set({ isLoggedIn: false, user: null }),
+      logout: () =>
+        set({
+          isLoggedIn: false,
+          isNewUser: false,
+          user: null,
+        }),
+
+      setIsNewUser: (value) => set({ isNewUser: value }),
     }),
     {
       name: 'auth-storage',

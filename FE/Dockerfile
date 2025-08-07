@@ -1,5 +1,5 @@
 # Node.js 18 Alpine 이미지를 베이스로 사용
-FROM node:18-alpine
+FROM node:18-alpine AS builder
 
 # 작업 디렉토리 설정
 WORKDIR /app
@@ -16,19 +16,20 @@ COPY . .
 # 프로덕션 빌드
 RUN npm run build
 
-# serve 패키지 설치 (정적 파일 서빙용)
-RUN npm install -g serve
+# nginx 이미지를 베이스로 사용
+FROM nginx:alpine
 
-# 애플리케이션 사용자 생성 (보안을 위해)
-RUN addgroup -g 1001 -S nodejs
-RUN adduser -S nodejs -u 1001
+# nginx 설정 파일 복사
+COPY nginx.conf /etc/nginx/nginx.conf
 
-# 파일 소유권 변경
-RUN chown -R nodejs:nodejs /app
+# SSL 디렉토리 생성
+RUN mkdir -p /etc/nginx/ssl
+
+# 빌드된 파일을 nginx의 기본 디렉토리로 복사
+COPY --from=builder /app/dist /usr/share/nginx/html
 
 # 포트 노출
-EXPOSE 3000
+EXPOSE 80
 
-# 애플리케이션 시작
-USER nodejs
-CMD ["serve", "-s", "dist", "--listen", "3000"]
+# nginx 시작
+CMD ["nginx", "-g", "daemon off;"]

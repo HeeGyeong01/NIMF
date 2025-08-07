@@ -4,7 +4,8 @@ pipeline {
     environment {        
         // Git 관련
         GIT_REPO = credentials('gitlab-repo-url')
-        GIT_BRANCH = 'master'
+        // GIT_BRANCH = 'master'
+        GIT_BRANCH = 'test/ec2-deploy'
         
         // Docker 이미지 이름
         BE_IMAGE = 'backend-app'
@@ -15,12 +16,26 @@ pipeline {
         BE_PORT = '3000'
         FE_PORT = '3001'
 
+        // MongoDB 환경변수
         MONGO_HOSTS = credentials('mongo-hosts')
         MONGO_DATABASE_NAME = credentials('mongo-database')
         MONGO_REPLICA = credentials('mongo-replica')
         MONGO_USER = credentials('mongo-user')
         MONGO_PASS = credentials('mongo-password')
         MONGO_APP_NAME = credentials('mongo-app-name')
+
+        // OAuth 환경변수
+        GOOGLE_LOGIN_ENDPOINT = credentials('GOOGLE_LOGIN_ENDPOINT')
+        GOOGLE_CLIENT_ID = credentials('GOOGLE_CLIENT_ID')
+        GOOGLE_CLIENT_SECRET = credentials('GOOGLE_CLIENT_SECRET')
+        REDIRECT_URI = credentials('REDIRECT_URI')
+
+        // URL 환경변수
+        SERVER_BASE_URL = credentials('SERVER_BASE_URL')	
+        CLIENT_BASE_URL = credentials('CLIENT_BASE_URL')
+        VITE_API_BASE_URL = credentials('VITE_API_BASE_URL')
+
+        // 기타 환경변수
         JWT_SECRET = credentials('jwt-secret')
     }
     
@@ -38,9 +53,15 @@ pipeline {
             }
         }
         
+        
         stage('Build Frontend') {
             steps {
                 dir('FE') {
+                    // .env.production 파일 생성
+                    sh """
+                        echo "VITE_API_BASE_URL=${VITE_API_BASE_URL}" > .env.production
+                    """
+                    
                     // 프론트엔드 Docker 이미지 빌드
                     sh "docker build -t ${FE_IMAGE}:${DOCKER_TAG} ."
                     sh "docker tag ${FE_IMAGE}:${DOCKER_TAG} ${FE_IMAGE}:latest"
@@ -59,10 +80,14 @@ pipeline {
                         # 기존 컨테이너 중지 및 제거
                         docker stop backend frontend || true
                         docker rm backend frontend || true
+
+                        # Docker 네트워크 생성 (이미 존재하면 무시)
+                        docker network create app-network || true
                         
                         # 백엔드 컨테이너 시작
                         docker run -d \\
                             --name backend \\
+                            --network app-network \\
                             --restart unless-stopped \\
                             -p ${BE_PORT}:${BE_PORT} \\
                             -e PORT=${BE_PORT} \\
@@ -73,15 +98,26 @@ pipeline {
                             -e MONGO_PASS="\$MONGO_PASS" \\
                             -e MONGO_APP_NAME="\$MONGO_APP_NAME" \\
                             -e JWT_SECRET="\$JWT_SECRET" \\
+                            -e GOOGLE_LOGIN_ENDPOINT="\$GOOGLE_LOGIN_ENDPOINT" \\
+                            -e GOOGLE_CLIENT_ID="\$GOOGLE_CLIENT_ID" \\
+                            -e GOOGLE_CLIENT_SECRET="\$GOOGLE_CLIENT_SECRET" \\
+                            -e REDIRECT_URI="\$REDIRECT_URI" \\
+                            -e SERVER_BASE_URL="\$SERVER_BASE_URL" \\
+                            -e CLIENT_BASE_URL="\$CLIENT_BASE_URL" \\
                             ${BE_IMAGE}:${DOCKER_TAG}
                         
                         # 프론트엔드 컨테이너 시작
                         docker run -d \\
                             --name frontend \\
+                            --network app-network \\
                             --restart unless-stopped \\
-                            -p ${FE_PORT}:3000 \\
-                            -e PORT=3000 \\
+                            -p ${FE_PORT}:80 \\
+                            -e VITE_API_BASE_URL="\$VITE_API_BASE_URL" \\
                             ${FE_IMAGE}:${DOCKER_TAG}
+
+                        # 네트워크 상태 확인
+                        docker network ls
+                        docker network inspect app-network || true
                         
                         # 오래된 이미지 정리
                         docker image prune -f
@@ -93,12 +129,10 @@ pipeline {
             }
         }
     }
-    
     post {
         always {
             // 워크스페이스 정리 (디스크 공간 절약)
             cleanWs()
-            
             // Docker 이미지 정리 (디스크 공간 절약)
             sh "docker image prune -f || true"
         }
