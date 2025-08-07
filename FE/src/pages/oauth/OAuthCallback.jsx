@@ -14,7 +14,7 @@ export default function OAuthCallback() {
 
     //쿠키 인증 기반으로 사용자 정보 요청
     axios
-      .get('http://localhost:3000/user')
+      .get(`${import.meta.env.VITE_API_BASE_URL}/user`)
       .then((res) => {
         const userData = res.data.result;
 

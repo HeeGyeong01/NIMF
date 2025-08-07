@@ -15,6 +15,7 @@ import StudioLogModal from '@/pages/studio/StudioLogModal';
 import StudioHeader from '@/components/common/Studio-Header';
 import StudioFooter from '@/components/common/Studio-Footer';
 import PresetModal from '@/modals/PresetModal';
+import FilteringSettingModal from '@/modals/FilteringSettingModal';
 
 function useScrollDirection(throttleDelay = 200) {
   const [showHeader, setShowHeader] = useState(true);
@@ -49,21 +50,32 @@ function useScrollDirection(throttleDelay = 200) {
 }
 
 function Studio() {
-  const localVideoRef = useRef(null);
-  const remoteVideoRef = useRef(null);
+  const localVideoRef = useRef(null); // 원본 화면
+  const remoteVideoRef = useRef(null); // 미리보기 화면 (서버 통신으로 받은 화면)
 
+  // 원본 영상 로컬 저장용 변수
+  const mediaRecorderRef = useRef(null);
+  const recordedChunksRef = useRef([]);
+  const isRecording = useBroadcastStore((state) => state.isRecording);
+
+  // 사이즈 확인용 변수
   const headerRef = useRef(null);
   const footerRef = useRef(null);
   const logSectionRef = useRef(null);
   const labelBarRef = useRef(null);
 
+  // 사이즈 확인용 변수
   const [headerHeight, setHeaderHeight] = useState(0);
   const [footerHeight, setFooterHeight] = useState(0);
   const [logSectionHeight, setLogSectionHeight] = useState(0);
   const [labelBarHeight, setLabelBarHeight] = useState(0);
 
+  // 로그용
   const [logs, setLogs] = useState([]);
+  
+  // 카메라 관련 상태
   const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
+  
   // WebRTC 관련 상태들
   const {
     remoteStream,
@@ -76,18 +88,29 @@ function Studio() {
     reset: resetWebrtc,
   } = useWebrtcStore();
 
+  // 새 유저인지 확인
   const isNewUser = useAuthStore((s) => s.isNewUser);
   const setIsNewUser = useAuthStore((s) => s.setIsNewUser);
   const user = useAuthStore((s) => s.user);
 
-  const [isPresetOpen, setIsPresetOpen] = useState(false);
-  const showHeader = useScrollDirection();
+  // Preset 모달
+  const [isPresetOpen, setIsPresetOpen] = useState(true);
+  const handlePresetClose = () => setIsPresetOpen(false);
 
+  // FilteringSetting 모달
+  const [isSettingOpen, setIsSettingOpen] = useState(false);
+  const handleSettingClose = () => setIsSettingOpen(false);
+  
+  // 헤더 스크롤하면 닫히도록
+  const showHeader = useScrollDirection();
+  // 모바일 환경인지 확인
   const [isMobileLandscape, setIsMobileLandscape] = useState(false);
+
   // const videoAreaHeight = calc(100vh - ${headerHeight + footerHeight + logSectionHeight + labelBarHeight}px);
   
   // WebRTC 초기화
   
+  // preset 모달
   useEffect(() => {
     if (isNewUser) {
       setIsPresetOpen(true);
@@ -95,13 +118,15 @@ function Studio() {
     }
   }, [isNewUser]);
 
-  const handlePresetClose = () => setIsPresetOpen(false);
+  
 
+  // 헤더 높이 재기
   useLayoutEffect(() => {
     if (headerRef.current) setHeaderHeight(headerRef.current.offsetHeight);
     if (labelBarRef.current) setLabelBarHeight(labelBarRef.current.offsetHeight);
   }, []);
 
+  // 푸터 높이 재기
   useLayoutEffect(() => {
     const resizeFooter = new ResizeObserver(() => {
       if (footerRef.current) setFooterHeight(footerRef.current.offsetHeight);
@@ -110,6 +135,7 @@ function Studio() {
     return () => resizeFooter.disconnect();
   }, []);
 
+  // 로그 높이 재기
   useLayoutEffect(() => {
     const resizeLog = new ResizeObserver(() => {
       if (logSectionRef.current) setLogSectionHeight(logSectionRef.current.offsetHeight);
@@ -155,10 +181,24 @@ function Studio() {
 
   // 원격 스트림 연결
   useEffect(() => {
-    if (remoteStream && remoteVideoRef.current) {
+    if (isCameraOn && remoteStream && remoteVideoRef.current && !remoteVideoRef.current.srcObject) {
       remoteVideoRef.current.srcObject = remoteStream;
     }
-  }, [remoteStream]);
+  }, [isCameraOn, remoteStream]);
+
+  useEffect(() => {
+    if (!isCameraOn && remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = null;
+    }
+  }, [isCameraOn]);
+
+  useEffect(() => {
+    if (localStream) {
+      localStream.getTracks().forEach((track) => {
+        track.enabled = isCameraOn;
+      });
+    }
+  }, [isCameraOn, localStream]);
 
   // 테스트용 로깅 코드
   useEffect(() => {
@@ -174,18 +214,58 @@ function Studio() {
     }, 3000);
     return () => clearInterval(interval);
   }, []);
+  
+  // 모바일환경인지 확인 (가로모드 특화)
+  useEffect(() => {
+    const checkOrientation = () => {
+      const isLandscape = window.innerWidth > window.innerHeight;
+      const isMobile = window.innerWidth <= 1024; // 필요시 조건 조정
+      setIsMobileLandscape(isLandscape && isMobile);
+    };
+
+    checkOrientation(); // 초기 실행
+    window.addEventListener('resize', checkOrientation);
+    return () => window.removeEventListener('resize', checkOrientation);
+  }, []);
 
   useEffect(() => {
-  const checkOrientation = () => {
-    const isLandscape = window.innerWidth > window.innerHeight;
-    const isMobile = window.innerWidth <= 1024; // 필요시 조건 조정
-    setIsMobileLandscape(isLandscape && isMobile);
-  };
+    if (!localStream) return;
 
-  checkOrientation(); // 초기 실행
-  window.addEventListener('resize', checkOrientation);
-  return () => window.removeEventListener('resize', checkOrientation);
-}, []);
+    if (isRecording) {
+      // 🔴 녹화 시작
+      const recorder = new MediaRecorder(localStream, {
+        mimeType: 'video/webm;codecs=vp9,opus',
+      });
+
+      recordedChunksRef.current = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) {
+          recordedChunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `녹화본_${new Date().toISOString()}.webm`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      console.log('📽️ 녹화 시작됨');
+    } else {
+      // 🔴 녹화 종료
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+        console.log('🛑 녹화 종료됨');
+      }
+    }
+  }, [isRecording, localStream]);
 
 
   return (
@@ -197,7 +277,7 @@ function Studio() {
           showHeader ? 'translate-y-0' : '-translate-y-full'
         } bg-zinc-800`}
       >
-        <StudioHeader />
+        <StudioHeader onOpenSettingModal={()=>setIsSettingOpen(true)}/>
       </div>
 
       {/* 본문 전체 scroll 대상 */}
@@ -304,12 +384,20 @@ function Studio() {
         <StudioFooter />
       </div>
 
-      {/* Preset */}
+      {/* Preset  모달 */}
       <PresetModal
         isOpen={isPresetOpen}
         onClose={handlePresetClose}
         name={user?.first_name || '방송인'}
       />
+
+      {/* Filtering Setting  모달 */}
+      <FilteringSettingModal
+        isOpen={ isSettingOpen }
+        onClose={handleSettingClose}
+        name={user?.first_name || '방송인'}
+      />
+
     </div>
   );
 }

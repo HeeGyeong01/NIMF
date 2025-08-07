@@ -6,9 +6,15 @@ WebSocket WebRTC 메시지 처리 모듈
 @description WebSocket을 통해 전달되는 WebRTC 시그널링 메시지를 처리하는 모듈입니다.
 """
 
+import sys
+import os
+
+# AI 루트 디렉토리를 Python 경로에 추가 (한 단계 위로)
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
 import json
+from webrtc.unified_peer import create_unified_peer_connection
 from aiortc import RTCSessionDescription, RTCIceCandidate
-from video_peer import create_peer_connection
 
 async def handle_webrtc_message(data, websocket, manager):
     """
@@ -20,26 +26,28 @@ async def handle_webrtc_message(data, websocket, manager):
     @param {ConnectionManager} manager - 연결 관리자 인스턴스
     """
     session_id = data['sessionId']
+    target = data.get('target', 'unified')  # target 정보 추출 (하위 호환성)
     signal = data['signal']
 
     # WebRTC Offer 처리
     if signal["type"] == "offer":
         if session_id not in manager.peer_connections:
-            return
+            manager.peer_connections[session_id] = {}
+        
+        # 모든 요청을 통합 피어로 처리
+        pc = create_unified_peer_connection(websocket)
+        print(f"📡 통합 서버 offer 수신 (target: {target}) → answer 생성")
+            
+        manager.peer_connections[session_id][target] = pc
 
-        pc = create_peer_connection(websocket)
-        manager.peer_connections[session_id] = pc
-
-        print("📡 offer 수신 → answer 생성")
         desc = RTCSessionDescription(sdp=signal["sdp"], type=signal["type"])
         await pc.setRemoteDescription(desc)
 
         answer = await pc.createAnswer()
         await pc.setLocalDescription(answer)
 
-        # Answer를 클라이언트에 전송
+        # Answer를 클라이언트에 전송 (BE signal-handler.js 형식에 맞춤)
         await websocket.send_text(json.dumps({
-            "target": "video",
             "signal": {
                 "type": pc.localDescription.type,
                 "sdp": pc.localDescription.sdp
@@ -48,7 +56,11 @@ async def handle_webrtc_message(data, websocket, manager):
 
     # ICE Candidate 처리
     elif signal["type"] == "ice":
-        pc = manager.peer_connections.get(session_id)
+        session_peers = manager.peer_connections.get(session_id)
+        if not session_peers or target not in session_peers:
+            return
+            
+        pc = session_peers[target]
         if not pc:
             return
 

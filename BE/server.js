@@ -30,10 +30,11 @@ connectDB()
     // Socket.IO 서버 생성 (CORS 설정 추가)
     const io = new Server(server, {
       cors: {
-        origin: process.env.CLIENT_BASE_URL, // 모든 도메인 허용 (개발용)
+        origin: process.env.CLIENT_BASE_URL, // 클라이언트 도메인
         methods: ["GET", "POST"],
         credentials: true,  // 쿠키 전달 허용
-      }
+      },
+      path: "/socket.io" 
     });
 
     // 소켓 이벤트 핸들러 설정

@@ -1,20 +1,26 @@
 """
-오디오 WebRTC 피어 연결 생성 모듈
-@module audio_peer
+통합 WebRTC 피어 연결 생성 모듈
+@module unified_peer
 @author joon hyeok
-@date 2025-07-29
-@description 오디오 서버에서 WebRTC 피어 연결을 생성하고, 트랙 처리, ICE 후보 생성, 연결 상태 관리 등을 담당합니다.
+@date 2025-01-08
+@description 비디오와 오디오를 함께 처리하는 통합 WebRTC 피어 연결을 생성하고 관리합니다.
 """
 
-from aiortc import RTCPeerConnection, RTCSessionDescription, RTCIceCandidate, RTCIceServer, RTCConfiguration
-from audio_track import AudioEchoTrack
+import sys
+import os
+
+# 현재 디렉토리를 Python 경로에 추가
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
+
+from aiortc import RTCPeerConnection, RTCIceServer, RTCConfiguration
+from unified_track import AudioEchoTrack, VideoEchoTrack, UnifiedMediaTrack
 import json
 
-def create_peer_connection(websocket):
+def create_unified_peer_connection(websocket):
     """
-    오디오 WebRTC 피어 연결을 생성하고 설정합니다.
+    비디오와 오디오를 함께 처리하는 통합 WebRTC 피어 연결을 생성하고 설정합니다.
     
-    @function create_peer_connection
+    @function create_unified_peer_connection
     @param {WebSocket} websocket - 클라이언트와의 WebSocket 연결
     @returns {RTCPeerConnection} 설정된 WebRTC 피어 연결 객체
     """
@@ -26,6 +32,9 @@ def create_peer_connection(websocket):
     configuration = RTCConfiguration(iceServers=ice_servers)
     pc = RTCPeerConnection(configuration)
 
+    # 통합 미디어 트랙 처리기 생성
+    unified_processor = UnifiedMediaTrack()
+
     @pc.on("track")
     def on_track(track):
         """
@@ -33,13 +42,25 @@ def create_peer_connection(websocket):
         
         @param {MediaStreamTrack} track - 수신된 미디어 트랙
         """
-        print(f"🎧 수신된 트랙: {track.kind}")
+        print(f"📥 통합 서버에서 수신된 트랙: {track.kind}")
+        
         if track.kind == "audio":
-            # 오디오 트랙을 에코 트랙으로 변환하여 다시 전송
+            # 오디오 트랙을 통합 처리기에 추가
+            print("🎧 오디오 트랙 수신: ", track)
             echo_track = AudioEchoTrack(track)
             pc.addTrack(echo_track)
+            
+            # 음성 인식 시작
+            echo_track.start_speech_recognition()
+            
+        elif track.kind == "video":
+            # 비디오 트랙을 통합 처리기에 추가
+            print("📹 비디오 트랙 수신: ", track)
+            echo_track = VideoEchoTrack(track)
+            pc.addTrack(echo_track)
+            
         else:
-            print("🚨 오디오 서버인데 video track이 왔습니다. 무시합니다.")
+            print(f"🚨 알 수 없는 트랙 타입: {track.kind}")
 
     @pc.on("icecandidate")
     async def on_icecandidate(candidate):
@@ -48,12 +69,12 @@ def create_peer_connection(websocket):
         
         @param {RTCIceCandidate} candidate - 생성된 ICE 후보
         """
-        print(f"ice candidate 생성: {candidate}")
+        print(f"❄️ ICE candidate 생성: {candidate}")
         if candidate:
             # 클라이언트에 ICE 후보 정보 전송
             await websocket.send_text(json.dumps({
                 "type": "webrtc",
-                "target": "audio",
+                "target": "unified",
                 "signal": {
                     "type": "ice",
                     "candidate": candidate.to_sdp(),
@@ -67,6 +88,6 @@ def create_peer_connection(websocket):
         """
         WebRTC 연결 상태 변경 시 호출되는 이벤트 핸들러
         """
-        print(f"📶 연결 상태: {pc.connectionState}")
+        print(f"📶 통합 서버 연결 상태: {pc.connectionState}")
 
     return pc
