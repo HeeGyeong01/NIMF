@@ -18,7 +18,12 @@ async function connect() {
     const socketUrl = import.meta.env.VITE_API_BASE_URL.replace('/api', '');
     const newSocket = io(socketUrl, {
         withCredentials: true,
-        path: '/socket.io'
+        path: '/socket.io',
+        transports: ['polling', 'websocket'], // 명시적으로 transport 설정
+        upgrade: true, // 자동 업그레이드 활성화
+        rememberUpgrade: true, // 업그레이드 기억
+        timeout: 20000, // 연결 타임아웃
+        forceNew: true // 새로운 연결 강제
     });
     
     // 스토어에 소켓 저장
@@ -33,11 +38,23 @@ async function connect() {
     // 연결 실패 이벤트
     newSocket.on('connect_error', (error) => {
         log(`❌ 웹소켓 연결 실패: ${error.message}`, 'error');
+        console.error('Socket.IO 연결 에러 상세:', error);
     });
     
     // 연결 해제 이벤트
     newSocket.on('disconnect', (reason) => {
         log(`🔌 웹소켓 연결 해제: ${reason}`, 'info');
+        console.log('Socket.IO 연결 해제 이유:', reason);
+    });
+    
+    // 재연결 시도 이벤트
+    newSocket.on('reconnect_attempt', (attemptNumber) => {
+        log(`🔄 웹소켓 재연결 시도: ${attemptNumber}번째`, 'info');
+    });
+    
+    // 재연결 성공 이벤트
+    newSocket.on('reconnect', (attemptNumber) => {
+        log(`✅ 웹소켓 재연결 성공: ${attemptNumber}번째 시도`, 'success');
     });
 
     newSocket.on("start-webrtc", () => {
