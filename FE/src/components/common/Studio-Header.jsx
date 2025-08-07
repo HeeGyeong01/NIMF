@@ -19,28 +19,38 @@ export default function StudioHeader({ onOpenSettingModal }) {
   const [isYouTubeSettingOpen, setIsYouTubeSettingOpen] = useState(false);
   const [streamList, setStreamList] = useState([]);
 
-  // 유튜브 스트림 리스트 요청 함수
-  const fetchYouTubeStreams = async () => {
-    try {
-      const response = await axios.get('/auth/youtube/streams', {
-        withCredentials: true, // 쿠키 기반 JWT 인증 시 필요
-      });
-      return response.data.result;
-    } catch (error) {
-      console.error('유튜브 스트림 불러오기 실패:', error);
-      throw error;
-    }
-  };
+  const handleOpenYouTubeModal = () => {
+    const width = 500;
+    const height = 600;
+    const left = window.screenX + (window.outerWidth - width) / 2;
+    const top = window.screenY + (window.outerHeight - height) / 2;
 
-  // 유튜브 모달 열기 핸들러
-  const handleOpenYouTubeModal = async () => {
-    try {
-      const streams = await fetchYouTubeStreams();
-      setStreamList(streams);
-      setIsYouTubeSettingOpen(true);
-    } catch (err) {
-      alert('유튜브 스트림 정보를 불러오는 데 실패했습니다.');
-    }
+    const popup = window.open(
+      'http://localhost:3000/auth/youtube',
+      'YouTubeLogin',
+      `width=${width},height=${height},left=${left},top=${top}`,
+    );
+
+    // 팝업에서 보내는 메시지 수신
+    const handleMessage = (event) => {
+      if (
+        event.origin !== 'http://localhost:3000' &&
+        event.origin !== 'https://accounts.google.com'
+      )
+        return;
+
+      const { type, data } = event.data;
+
+      if (type === 'YOUTUBE_STREAM_LIST') {
+        setStreamList(data); // 받아온 스트림 리스트 저장
+        console.log('받은 스트림 리스트:', data);
+        setIsYouTubeSettingOpen(true); // 모달 열기
+        window.removeEventListener('message', handleMessage);
+        popup.close();
+      }
+    };
+
+    window.addEventListener('message', handleMessage);
   };
 
   //뒤로가기로 스튜디오 페이지를 벗어나는 함수
