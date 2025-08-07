@@ -7,7 +7,7 @@ import { Toggle } from '@/components/ui/toggle';
 const ACTIONS = [
   {key: 'filtering', label: '필터링'}, 
   {key: 'alert', label: '알림'}, 
-  {key: 'logging', label: '로그 기록'}
+  {key: 'logging', label: '로그기록'}
 ];
 
 const CATEGORIES = [
@@ -19,7 +19,7 @@ const CATEGORIES = [
   // { key: 'exposure', label: '노출', desc: '현재 노출 필드는 랜더링 x' },
 ];
 
-function VideoFilterSection({ markDirty }) {
+function VideoFilterSection() {
   const video = useSettingStore((s) => s.video);
   const updateVideoCategory = useSettingStore((s) => s.updateVideoCategory);
   const updateVideoAction = useSettingStore((s) => s.updateVideoAction);
@@ -27,18 +27,19 @@ function VideoFilterSection({ markDirty }) {
 
   const handleAction = (action) => {
     updateVideoAction(action);
-    markDirty();
+    // markDirty();
   };
 
-  const handleCategory = (key) => {
-    updateVideoCategory(key);
-    markDirty();
+  const handleCategory = (category) => {
+    updateVideoCategory(category);
+    // markDirty();
   };
 
   return (
-    <div className="gap-3">
+    <div className="min-w-[300px] flex-1 flex flex-col gap-3 bg-zinc-700 p-5 rounded-xl">
+      <h1 className="text-neutral-50 text-xl font-bold">영상</h1>
       {/* Action 버튼 */}
-      <div className="flex gap-2 flex-wrap">
+      <div className="flex gap-3">
         {ACTIONS.map(({ key, label }) => (
           <Toggle
             key={key}
@@ -46,6 +47,7 @@ function VideoFilterSection({ markDirty }) {
             onPressedChange={() => handleAction(key)} // ✅ 상태 토글 함수
             variant="outline"
             size="sm"
+            className="basis-1/3 shrink-1"
           >
             {label}
           </Toggle>
@@ -53,7 +55,7 @@ function VideoFilterSection({ markDirty }) {
       </div>
 
       {/* 카테고리 (토글 목록) */}
-      <div className="flex flex-col gap-6 bg-zinc-900 p-5 rounded-xl">
+      <div className="flex flex-col gap-6 bg-zinc-800 p-5 rounded-xl">
         {CATEGORIES.map(({ key, label, desc }) => (
           <div key={key} className="flex items-center gap-4">
             <Switch

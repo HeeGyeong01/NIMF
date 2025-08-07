@@ -14,10 +14,10 @@ function PresetTabs({ activePreset, onSelectPreset }) {
         <button
           key={id}
           onClick={() => onSelectPreset(id)}
-          className={`px-4 py-2 rounded-lg border text-sm transition-all
+          className={`basis-1/3 shrink-1 px-4 py-2 rounded-lg text-sm transition-all
             ${activePreset === id
-              ? 'bg-black text-white font-semibold'
-              : 'bg-white text-gray-600 border-gray-300 hover:bg-gray-100'}`}
+              ? 'bg-emerald-400 text-zinc-900 text-xl font-bold'
+              : 'px-6 py-3 text-zinc-500 text-xl font-bold bg-zinc-700 rounded-xl hover:bg-zinc-600 hover:text-zinc-400'}`}
         >
           {label}
         </button>

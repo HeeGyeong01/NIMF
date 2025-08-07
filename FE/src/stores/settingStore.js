@@ -63,17 +63,70 @@ const useSettingStore = create((set) => ({
       },
     })),
 
-  updateAudioCategory: (key, value) =>
+  // audio.category 전체 토글 (profanity는 null⇄'low')
+  updateAudioCategory: (key) =>
+    set((state) => {
+      if (key === 'profanity') {
+        const cur = state.audio.category.profanity
+        return {
+          audio: {
+            ...state.audio,
+            category: {
+              ...state.audio.category,
+              profanity: cur ? null : 'low',
+            },
+          },
+        }
+      }
+      return {
+        audio: {
+          ...state.audio,
+          category: {
+            ...state.audio.category,
+            [key]: !state.audio.category[key],
+          },
+        },
+      }
+    }),
+
+  // profanity 레벨 직접 설정
+  updateAudioProfanity: (level) =>
     set((state) => ({
       audio: {
         ...state.audio,
         category: {
           ...state.audio.category,
-          [key]: value,
+          profanity: level,
         },
       },
     })),
-    
+  
+  // 금지어 추가
+  addBannedWord: (word) =>
+    set((state) => ({
+      audio: {
+        ...state.audio,
+        category: {
+          ...state.audio.category,
+          bannedWords: state.audio.category.bannedWords.includes(word)
+            ? state.audio.category.bannedWords
+            : [...state.audio.category.bannedWords, word],
+        },
+      },
+    })),
+
+  // 금지어 제거
+  removeBannedWord: (word) =>
+    set((state) => ({
+      audio: {
+        ...state.audio,
+        category: {
+          ...state.audio.category,
+          bannedWords: state.audio.category.bannedWords.filter((w) => w !== word),
+        },
+      },
+    })),
+
   updateAudioAction: (key) =>
     set((state) => ({
       audio: {

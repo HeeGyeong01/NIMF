@@ -1,13 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import useSettingStore from '@/stores/settingStore'; // store import
-import { isEqual } from 'lodash'; // 프리셋<->사용자설정 비교용 lodash 설치
+import { isEqual, cloneDeep  } from 'lodash'; // 프리셋<->사용자설정 비교용 lodash 설치
 
 import { Button } from '@/components/ui/button';
 import XIcon from '@/assets/icons/x.svg?react';
 import InfoCircle from '@/assets/icons/info-circle.svg?react';
 import PresetTabs from './PresetTabs';
 import VideoFilterSection from './VideoFilterSection';
+import AudioFilterSection from './AudioFilterSection';
 
 /* 순서-----------------------------
 1. 사용자가 로그인을 함
@@ -26,7 +27,7 @@ import VideoFilterSection from './VideoFilterSection';
 const stopPropagation = (e) => e.stopPropagation()
 
 // 프리셋
-const presets = [{
+const presets = {
   kids : {
     "video": {
       "category": {
@@ -114,7 +115,9 @@ const presets = [{
       }
     }
   }
-}]
+}
+
+
 
 // 프리셋 <-> 사용자값 비교 전 금지어 제거 (얘 있으면 정확한 비교가 안되니까)
 function removeBannedWords(obj) {
@@ -145,8 +148,10 @@ function FilteringSettingModal({ isOpen, onClose}) {
   // settingStore에서 사용자 설정값 가져오기
   const { video, audio } = useSettingStore();
 
+  // 사용자 설정값 복사 저장해둘 공간
+  const originalSettingRef = useRef(null); 
 
-  // preset 탭(버튼)
+  // preset 탭(버튼) 상태관리
     // kids, mild, spicy 중 하나 or null
   const [activePreset, setActivePreset] = useState(null); 
 
@@ -155,54 +160,26 @@ function FilteringSettingModal({ isOpen, onClose}) {
   useEffect(() => {
     if (isOpen) {
       const userSetting = { video, audio };
-      const matched = findMatchingPresetId(userSetting, presets);
+      originalSettingRef.current = cloneDeep(userSetting);  // 원본 사용자 설정값 저장
+      const matched = findMatchingPresetId(userSetting, presets); // 프리셋<->사용자값 비교
       setActivePreset(matched);
       console.log("모달 열림")
     }
   }, [isOpen]); // 사용자가 값을 바꿀때마다 실행시키고싶으면 배열에 [, video, audio] 추가하면 됨
 
 
-  // dirty flags (사용자가 설정값을 어디 영역에서 바꿨는지 확인하는 용도)
-  const [isVideoDirty, setIsVideoDirty] = useState(false);
-  const [isAudioDirty, setIsAudioDirty] = useState(false); 
-  
 
   // 최종 설정값 DB에 반영 (PUT요청)
-  const updateSetting = async (type, data) => {
+  const handleSave = async (data) => {
     try {
-      await axios.put(`http://i13a309.p.ssafy.io:3000/broadcast/setting/${type}`, data);
-      console.log(`${type} 설정 저장 성공`);
+      await axios.put(`http://i13a309.p.ssafy.io:3000/broadcast/setting`, data);
+      console.log(`필터링 setting 저장 성공`);
+      onClose();
     } catch (error) {
-      console.error(`${type} 설정 저장 실패`, error);
+      console.error(`필터링 setting 저장 실패`, error);
     }
   };
 
-
-  // (저장 버튼 클릭 시) 설정 저장하는 핸들러
-  const handleSave = async () => {
-    try {
-      const requests = [];
-
-      if (isVideoDirty) {
-        requests.push(updateSetting('video', video));
-      }
-      if (isAudioDirty) {
-        requests.push(updateSetting('audio', audio));
-      }
-
-      // 모든 요청 병렬 실행 후 대기
-      await Promise.all(requests);
-
-      // 저장 성공 시 dirty flag 초기화
-      setIsVideoDirty(false);
-      setIsAudioDirty(false);
-      onClose(); // 모달 닫기
-
-    } catch (err) {
-      console.error('설정 저장 중 오류 발생', err);
-      alert('설정 저장에 실패했어요. 다시 시도해주세요.');
-    }
-  };
 
   if (!isOpen) return null
   
@@ -213,9 +190,11 @@ function FilteringSettingModal({ isOpen, onClose}) {
     >
       {/* 실제 모달 영역 */}
       <div className="w-[1120px] px-8 py-7 relative bg-zinc-800 rounded-3xl overflow-hidden">
+        {/* 닫기 버튼 */}
         <button
           onClick={(e) => {
             stopPropagation(e);
+            useSettingStore.setState(originalSettingRef.current); // 상태 복원
             onClose();
           }}
           className="absolute top-5 right-5 text-zinc-500 hover:text-zinc-400"
@@ -223,6 +202,7 @@ function FilteringSettingModal({ isOpen, onClose}) {
         >
           <XIcon className="w-7 h-7" />
         </button>
+
         <div className="self-stretch space-y-8">
           <h1 className="text-xl font-bold">필터링 설정하기</h1>
           <div className="space-y-1.5">
@@ -241,26 +221,74 @@ function FilteringSettingModal({ isOpen, onClose}) {
               activePreset={activePreset}
               onSelectPreset={setActivePreset}
             />
-            <div className="self-stretch inline-flex justify-start items-start gap-4">
+            <div className="self-stretch flex flex-wrap justify-start items-start gap-4">
               {/* 영상 세팅 영역 */}
               <VideoFilterSection 
-                markDirty={() => setIsVideoDirty(true)}
+                // markDirty={() => setIsVideoDirty(true)}
               />
               {/* 음성 세팅 영역 */}
-              {/* <AudioFilterSection
-                audio={audio}
-                markDirty={() => setIsAudioDirty(true)}
+              {/* <VideoFilterSection 
+                // markDirty={() => setIsVideoDirty(true)}
               /> */}
+              <AudioFilterSection
+                // markDirty={() => setIsAudioDirty(true)}
+              />
             </div>
           </div>
         </div>
 
-        <div className="self-stretch px-7 py-3 bg-zinc-600 rounded-xl inline-flex justify-center items-center gap-2.5">
-          <div className="justify-start text-neutral-50 text-xl font-bold font-['Pretendard'] leading-7">저장하기</div>
-        </div>
+        <Button
+          variant="modalButton"
+          size="modalButton"
+          onClick={() => handleSave({ video, audio })}
+        >
+          저장하기
+        </Button>
       </div>
     </div>
   )
 }
 
 export default FilteringSettingModal
+
+
+  // // dirty flags (사용자가 설정값을 어디 영역에서 바꿨는지 확인하는 용도)
+  // const [isVideoDirty, setIsVideoDirty] = useState(false);
+  // const [isAudioDirty, setIsAudioDirty] = useState(false); 
+  
+
+  // // PUT 요청 영상/음성에 각각 보내던 코드
+  // const updateSetting = async (type, data) => {
+  //   try {
+  //     await axios.put(`http://i13a309.p.ssafy.io:3000/broadcast/setting/${type}`, data);
+  //     console.log(`${type} 설정 저장 성공`);
+  //   } catch (error) {
+  //     console.error(`${type} 설정 저장 실패`, error);
+  //   }
+  // };
+
+  // // (저장 버튼 클릭 시) 설정 저장하는 핸들러
+  // const handleSave = async () => {
+  //   try {
+  //     const requests = [];
+
+  //     if (isVideoDirty) {
+  //       requests.push(updateSetting('video', video));
+  //     }
+  //     if (isAudioDirty) {
+  //       requests.push(updateSetting('audio', audio));
+  //     }
+
+  //     // 모든 요청 병렬 실행 후 대기
+  //     await Promise.all(requests);
+
+  //     // 저장 성공 시 dirty flag 초기화
+  //     setIsVideoDirty(false);
+  //     setIsAudioDirty(false);
+  //     onClose(); // 모달 닫기
+
+  //   } catch (err) {
+  //     console.error('설정 저장 중 오류 발생', err);
+  //     alert('설정 저장에 실패했어요. 다시 시도해주세요.');
+  //   }
+  // };
