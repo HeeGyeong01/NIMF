@@ -9,7 +9,7 @@
 // --- 모듈 import ---
 const cookie = require('cookie');
 const { authenticateAndCreateSession } = require('./auth-session');
-const { connectToGpuServers } = require('./gpu-connector');
+const { connectToAiServers } = require('./gpu-connector');
 const { bindServerSocketEvents } = require('./signal-handler');
 const { cleanUpConnections } = require('./cleaner');
 const { bindWebRTCEvents } = require('./webrtc-flow');
@@ -36,8 +36,8 @@ const handleSocketConnection = async (socket) => {
   }
 
   // 2. 소켓별로 서버 소켓 객체 및 연결 상태 변수 초기화
-  let serverSockets = { video: null, audio: null };
-  let socketConnected = { video: false, audio: false };
+  let serverSockets = { unified: null };
+  let socketConnected = { unified: false };
 
   try {
     // 3. 토큰 인증 및 세션 생성
@@ -52,7 +52,7 @@ const handleSocketConnection = async (socket) => {
     });
 
     // 5. GPU 서버(영상/음성)와 WebSocket 연결
-    await connectToGpuServers(sessionId, serverSockets);
+    await connectToAiServers(sessionId, serverSockets);
 
     // 6. AI 서버 → 클라이언트 시그널 메시지 전달 설정
     bindServerSocketEvents(socket, serverSockets);
