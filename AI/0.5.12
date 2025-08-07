@@ -1,7 +1,0 @@
-Collecting lap
-  Downloading lap-0.5.12-cp312-cp312-win_amd64.whl.metadata (6.3 kB)
-Requirement already satisfied: numpy>=1.21.6 in c:\users\ssafy\miniforge3\lib\site-packages (from lap) (2.3.2)
-Downloading lap-0.5.12-cp312-cp312-win_amd64.whl (1.5 MB)
-   ---------------------------------------- 1.5/1.5 MB 3.4 MB/s  0:00:00
-Installing collected packages: lap
-Successfully installed lap-0.5.12
