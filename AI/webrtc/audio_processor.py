@@ -28,6 +28,8 @@ class AudioProcessor:
     오디오 프레임에 대한 다양한 처리를 수행합니다.
     """
     
+    data_channel = None
+
     def __init__(self):
         """
         AudioProcessor 초기화
@@ -231,6 +233,7 @@ class AudioEchoTrack(MediaStreamTrack):
     클라이언트로부터 받은 오디오 프레임을 처리하고 다시 전송하는 역할을 담당합니다.
     """
     kind = "audio"
+    data_channel = None
 
     def __init__(self, track):
         """

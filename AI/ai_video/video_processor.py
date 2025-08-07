@@ -9,7 +9,9 @@
 import asyncio
 import numpy as np
 import cv2
+import json
 from time import time
+from datetime import datetime
 from typing import List, Dict, Optional, Callable
 from aiortc import MediaStreamTrack
 from av import VideoFrame
@@ -80,7 +82,8 @@ class VideoProcessor:
     
     비디오 프레임에 대한 다양한 처리를 수행합니다.
     """
-    
+    data_channel = None
+
     def __init__(self):
         """
         VideoProcessor 초기화
@@ -190,6 +193,9 @@ class VideoProcessor:
             # 필터링 적용
             filtered_detections = self.detection_filter.filter_detections(detections)
             
+            # if self.data_channel:
+            #     self.data_channel.send(filtered_detections)
+
             # 통계 업데이트
             detection_time = time() - start_time
             self.processing_stats['detection_time'] += detection_time
@@ -206,11 +212,69 @@ class VideoProcessor:
                     except Exception as e:
                         print(f"감지 콜백 실행 중 오류: {e}")
             
+            # Data Channel로 감지 결과 전송
+            if filtered_detections:
+                try:
+                    self._send_detection_results_via_data_channel(filtered_detections, detection_time)
+                except Exception as e:
+                    print(f"Data Channel 전송 중 오류: {e}")
+            
             return filtered_detections
             
         except Exception as e:
             print(f"물체 감지 중 오류: {e}")
             return []
+    
+    def _send_detection_results_via_data_channel(self, detections: List[DetectionResult], processing_time: float):
+        """
+        감지 결과를 Data Channel로 전송합니다.
+        
+        @param {List[DetectionResult]} detections - 감지 결과 목록
+        @param {float} processing_time - 처리 시간
+        """
+        if not self.data_channel:
+            return
+        
+        current_time = time()
+        
+        try:
+            # 감지 결과를 JSON으로 직렬화 가능한 형태로 변환
+            detection_data = []
+            for detection in detections:
+                # 면적 계산
+                x1, y1, x2, y2 = detection.bbox
+                area = (x2 - x1) * (y2 - y1)
+                
+                detection_info = {
+                    'class_name': detection.class_name,
+                    'class_id': int(detection.class_id),  # int64를 int로 변환
+                    'confidence': round(float(detection.confidence), 3),  # float로 변환
+                    'bbox': [int(x) for x in detection.bbox],  # 모든 값을 int로 변환
+                    'center': [int(x) for x in detection.center],  # 모든 값을 int로 변환
+                    'area': int(area),  # int로 변환
+                    'timestamp': datetime.now().isoformat()
+                }
+                detection_data.append(detection_info)
+            
+            # 전송할 메시지 구성
+            message = {
+                'type': 'object_detection',
+                'timestamp': datetime.now().isoformat(),
+                'detection_count': int(len(detections)),  # int로 변환
+                'detections': detection_data,
+                'processing_time': round(float(processing_time) * 1000, 3),  # float로 변환 후 ms 단위로 변환
+                'frame_timestamp': datetime.now().isoformat()
+            }
+            
+            # JSON으로 직렬화하여 전송
+            json_message = json.dumps(message, ensure_ascii=False)
+            self.data_channel.send(json_message)
+            
+            print(f"   전송 시간: {message['timestamp']}")
+            print(f"   감지된 물체: {[d['class_name'] for d in detection_data]}")
+            
+        except Exception as e:
+            print(f"❌ Data Channel 전송 중 오류: {e}")
     
     def add_detection_callback(self, callback: Callable[[List[DetectionResult]], None]):
         """
@@ -384,6 +448,7 @@ class VideoEchoTrack(MediaStreamTrack):
     클라이언트로부터 받은 비디오 프레임을 처리하고 다시 전송하는 역할을 담당합니다.
     """
     kind = "video"
+    data_channel = None
     
     def __init__(self, track):
         """
