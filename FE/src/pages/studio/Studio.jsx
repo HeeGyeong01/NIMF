@@ -53,6 +53,11 @@ function Studio() {
   const localVideoRef = useRef(null); // 원본 화면
   const remoteVideoRef = useRef(null); // 미리보기 화면 (서버 통신으로 받은 화면)
 
+  // 원본 영상 로컬 저장용 변수
+  const mediaRecorderRef = useRef(null);
+  const recordedChunksRef = useRef([]);
+  const isRecording = useBroadcastStore((state) => state.isRecording);
+
   // 사이즈 확인용 변수
   const headerRef = useRef(null);
   const footerRef = useRef(null);
@@ -211,16 +216,55 @@ function Studio() {
   
   // 모바일환경인지 확인 (가로모드 특화)
   useEffect(() => {
-  const checkOrientation = () => {
-    const isLandscape = window.innerWidth > window.innerHeight;
-    const isMobile = window.innerWidth <= 1024; // 필요시 조건 조정
-    setIsMobileLandscape(isLandscape && isMobile);
-  };
+    const checkOrientation = () => {
+      const isLandscape = window.innerWidth > window.innerHeight;
+      const isMobile = window.innerWidth <= 1024; // 필요시 조건 조정
+      setIsMobileLandscape(isLandscape && isMobile);
+    };
 
-  checkOrientation(); // 초기 실행
-  window.addEventListener('resize', checkOrientation);
-  return () => window.removeEventListener('resize', checkOrientation);
-}, []);
+    checkOrientation(); // 초기 실행
+    window.addEventListener('resize', checkOrientation);
+    return () => window.removeEventListener('resize', checkOrientation);
+  }, []);
+
+  useEffect(() => {
+    if (!localStream) return;
+
+    if (isRecording) {
+      // 🔴 녹화 시작
+      const recorder = new MediaRecorder(localStream, {
+        mimeType: 'video/webm;codecs=vp9,opus',
+      });
+
+      recordedChunksRef.current = [];
+
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) {
+          recordedChunksRef.current.push(e.data);
+        }
+      };
+
+      recorder.onstop = () => {
+        const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `녹화본_${new Date().toISOString()}.webm`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      console.log('📽️ 녹화 시작됨');
+    } else {
+      // 🔴 녹화 종료
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+        console.log('🛑 녹화 종료됨');
+      }
+    }
+  }, [isRecording, localStream]);
 
 
   return (
