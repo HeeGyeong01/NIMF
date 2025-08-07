@@ -1,20 +1,23 @@
 """
-비디오 서버 메인 모듈
+통합 미디어 서버 메인 모듈
 @module main
 @author joon hyeok
-@date 2025-07-29
-@description 비디오 처리를 위한 FastAPI 서버의 메인 엔트리 포인트입니다.
+@date 2025-01-08
+@description 비디오와 오디오를 통합 처리하는 FastAPI 서버의 메인 엔트리 포인트입니다.
 """
 
-import sys, os
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
+import sys
+import os
+
+# 현재 디렉토리를 Python 경로에 추가
+sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from fastapi import FastAPI, WebSocket, Depends
-from dependencies import get_connection_manager
-from websocket_handler import handle_webrtc_message
+from server.dependencies import get_connection_manager
+from server.websocket_handler import handle_webrtc_message
 import json
 
-app = FastAPI(title="FastAPI Video Server", version="1.0.0")
+app = FastAPI(title="FastAPI Unified Media Server", version="1.0.0")
 
 @app.get("/")
 async def root():
@@ -23,14 +26,18 @@ async def root():
     
     @returns {dict} 서버 실행 상태 메시지
     """
-    return {"message": "FastAPI : video 서버 실행중"}
+    return {"message": "통합 미디어 서버 (비디오 + 오디오) 실행중"}
 
 @app.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket, manager = Depends(get_connection_manager)):
+async def websocket_endpoint(
+    websocket: WebSocket,
+    manager = Depends(get_connection_manager)
+):
     """
     WebSocket 연결 엔드포인트
     
-    클라이언트와의 WebSocket 연결을 처리하고 WebRTC 시그널링을 관리합니다.
+    클라이언트와의 WebSocket 연결을 처리하고 통합 WebRTC 시그널링을 관리합니다.
+    비디오와 오디오 스트림을 하나의 연결로 처리합니다.
     
     @param {WebSocket} websocket - 클라이언트 WebSocket 연결
     @param {ConnectionManager} manager - 연결 관리자 인스턴스
@@ -47,7 +54,7 @@ async def websocket_endpoint(websocket: WebSocket, manager = Depends(get_connect
                 # 세션 ID 설정 처리
                 if data['type'] == 'session_id':
                     session_id = data['sessionId']
-                    manager.peer_connections[session_id] = None
+                    manager.peer_connections[session_id] = {}
                     print(f"📝 세션 ID 설정: {session_id}")
                     continue
 
@@ -63,7 +70,8 @@ async def websocket_endpoint(websocket: WebSocket, manager = Depends(get_connect
 
 if __name__ == "__main__":
     """
-    서버 실행 엔트리 포인트
+    통합 미디어 서버 실행 엔트리 포인트
     """
     import uvicorn
+    print("🚀 통합 미디어 서버 (비디오 + 오디오) 시작...")
     uvicorn.run(app, host="0.0.0.0", port=8000)

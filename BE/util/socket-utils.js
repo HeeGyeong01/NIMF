@@ -15,7 +15,7 @@ const WebSocket = require('ws');
  * @param {string} serverUrl - GPU 서버 WebSocket URL
  * @returns {WebSocket} 생성된 WebSocket 연결 객체
  */
-const createGpuServerSocket = (sessionId, serverUrl) => {
+const createAiServerSocket = (sessionId, serverUrl) => {
     // 웹소켓 연결 요청
     const socket = new WebSocket(serverUrl);
 
@@ -50,5 +50,5 @@ const createGpuServerSocket = (sessionId, serverUrl) => {
 
 // --- 모듈 export ---
 module.exports = {
-    createGpuServerSocket,
+    createAiServerSocket,
 }
