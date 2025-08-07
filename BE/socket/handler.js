@@ -13,6 +13,11 @@ const { connectToAiServers } = require('./gpu-connector');
 const { bindServerSocketEvents } = require('./signal-handler');
 const { cleanUpConnections } = require('./cleaner');
 const { bindWebRTCEvents } = require('./webrtc-flow');
+const twilio = require('twilio');
+
+// twilio 설정
+const accountSid = process.env.ACCOUNT_SID;
+const authToken = process.env.AUTH_TOKEN;
 
 /**
  * 클라이언트 소켓 연결 처리 함수
@@ -44,9 +49,27 @@ const handleSocketConnection = async (socket) => {
     const { userInfo, sessionId } = await authenticateAndCreateSession(token);
     console.log("✅ 인증 성공:", userInfo);
 
+    // 3-1. ICE 서버 토큰 생성(TURN 서버용)
+    const client = twilio(accountSid, authToken);
+    let turnToken = null;
+    
+    try {
+      turnToken = await client.tokens.create();
+      console.log('ICE Servers:', turnToken.iceServers);
+    } catch (error) {
+      console.error('TURN 서버 토큰 생성 Error:', error);
+      // TURN 서버 토큰 생성 실패 시에도 기본 STUN 서버 제공
+      turnToken = {
+        iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' }
+        ]
+      };
+    }
+
     // 4. 세션 ID를 클라이언트에 전달
     socket.emit("session_created", {
       type: "session_id",
+      turnToken,
       sessionId,
       message: `세션 생성 완료: ${sessionId}`,
     });

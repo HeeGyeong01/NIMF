@@ -30,6 +30,15 @@ services:
     networks:
       - app-network
 
+  ai-server:
+    build: ./AI
+    container_name: ai-server
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+    networks:
+      - app-network
+
 networks:
   app-network:
     driver: bridge

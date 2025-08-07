@@ -34,7 +34,11 @@ connectDB()
         methods: ["GET", "POST"],
         credentials: true,  // 쿠키 전달 허용
       },
-      path: "/socket.io" 
+      path: "/socket.io",
+      transports: ['polling', 'websocket'], // 명시적으로 transport 설정
+      allowEIO3: true, // Socket.IO v3 클라이언트 호환성
+      pingTimeout: 60000, // ping 타임아웃 설정
+      pingInterval: 25000 // ping 간격 설정
     });
 
     // 소켓 이벤트 핸들러 설정

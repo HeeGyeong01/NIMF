@@ -8,7 +8,7 @@
 const SocketUtil = require('../util/socket-utils');
 
 // --- GPU 서버 주소 설정 ---
-const aiServerUrl = "ws://localhost:8000/ws";
+const aiServerUrl = process.env.AI_BASE_URL;
 
 /**
  * GPU 서버들과의 WebSocket 연결을 수행
