@@ -29,6 +29,8 @@ async def handle_webrtc_message(data, websocket, manager):
     target = data.get('target', 'unified')  # target 정보 추출 (하위 호환성)
     signal = data['signal']
 
+    breakpoint()
+
     # WebRTC Offer 처리
     if signal["type"] == "offer":
         if session_id not in manager.peer_connections:
@@ -38,7 +40,7 @@ async def handle_webrtc_message(data, websocket, manager):
         pc = create_unified_peer_connection(websocket)
         print(f"📡 통합 서버 offer 수신 (target: {target}) → answer 생성")
             
-        manager.peer_connections[session_id][target] = pc
+        manager.peer_connections[session_id] = pc
 
         desc = RTCSessionDescription(sdp=signal["sdp"], type=signal["type"])
         await pc.setRemoteDescription(desc)
