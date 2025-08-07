@@ -6,143 +6,8 @@
 @description 비디오와 오디오를 통합 처리하는 MediaStreamTrack 구현체입니다.
 """
 
-import asyncio
-import numpy as np
-import sys
-import os
-from time import time
-from aiortc import MediaStreamTrack
-
-# AI 루트 디렉토리를 Python 경로에 추가 (한 단계 위로)
-sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-
-from ai_audio.stt_engine import StreamingSpeechRecognizer
-
-class AudioEchoTrack(MediaStreamTrack):
-    """
-    오디오 에코 트랙 클래스
-    
-    클라이언트로부터 받은 오디오 프레임을 처리하고 다시 전송하는 역할을 담당합니다.
-    """
-    kind = "audio"
-
-    def __init__(self, track):
-        """
-        AudioEchoTrack 초기화
-        
-        @param {MediaStreamTrack} track - 원본 오디오 트랙
-        """
-        super().__init__()
-        self.track = track
-        
-        # 음성 인식기 초기화
-        self.speech_recognizer = None
-        self.recognition_results = []
-        self._initialize_speech_recognition()
-    
-    def _initialize_speech_recognition(self):
-        """
-        음성 인식기를 초기화합니다.
-        """
-        def on_recognition_result(text: str):
-            """음성 인식 결과 콜백"""
-            if text.strip():
-                self.recognition_results.append(text)
-                print(f"음성 인식 결과: {text}")
-        
-        try:
-            self.speech_recognizer = StreamingSpeechRecognizer(
-                on_result=on_recognition_result
-            )
-            print("음성 인식기가 초기화되었습니다.")
-        except Exception as e:
-            print(f"음성 인식기 초기화 실패: {e}")
-    
-    def start_speech_recognition(self):
-        """
-        음성 인식을 시작합니다.
-        """
-        if self.speech_recognizer:
-            self.speech_recognizer.start_recognition()
-            print("음성 인식이 시작되었습니다.")
-    
-    def stop_speech_recognition(self):
-        """
-        음성 인식을 중지합니다.
-        """
-        if self.speech_recognizer:
-            self.speech_recognizer.stop_recognition()
-            final_result = self.speech_recognizer.get_final_result()
-            if final_result:
-                print(f"최종 인식 결과: {final_result}")
-            print("음성 인식이 중지되었습니다.")
-    
-    def get_recognition_results(self) -> list:
-        """
-        인식 결과 목록을 반환합니다.
-        
-        @returns {list} 인식 결과 목록
-        """
-        return self.recognition_results.copy()
-
-    async def recv(self):
-        """
-        오디오 프레임을 수신하고 처리합니다.
-        
-        @returns {AudioFrame} 처리된 오디오 프레임
-        """
-        frame = await self.track.recv()
-        
-        # 음성 인식 처리
-        if self.speech_recognizer and self.speech_recognizer.is_running:
-            try:
-                # AudioFrame을 numpy 배열로 변환
-                audio_data = np.frombuffer(frame.planes[0], dtype=np.int16)
-                
-                # float32로 정규화 (sherpa-onnx 요구사항)
-                audio_float = audio_data.astype(np.float32) / 32767.0
-                
-                # 음성 인식 처리
-                self.speech_recognizer.process_audio_chunk(audio_float)
-                
-            except Exception as e:
-                print(f"음성 인식 처리 중 오류: {e}")
-        
-        # timestamp 확인
-        print(f"Frame timestamp: {frame.pts}")
-        
-        return frame
-
-
-class VideoEchoTrack(MediaStreamTrack):
-    """
-    비디오 에코 트랙 클래스
-    
-    클라이언트로부터 받은 비디오 프레임을 처리하고 다시 전송하는 역할을 담당합니다.
-    """
-    kind = "video"
-    
-    def __init__(self, track):
-        """
-        VideoEchoTrack 초기화
-        
-        @param {MediaStreamTrack} track - 원본 비디오 트랙
-        """
-        super().__init__()
-        self.track = track
-    
-    async def recv(self):
-        """
-        비디오 프레임을 수신하고 처리합니다.
-        
-        @returns {VideoFrame} 처리된 비디오 프레임
-        """
-        frame = await self.track.recv()
-
-        # timestamp 확인
-        print(frame.pts)
-        return frame
-
+from .video_processor import VideoEchoTrack
+from .audio_processor import AudioEchoTrack
 
 class UnifiedMediaTrack:
     """
@@ -168,14 +33,22 @@ class UnifiedMediaTrack:
         self.audio_track = AudioEchoTrack(track)
         print("🎧 오디오 트랙이 통합 처리기에 추가되었습니다.")
         
-    def add_video_track(self, track):
+    def add_video_track(self, track, enable_object_detection: bool = False, yolo_model_path: str = "yolov8n.pt"):
         """
         비디오 트랙을 추가합니다.
         
-        @param {MediaStreamTrack} track - 비디오 트랙  
+        @param {MediaStreamTrack} track - 비디오 트랙
+        @param {bool} enable_object_detection - 물체 감지 기능 활성화 여부
+        @param {str} yolo_model_path - YOLO 모델 경로
         """
-        self.video_track = VideoEchoTrack(track)
+        self.video_track = VideoEchoTrack(
+            track, 
+            enable_object_detection=enable_object_detection,
+            yolo_model_path=yolo_model_path
+        )
         print("📹 비디오 트랙이 통합 처리기에 추가되었습니다.")
+        if enable_object_detection:
+            print("🔍 물체 감지 기능이 활성화되었습니다.")
         
     def get_audio_track(self):
         """
@@ -218,3 +91,104 @@ class UnifiedMediaTrack:
         if self.audio_track:
             return self.audio_track.get_recognition_results()
         return []
+    
+    def get_video_processing_stats(self) -> dict:
+        """
+        비디오 처리 통계를 반환합니다.
+        
+        @returns {dict} 비디오 처리 통계
+        """
+        if self.video_track:
+            return self.video_track.get_processing_stats()
+        return {}
+    
+    def reset_video_processing_stats(self):
+        """
+        비디오 처리 통계를 초기화합니다.
+        """
+        if self.video_track:
+            self.video_track.reset_processing_stats()
+    
+    def get_audio_processing_stats(self) -> dict:
+        """
+        오디오 처리 통계를 반환합니다.
+        
+        @returns {dict} 오디오 처리 통계
+        """
+        if self.audio_track:
+            return self.audio_track.get_processing_stats()
+        return {}
+    
+    def reset_audio_processing_stats(self):
+        """
+        오디오 처리 통계를 초기화합니다.
+        """
+        if self.audio_track:
+            self.audio_track.reset_processing_stats()
+    
+    def add_detection_callback(self, callback):
+        """
+        물체 감지 결과 콜백 함수를 추가합니다.
+        
+        @param {Callable} callback - 감지 결과를 처리할 콜백 함수
+        """
+        if self.video_track:
+            self.video_track.add_detection_callback(callback)
+    
+    def remove_detection_callback(self, callback):
+        """
+        물체 감지 결과 콜백 함수를 제거합니다.
+        
+        @param {Callable} callback - 제거할 콜백 함수
+        """
+        if self.video_track:
+            self.video_track.remove_detection_callback(callback)
+    
+    def set_detection_filter(self, enabled_classes=None, confidence_range=None, area_range=None):
+        """
+        감지 필터를 설정합니다.
+        
+        @param {List[int]} enabled_classes - 활성화할 클래스 ID 목록
+        @param {tuple} confidence_range - 신뢰도 범위 (min, max)
+        @param {tuple} area_range - 면적 범위 (min, max)
+        """
+        if self.video_track:
+            self.video_track.set_detection_filter(enabled_classes, confidence_range, area_range)
+    
+    def get_current_detections(self):
+        """
+        현재 프레임의 감지 결과를 반환합니다.
+        
+        @returns {List} 현재 감지 결과
+        """
+        if self.video_track:
+            return self.video_track.get_current_detections()
+        return []
+    
+    def get_detection_stats(self):
+        """
+        물체 감지 통계를 반환합니다.
+        
+        @returns {dict} 감지 통계
+        """
+        if self.video_track:
+            return self.video_track.get_detection_stats()
+        return {}
+    
+    def reset_detection_stats(self):
+        """
+        물체 감지 통계를 초기화합니다.
+        """
+        if self.video_track:
+            self.video_track.reset_detection_stats()
+    
+    def enable_object_blur(self, enable: bool = True, blur_classes=None, blur_strength: int = 15):
+        """
+        물체 블러 기능을 설정합니다.
+        
+        @param {bool} enable - 블러 기능 활성화 여부
+        @param {List[int]} blur_classes - 블러 적용할 클래스 ID 목록 (None이면 모든 클래스)
+        @param {int} blur_strength - 블러 강도 (홀수 권장)
+        """
+        if self.video_track:
+            self.video_track.enable_object_blur(enable, blur_classes, blur_strength)
