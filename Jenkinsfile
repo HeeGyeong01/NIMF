@@ -10,11 +10,14 @@ pipeline {
         // Docker 이미지 이름
         BE_IMAGE = 'backend-app'
         FE_IMAGE = 'frontend-app'
+        AI_IMAGE = 'ai-server-app'
         DOCKER_TAG = "${env.BUILD_NUMBER}"
         
         // 포트 설정
         BE_PORT = '3000'
         FE_PORT = '3001'
+        AI_PORT = '8000'
+
 
         // MongoDB 환경변수
         MONGO_HOSTS = credentials('mongo-hosts')
@@ -29,7 +32,15 @@ pipeline {
         GOOGLE_CLIENT_ID = credentials('GOOGLE_CLIENT_ID')
         GOOGLE_CLIENT_SECRET = credentials('GOOGLE_CLIENT_SECRET')
         REDIRECT_URI = credentials('REDIRECT_URI')
+
+        // URL 환경변수
         SERVER_BASE_URL = credentials('SERVER_BASE_URL')	
+        CLIENT_BASE_URL = credentials('CLIENT_BASE_URL')
+        VITE_API_BASE_URL = credentials('VITE_API_BASE_URL')
+
+        // Twilio 환경변수
+        ACCOUNT_SID = credentials('ACCOUNT_SID')
+        AUTH_TOKEN = credentials('AUTH_TOKEN')
 
         // 기타 환경변수
         JWT_SECRET = credentials('jwt-secret')
@@ -49,15 +60,34 @@ pipeline {
             }
         }
         
+        
         stage('Build Frontend') {
             steps {
                 dir('FE') {
+                    // .env.production 파일 생성
+                    sh """
+                        echo "VITE_API_BASE_URL=${VITE_API_BASE_URL}" > .env.production
+                    """
+                    
                     // 프론트엔드 Docker 이미지 빌드
                     sh "docker build -t ${FE_IMAGE}:${DOCKER_TAG} ."
                     sh "docker tag ${FE_IMAGE}:${DOCKER_TAG} ${FE_IMAGE}:latest"
                     
                     // 이미지 크기 확인
                     sh "docker images ${FE_IMAGE}:${DOCKER_TAG}"
+                }
+            }
+        }
+
+        stage('Build ai-server'){
+            steps {
+                dir('AI'){
+                    // AI 서버 Docker 이미지 빌드
+                    sh "docker build -t ${AI_IMAGE}:${DOCKER_TAG} ."
+                    sh "docker tag ${AI_IMAGE}:${DOCKER_TAG} ${AI_IMAGE}:latest"
+                    
+                    // 이미지 크기 확인
+                    sh "docker images ${AI_IMAGE}:${DOCKER_TAG}"
                 }
             }
         }
@@ -68,12 +98,16 @@ pipeline {
                     // 같은 서버에서 직접 컨테이너 배포
                     sh """
                         # 기존 컨테이너 중지 및 제거
-                        docker stop backend frontend || true
-                        docker rm backend frontend || true
+                        docker stop backend frontend ai-server || true
+                        docker rm backend frontend ai-server || true
+
+                        # Docker 네트워크 생성 (이미 존재하면 무시)
+                        docker network create app-network || true
                         
                         # 백엔드 컨테이너 시작
                         docker run -d \\
                             --name backend \\
+                            --network app-network \\
                             --restart unless-stopped \\
                             -p ${BE_PORT}:${BE_PORT} \\
                             -e PORT=${BE_PORT} \\
@@ -89,15 +123,32 @@ pipeline {
                             -e GOOGLE_CLIENT_SECRET="\$GOOGLE_CLIENT_SECRET" \\
                             -e REDIRECT_URI="\$REDIRECT_URI" \\
                             -e SERVER_BASE_URL="\$SERVER_BASE_URL" \\
+                            -e CLIENT_BASE_URL="\$CLIENT_BASE_URL" \\
+                            -e AI_BASE_URL="ws://ai-server:8000/ws" \\
+                            -e ACCOUNT_SID="\$ACCOUNT_SID" \\
+                            -e AUTH_TOKEN="\$AUTH_TOKEN" \\
                             ${BE_IMAGE}:${DOCKER_TAG}
                         
                         # 프론트엔드 컨테이너 시작
                         docker run -d \\
                             --name frontend \\
+                            --network app-network \\
                             --restart unless-stopped \\
-                            -p ${FE_PORT}:3000 \\
-                            -e PORT=3000 \\
+                            -p ${FE_PORT}:80 \\
+                            -e VITE_API_BASE_URL="\$VITE_API_BASE_URL" \\
                             ${FE_IMAGE}:${DOCKER_TAG}
+
+                        # AI 컨테이너 시작
+                        docker run -d \\
+                            --name ai-server \\
+                            --network app-network \\
+                            --restart unless-stopped \\
+                            -p ${AI_PORT}:${AI_PORT} \\
+                            ${AI_IMAGE}:${DOCKER_TAG}
+
+                        # 네트워크 상태 확인
+                        docker network ls
+                        docker network inspect app-network || true
                         
                         # 오래된 이미지 정리
                         docker image prune -f
@@ -109,12 +160,10 @@ pipeline {
             }
         }
     }
-    
     post {
         always {
             // 워크스페이스 정리 (디스크 공간 절약)
             cleanWs()
-            
             // Docker 이미지 정리 (디스크 공간 절약)
             sh "docker image prune -f || true"
         }

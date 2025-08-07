@@ -25,10 +25,10 @@ function bindWebRTCEvents(socket, serverSockets, socketConnected, sessionId, cle
     // 클라이언트로부터 WebRTC 연결 완료됨을 전달받음
     socket.on("peer-connected", ({ target }) => {
       socketConnected[target] = true;
-      console.log(`${target} 서버와 WebRTC 연결 완료`);
+      console.log(`${target} 와 WebRTC 연결 완료`);
   
       // 모든 AI 서버와 연결이 완료되면 웹소켓 연결 해제
-      if (socketConnected.video && socketConnected.audio) {
+      if (Object.values(socketConnected).every(value => value === true)) {
         console.log("✅ 모든 AI 서버 연결 완료. 2초 후 종료 예정...");
         setTimeout(() => cleanUp(socket, serverSockets), 2000);
       }

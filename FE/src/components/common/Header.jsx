@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
-import profileIcon from '@/assets/icons/profile.svg';
+import profileIcon from '@/assets/icons/nimf.svg';
 
 export default function Header() {
   const navigate = useNavigate();
-  const { isLoggedIn } = useAuthStore();
+  const { isLoggedIn, user } = useAuthStore();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const handleLogout = () => {
@@ -93,8 +93,8 @@ export default function Header() {
               onClick={handleLogout}
             >
               <img
-                className="w-7 h-7 absolute left-1.5 top-1.5 rotate-180"
-                src={profileIcon}
+                className="w-10 h-10 object-cover"
+                src={user?.picture || profileIcon}
                 alt="프로필"
               />
             </div>

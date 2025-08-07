@@ -29,7 +29,7 @@ function Pricing() {
 
     try {
       // // 서버에 플랜 변경 요청 : 진짜 코드
-      // const response = await axios.put("/api/user/update-pricing", {
+      // const response = await axios.put("/api/user/plan", {
       //   user_email: user.email,
       //   new_pricing: newPlan,
       // })

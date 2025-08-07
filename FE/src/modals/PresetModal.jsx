@@ -3,18 +3,32 @@
 // Author: Junghyun Park
 // Date: 2025-07-25
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import ChildIcon from '@/assets/icons/child.svg';
 import Human1Icon from '@/assets/icons/human1.svg';
 import Human2Icon from '@/assets/icons/human2.svg';
 
 const PresetModal = ({ isOpen, onClose, name }) => {
+  const stopPropagation = (e) => e.stopPropagation();
+  useEffect(()=>{
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape'){
+        onClose();
+      }
+    };
+    
+    if(isOpen){
+      window.addEventListener('keydown', handleKeyDown);
+    }
+    
+    return ()=>{
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen, onClose]);
   if (!isOpen) return null;
 
-  const stopPropagation = (e) => e.stopPropagation();
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-zinc-900/90 flex items-center justify-center" onClick={onClose}>
       <div className="bg-zinc-800 p-10 rounded-2xl text-white w-[1120px]" onClick={stopPropagation}>
         <h4 className="text-xl font-bold text-emerald-400 text-center">반갑습니다, {name} 님!</h4>
         <div>
@@ -32,7 +46,7 @@ const PresetModal = ({ isOpen, onClose, name }) => {
           {/* 카테고리 카드 3개 */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* 카드 1 */}
-            <div className="bg-zinc-700 rounded-xl px-6 py-10 flex flex-col items-center justify-center gap-5 text-center">
+            <button className="bg-zinc-700 shadow-sm hover:bg-zinc-600 rounded-xl px-6 py-10 flex flex-col items-center justify-center gap-5 text-center">
               <div className="w-20 h-20 rounded-full bg-zinc-800 flex items-center justify-center mx-auto">
                 <img src={ChildIcon} alt="키즈/청정 방송 아이콘" className="w-16 h-16" />
               </div>
@@ -42,10 +56,10 @@ const PresetModal = ({ isOpen, onClose, name }) => {
                 <br />
                 모든 민감 요소를 강력하게 필터링합니다
               </p>
-            </div>
+            </button>
 
             {/* 카드 2 */}
-            <div className="bg-zinc-700 rounded-xl px-6 py-10 flex flex-col items-center justify-center gap-5 text-center">
+            <button className="bg-zinc-700 shadow-sm hover:bg-zinc-600 rounded-xl px-6 py-10 flex flex-col items-center justify-center gap-5 text-center">
               <div className="w-20 h-20 rounded-full bg-zinc-800 flex items-center justify-center mx-auto">
                 <img src={Human1Icon} alt="순한 맛 방송 아이콘" className="w-16 h-16" />
               </div>
@@ -55,10 +69,10 @@ const PresetModal = ({ isOpen, onClose, name }) => {
                 <br />
                 부적절한 표현은 유연하게 차단됩니다
               </p>
-            </div>
+            </button>
 
             {/* 카드 3 */}
-            <div className="bg-zinc-700 rounded-xl px-6 py-10 flex flex-col items-center justify-center gap-5 text-center">
+            <button className="bg-zinc-700 shadow-sm hover:bg-zinc-600 rounded-xl px-6 py-10 flex flex-col items-center justify-center gap-5 text-center">
               <div className="w-20 h-20 rounded-full bg-zinc-800 flex items-center justify-center mx-auto">
                 <img src={Human2Icon} alt="매운 맛 방송 아이콘" className="w-16 h-16" />
               </div>
@@ -68,7 +82,7 @@ const PresetModal = ({ isOpen, onClose, name }) => {
                 <br />
                 편집에 필요한 로그 정보만 제공, 그대로 방송됩니다
               </p>
-            </div>
+            </button>
           </div>
         </div>
 

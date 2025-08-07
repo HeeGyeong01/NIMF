@@ -5,7 +5,8 @@ import startIcon from '@/assets/start.svg';
 import { useAuthStore } from '@/stores/authStore';
 
 import PresetModal from '@/modals/PresetModal';
-import FilteringSettingModal from '@/modals/FilteringSettingModal';
+import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
+import YouTubeSettingModal from '@/modals/YoutubeSettingModal';
 
 import {
   Carousel,
@@ -21,6 +22,7 @@ function Home() {
   const { isLoggedIn } = useAuthStore();
   const [isPresetOpen, setIsPresetOpen] = useState(false);
   const [isFilteringSettingOpen, setIsFilteringSettingOpen] = useState(false);
+  const [isYouTubeSettingOpen, setIsYouTubeSettingOpen] = useState(false);
 
   return (
     <div className="w-full relative flex flex-col items-center overflow-hidden pt-[108px] pb-[108px]">
@@ -30,6 +32,11 @@ function Home() {
       <button onClick={() => navigate('/login')}>Go to Login</button>
       <button onClick={() => setIsPresetOpen(true)}>모달 열기</button>
       <PresetModal isOpen={isPresetOpen} onClose={() => setIsPresetOpen(false)} name="SSAFY" />
+      <button onClick={() => setIsYouTubeSettingOpen(true)}>YouTube 설정 열기</button>
+      <YouTubeSettingModal
+        isOpen={isYouTubeSettingOpen}
+        onClose={() => setIsYouTubeSettingOpen(false)}
+      />
       <button onClick={() => setIsFilteringSettingOpen(true)}>filtering setting 열기</button>
       <FilteringSettingModal
         isOpen={isFilteringSettingOpen}

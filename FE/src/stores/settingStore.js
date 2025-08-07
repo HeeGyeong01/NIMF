@@ -1,61 +1,12 @@
 import { create } from 'zustand'
 
-// 프리셋 정의
-const videoPresets = {
-  kids: {
-    category: {
-      smoke: false,
-      drink: false,
-      sharp_objects: false,
-      flammables: false,
-      firearms: false,
-      exposure: false
-    },
-    action: {
-      filtering: true,
-      alert: true,
-      logging: true
-    }
-  },
-  mild: {
-    category: {
-      smoke: false,
-      drink: false,
-      sharp_objects: true,
-      flammables: false,
-      firearms: false,
-      exposure: true
-    },
-    action: {
-      filtering: true,
-      alert: true,
-      logging: true
-    }
-  },
-  spicy: {
-    category: {
-      smoke: true,
-      drink: true,
-      sharp_objects: true,
-      flammables: true,
-      firearms: true,
-      exposure: true
-    },
-    action: {
-      filtering: true,
-      alert: true,
-      logging: true
-    }
-  }
-}
-
 // video, audio 값들 상태 관리
 const useSettingStore = create((set) => ({
   video: {
     category: {
       smoke: false,
       drink: false,
-      sharp_objects: false,
+      sharpObjects: false,
       flammables: false,
       firearms: false,
       exposure: false,
@@ -69,11 +20,9 @@ const useSettingStore = create((set) => ({
 
   audio: {
     category: {
-      profanity: 'low',
-      religious_expression: false,
-      political_expression: false,
-      hate_speech: false,
-      banned_words: [],
+      profanity: null,
+      hateSpeech: false,
+      bannedWords: [],
     },
     action: {
       filtering: false,
@@ -89,27 +38,102 @@ const useSettingStore = create((set) => ({
   },
 
   // 개별 업데이트 (선택)
-  setVideo: (video) => set({ video }),
-  setAudio: (audio) => set({ audio }),
+  // setVideo: (video) => set({ video }),
+  // setAudio: (audio) => set({ audio }),
 
-  updateVideoCategory: (key, value) =>
+  updateVideoCategory: (key) =>
     set((state) => ({
       video: {
         ...state.video,
         category: {
           ...state.video.category,
-          [key]: value,
+          [key]: !state.video.category[key],
         },
       },
     })),
 
-  updateAudioCategory: (key, value) =>
+  updateVideoAction: (key) =>
+    set((state) => ({
+      video: {
+        ...state.video,
+        action: {
+          ...state.video.action,
+          [key]: !state.video.action[key],
+        },
+      },
+    })),
+
+  // audio.category 전체 토글 (profanity는 null⇄'low')
+  updateAudioCategory: (key) =>
+    set((state) => {
+      if (key === 'profanity') {
+        const cur = state.audio.category.profanity
+        return {
+          audio: {
+            ...state.audio,
+            category: {
+              ...state.audio.category,
+              profanity: cur ? null : 'low',
+            },
+          },
+        }
+      }
+      return {
+        audio: {
+          ...state.audio,
+          category: {
+            ...state.audio.category,
+            [key]: !state.audio.category[key],
+          },
+        },
+      }
+    }),
+
+  // profanity 레벨 직접 설정
+  updateAudioProfanity: (level) =>
     set((state) => ({
       audio: {
         ...state.audio,
         category: {
           ...state.audio.category,
-          [key]: value,
+          profanity: level,
+        },
+      },
+    })),
+  
+  // 금지어 추가
+  addBannedWord: (word) =>
+    set((state) => ({
+      audio: {
+        ...state.audio,
+        category: {
+          ...state.audio.category,
+          bannedWords: state.audio.category.bannedWords.includes(word)
+            ? state.audio.category.bannedWords
+            : [...state.audio.category.bannedWords, word],
+        },
+      },
+    })),
+
+  // 금지어 제거
+  removeBannedWord: (word) =>
+    set((state) => ({
+      audio: {
+        ...state.audio,
+        category: {
+          ...state.audio.category,
+          bannedWords: state.audio.category.bannedWords.filter((w) => w !== word),
+        },
+      },
+    })),
+
+  updateAudioAction: (key) =>
+    set((state) => ({
+      audio: {
+        ...state.audio,
+        action: {
+          ...state.audio.action,
+          [key]: !state.audio.action[key],
         },
       },
     })),
