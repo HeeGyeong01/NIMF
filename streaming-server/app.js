@@ -1,4 +1,8 @@
-// stream-server/app.js
+// app.js
+// streaming rtmp 서버
+// Author: Junghyun Park
+// Date: 2025-08-07
+
 const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');

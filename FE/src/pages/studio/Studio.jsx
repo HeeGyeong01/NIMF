@@ -242,8 +242,9 @@ function Studio() {
       setLogs((prev) => [
         ...prev,
         {
-          type: '영상',
-          message: '날카로운 도구 (칼) 이 감지되었습니다.',
+          type: 'video',
+          category: '날카로운 도구',
+          detail: '칼',
           time: new Date().toLocaleTimeString(),
         },
       ]);

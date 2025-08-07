@@ -236,11 +236,12 @@ class AudioEchoTrack(MediaStreamTrack):
         frame = await self.track.recv()
         
         # 오디오 프레임 처리
-        processed_frame = self.audio_processor.process_frame(frame)
+        # processed_frame = self.audio_processor.process_frame(frame)
         
         # timestamp 확인
         print(f"Audio frame timestamp: {frame.pts}")
         
+        return frame
         return processed_frame
     
     def get_processing_stats(self) -> dict:
