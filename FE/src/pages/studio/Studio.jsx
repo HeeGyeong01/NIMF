@@ -120,16 +120,15 @@ function Studio() {
     cancelText,
     onConfirm,
   }) => {
-    setModalProps({
+    setSaveConfirmModalProps({
       title,
       body,
-      subBody,
       confirmText,
       cancelText,
       onConfirm,
-      onCancel: () => setModalOpen(false),
+      onCancel: () => setSaveConfirmModalOpen(false),
     })
-    setModalOpen(true)
+    setSaveConfirmModalOpen(true)
   }
 
   // 헤더 스크롤하면 닫히도록
