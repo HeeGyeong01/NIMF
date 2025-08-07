@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import useSettingStore from '@/stores/settingStore'; // store import
 import { isEqual, cloneDeep  } from 'lodash'; // 프리셋<->사용자설정 비교용 lodash 설치
+import useSettingStore from '@/stores/settingStore'; // store import
 
 import { Button } from '@/components/ui/button';
 import XIcon from '@/assets/icons/x.svg?react';
@@ -225,38 +225,41 @@ function FilteringSettingModal({ isOpen, onClose}) {
         >
           <XIcon className="w-7 h-7" />
         </button>
-
-        <div className="self-stretch space-y-8">
-          <h1 className="text-xl font-bold">필터링 설정하기</h1>
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2">
-              <h2 className="text-2xl font-bold">프리셋& 커스텀 선택</h2>
-              <InfoCircle className="w-5 h-5 text-zinc-400" />
+  
+        {/* 🔽 스크롤 가능 영역으로 감싸기 */}
+        <div className="max-h-[90vh] overflow-y-auto">
+          <div className="self-stretch space-y-8">
+            <h1 className="text-xl font-bold">필터링 설정하기</h1>
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-2">
+                <h2 className="text-2xl font-bold">프리셋& 커스텀 선택</h2>
+                <InfoCircle className="w-5 h-5 text-zinc-400" />
+              </div>
+              <p className="text-zinc-400 font-normal">
+                선택한 프리셋에 따라 NIMF가 최적의 필터링 세팅을 제공합니다. 모든 항목은 직접 켜고 끌 수 있으며, 완전히 사용자 맞춤 설정이 가능합니다.
+              </p>
             </div>
-            <p className="text-zinc-400 font-normal">
-              선택한 프리셋에 따라 NIMF가 최적의 필터링 세팅을 제공합니다. 모든 항목은 직접 켜고 끌 수 있으며, 완전히 사용자 맞춤 설정이 가능합니다.
-            </p>
-          </div>
-          {/* 프리셋 세팅 영역 */}
-          <div className="self-stretch flex flex-col justify-start gap-4">
-            {/* 탭 영역 */}
-            <PresetTabs
-              activePreset={activePreset}
-              onSelectPreset={setActivePreset}
-            />
-            <div className="self-stretch flex flex-wrap justify-start items-start gap-4">
-              {/* 영상 세팅 영역 */}
-              <VideoFilterSection 
-                markDirty={() => setIsDirty(true)}
+            {/* 프리셋 세팅 영역 */}
+            <div className="self-stretch items-stretch flex flex-col justify-start gap-4">
+              {/* 탭 영역 */}
+              <PresetTabs
+                activePreset={activePreset}
+                onSelectPreset={setActivePreset}
               />
-              {/* 음성 세팅 영역 */}
-              <AudioFilterSection
-                markDirty={() => setIsDirty(true)}
-              />
+              <div className="self-stretch flex flex-wrap justify-start items-stretch gap-4">
+                {/* 영상 세팅 영역 */}
+                <VideoFilterSection 
+                  markDirty={() => setIsDirty(true)}
+                />
+                {/* 음성 세팅 영역 */}
+                <AudioFilterSection
+                  markDirty={() => setIsDirty(true)}
+                />
+              </div>
             </div>
           </div>
         </div>
-
+  
         <Button
           variant="modalButton"
           size="modalButton"
@@ -266,7 +269,7 @@ function FilteringSettingModal({ isOpen, onClose}) {
         </Button>
       </div>
     </div>
-  )
+  )  
 }
 
 export default FilteringSettingModal

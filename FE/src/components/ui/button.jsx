@@ -22,6 +22,7 @@ const buttonVariants = cva(
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         confirmModal: "bg-zinc-800 text-zinc-300 rounded-lg",
+        inputBtn: "bg-zinc-600 rounded-md",
       },
       size: {
         modalButton:"px-7 py-3",
@@ -30,6 +31,7 @@ const buttonVariants = cva(
         lg: "h-10 rounded-md px-8",
         icon: "h-9 w-9",
         confirmModal: "h-11 px-5 py-3 text-sm font-semibold",
+        inputBtn:"px-4 py-2 text-neutral-50 text-sm font-semibold"
       },
     },
     defaultVariants: {

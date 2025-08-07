@@ -36,7 +36,7 @@ function VideoFilterSection({ markDirty }) {
   };
 
   return (
-    <div className="min-w-[300px] flex-1 flex flex-col gap-3 bg-zinc-700 p-5 rounded-xl">
+    <div className="min-w-[300px] flex-1 flex flex-col gap-4 bg-zinc-700 p-5 rounded-xl">
       <h1 className="text-neutral-50 text-xl font-bold">영상</h1>
       {/* Action 버튼 */}
       <div className="flex gap-3">
@@ -66,7 +66,7 @@ function VideoFilterSection({ markDirty }) {
             />
             <label
               htmlFor={`category-${key}`}
-              className="cursor-pointer"
+              className="cursor-pointer space-y-0.5"
             >
               <p className="text-zinc-50 text-base font-semibold">{label}</p>
               <p className="text-zinc-400 text-xs font-normal">{desc}</p>

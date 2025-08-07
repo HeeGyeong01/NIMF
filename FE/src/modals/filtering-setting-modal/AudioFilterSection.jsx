@@ -5,6 +5,8 @@ import useSettingStore from '@/stores/settingStore'
 import { Switch } from '@/components/ui/switch'
 import { Toggle } from '@/components/ui/toggle'
 import SeverityToggle from '@/components/ui/severityToggle'
+import { BannedWordsForm } from './BannedWordsForm';
+
 
 const ACTIONS = [
   { key: 'filtering', label: '필터링' },
@@ -40,9 +42,9 @@ export default function AudioFilterSection({ markDirty }) {
   }
 
   return (
-    <div className="min-w-[300px] flex-1 flex flex-col gap-3 bg-zinc-700 p-5 rounded-xl">
+    <div className="min-w-[300px] flex-1 flex flex-col gap-4 bg-zinc-700 p-5 rounded-xl min-h-0"> {/* ✅ min-h-0 추가 */}
       <h1 className="text-neutral-50 text-xl font-bold">오디오</h1>
-
+  
       {/* Action 버튼 */}
       <div className="flex gap-3">
         {ACTIONS.map(({ key, label }) => (
@@ -58,7 +60,7 @@ export default function AudioFilterSection({ markDirty }) {
           </Toggle>
         ))}
       </div>
-
+  
       {/* 카테고리 섹션 */}
       <div className="flex flex-col gap-6 bg-zinc-800 p-5 rounded-xl">
         {CATEGORIES.map(({ key, label, desc }) => {
@@ -66,7 +68,7 @@ export default function AudioFilterSection({ markDirty }) {
           const checked = isProfanity
             ? audio.category.profanity !== null
             : audio.category[key]
-
+  
           return (
             <div key={key} className="flex items-center gap-4">
               {/* 스위치 */}
@@ -76,26 +78,31 @@ export default function AudioFilterSection({ markDirty }) {
                 onCheckedChange={() => handleCategory(key)}
                 className="data-[state=checked]:bg-emerald-400 data-[state=unchecked]:bg-zinc-600"
               />
-
+  
               {/* 레이블 */}
-              <label htmlFor={`category-${key}`} className="cursor-pointer inline-flex flex-col items-start space-y-1">
+              <label htmlFor={`category-${key}`} className="cursor-pointer inline-flex flex-col items-start space-y-0.5">
                 <p className="text-zinc-50 text-base font-semibold">{label}</p>
                 {desc && (
                   <p className="text-zinc-400 text-xs font-normal">{desc}</p>
                 )}
               </label>
-
-              {/* ——— ‘욕설’ 이 켜져 있을 때만 MenubarRadioGroup 노출 ——— */}
+  
+              {/* ‘욕설’이 켜져 있을 때만 */}
               {isProfanity && checked && (
                 <SeverityToggle
-                  value={audio.category.profanity}      // 'high'|'mid'|'low'
-                  onChange={handleProfanityLevel}       // level 바꿀 콜백
+                  value={audio.category.profanity}
+                  onChange={handleProfanityLevel}
                 />
               )}
             </div>
           )
         })}
       </div>
+  
+      {/* 금지어 섹션 */}
+      <div className="flex flex-col gap-6 bg-zinc-800 p-5 rounded-xl flex-1 min-h-0"> {/* ✅ 높이 확장 */}
+        <BannedWordsForm />
+      </div>
     </div>
-  )
+  )  
 }
