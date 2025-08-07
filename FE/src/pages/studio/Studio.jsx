@@ -15,7 +15,8 @@ import StudioLogModal from '@/pages/studio/StudioLogModal';
 import StudioHeader from '@/components/common/Studio-Header';
 import StudioFooter from '@/components/common/Studio-Footer';
 import PresetModal from '@/modals/PresetModal';
-import FilteringSettingModal from '@/modals/FilteringSettingModal';
+import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
+import ConfirmModal from '@/modals/ConfirmModal';
 
 function useScrollDirection(throttleDelay = 200) {
   const [showHeader, setShowHeader] = useState(true);
@@ -100,7 +101,36 @@ function Studio() {
   // FilteringSetting 모달
   const [isSettingOpen, setIsSettingOpen] = useState(false);
   const handleSettingClose = () => setIsSettingOpen(false);
-  
+
+  // 로컬 저장 confirm 모달
+  const [saveConfirmModalOpen, setSaveConfirmModalOpen] = useState(true)
+  const [saveConfirmModalProps, setSaveConfirmModalProps] = useState({
+    title: '원본 영상 저장',
+    body: '방송이 종료된 후 원본 영상을 저장할까요?',
+    confirmText: '확인',
+    cancelText: '취소',
+    onConfirm: () => {},
+    onCancel: () => {},
+  })
+
+  const openSaveConfirmModal = ({
+    title,
+    body,
+    confirmText,
+    cancelText,
+    onConfirm,
+  }) => {
+    setSaveConfirmModalProps({
+      title,
+      body,
+      confirmText,
+      cancelText,
+      onConfirm,
+      onCancel: () => setSaveConfirmModalOpen(false),
+    })
+    setSaveConfirmModalOpen(true)
+  }
+
   // 헤더 스크롤하면 닫히도록
   const showHeader = useScrollDirection();
   // 모바일 환경인지 확인
@@ -110,7 +140,7 @@ function Studio() {
   
   // WebRTC 초기화
   
-  // preset 모달
+  // preset 모달, 새로운 유저면 preset 모달 열기
   useEffect(() => {
     if (isNewUser) {
       setIsPresetOpen(true);
@@ -185,6 +215,7 @@ function Studio() {
       remoteVideoRef.current.srcObject = remoteStream;
     }
   }, [isCameraOn, remoteStream]);
+
   useEffect(() => {
     if (!isCameraOn && remoteVideoRef.current) {
       remoteVideoRef.current.srcObject = null;
@@ -395,6 +426,13 @@ function Studio() {
         isOpen={ isSettingOpen }
         onClose={handleSettingClose}
         name={user?.first_name || '방송인'}
+      />
+
+      {/* 녹화 confirm 모달 */}
+      <ConfirmModal
+        isOpen = {saveConfirmModalOpen}
+        onClose={()=>setSaveConfirmModalOpen(false)}
+        {...saveConfirmModalProps}
       />
 
     </div>

@@ -1,0 +1,13 @@
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+websockets==12.0
+python-multipart==0.0.6 
+aiortc==1.5.0
+
+sherpa-onnx==1.12.6
+numpy==1.24.3
+soundfile==0.12.1
+opencv-python==4.8.1.78
+ultralytics==8.0.196
+torch==2.0.1
+torchvision==0.15.2

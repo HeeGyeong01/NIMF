@@ -6,7 +6,7 @@ import YouTubeLogo from '@/assets/logos/YouTube_logo.svg';
 import TwitchLogo from '@/assets/logos/Twitch_logo.svg';
 import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
 import nimfIcon from '@/assets/icons/nimf.svg';
-import FilteringSettingModal from '@/modals/FilteringSettingModal';
+import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
 import YouTubeSettingModal from '@/modals/YoutubeSettingModal';
 
 export default function StudioHeader({ onOpenSettingModal }) {

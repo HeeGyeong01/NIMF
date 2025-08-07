@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import useSettingStore from '@/stores/settingStore'; // store import
-import { isEqual } from 'lodash'; // 프리셋<->사용자설정 비교용 lodash 설치
+import { isEqual, cloneDeep  } from 'lodash'; // 프리셋<->사용자설정 비교용 lodash 설치
 
-import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import XIcon from '@/assets/icons/x.svg?react';
 import InfoCircle from '@/assets/icons/info-circle.svg?react';
+import PresetTabs from './PresetTabs';
+import VideoFilterSection from './VideoFilterSection';
+import AudioFilterSection from './AudioFilterSection';
 
 /* 순서-----------------------------
 1. 사용자가 로그인을 함
@@ -25,7 +27,7 @@ import InfoCircle from '@/assets/icons/info-circle.svg?react';
 const stopPropagation = (e) => e.stopPropagation()
 
 // 프리셋
-const presets = [{
+const presets = {
   kids : {
     "video": {
       "category": {
@@ -113,7 +115,9 @@ const presets = [{
       }
     }
   }
-}]
+}
+
+
 
 // 프리셋 <-> 사용자값 비교 전 금지어 제거 (얘 있으면 정확한 비교가 안되니까)
 function removeBannedWords(obj) {
@@ -137,79 +141,65 @@ function findMatchingPresetId(userSetting, presetsObj) {
   return null;
 }
 
+
 // 필터링 모달 함수
 function FilteringSettingModal({ isOpen, onClose}) {
 
   // settingStore에서 사용자 설정값 가져오기
-  const {
-    video,
-    audio,
-    updateVideoCategory,
-    updateAudioCategory,
-  } = useSettingStore();
+  const { video, audio } = useSettingStore();
 
-  // preset 탭(버튼)
+  // 설정값 초기화 함수 가져오기
+  const initializeSetting = useSettingStore((s) => s.initializeSetting)
+
+  // 사용자 설정값 복사 저장해둘 공간
+  const originalSettingRef = useRef(null); 
+
+  // preset 탭(버튼) 상태관리
     // kids, mild, spicy 중 하나 or null
   const [activePreset, setActivePreset] = useState(null); 
 
-  // 모달 오픈(랜더링) 시 실행
+  // dirty flags (사용자가 설정값을 바꿨는지 확인하는 용도)
+  const [isDirty, setIsDirty] = useState(false);
+
+  // 모달 오픈(랜더링)시 사용자 값에 따라 프리셋 버튼 활성화 
   useEffect(() => {
     if (isOpen) {
       const userSetting = { video, audio };
-      const matched = findMatchingPresetId(userSetting, presets);
+      originalSettingRef.current = cloneDeep(userSetting);  // 원본 사용자 설정값 저장
+      const matched = findMatchingPresetId(userSetting, presets); // 프리셋<->사용자값 비교
       setActivePreset(matched);
+      setIsDirty(false);
+      console.log("모달 열림")
     }
   }, [isOpen]); // 사용자가 값을 바꿀때마다 실행시키고싶으면 배열에 [, video, audio] 추가하면 됨
 
-  // dirty flags (사용자가 설정값을 어디 영역에서 바꿨는지 확인하는 용도)
-  const [isVideoDirty, setIsVideoDirty] = useState(false);
-  const [isAudioDirty, setIsAudioDirty] = useState(false); 
-  
-  // 토글 핸들러
-    // 상태 업데이트 + 어떤 영역의 값을 바꿨는지 표시(dirty flags)
-  const handleToggleVideo = (key) => {
-    updateVideoCategory(key, !video.category[key]);
-    setIsVideoDirty(true);
-  };
 
-  const handleToggleAudio = (key) => {
-    updateAudioCategory(key, !audio.category[key]);
-    setIsAudioDirty(true);
-  };
+  // Preset 변경 시 store 전체 Preset 세팅값으로 덮어쓰기
+  useEffect(() => {
+    if (activePreset && presets[activePreset]) {
+      initializeSetting(presets[activePreset])
+      setIsDirty(false);
+    }
+  }, [activePreset, initializeSetting])
+
+
+  // video OR audio 바뀔 때마다 preset 버튼 해제
+  useEffect(() => {
+    // 모달이 열려 있고, 사용자가 직접 건드려서 store가 변경된 경우
+    if (isDirty && activePreset !== null) {
+      setActivePreset(null);
+    }
+  }, [isDirty]);
+
 
   // 최종 설정값 DB에 반영 (PUT요청)
-  const updateSetting = async (type, data) => {
+  const handleSave = async (data) => {
     try {
-      await axios.put(`http://i13a309.p.ssafy.io:3000/broadcast/setting/${type}`, data);
-      console.log(`${type} 설정 저장 성공`);
+      await axios.put(`http://i13a309.p.ssafy.io:3000/broadcast/setting`, data);
+      console.log(`필터링 setting 저장 성공`);
+      onClose();
     } catch (error) {
-      console.error(`${type} 설정 저장 실패`, error);
-    }
-  };
-
-  // (저장 버튼 클릭 시) 설정 저장하는 핸들러
-  const handleSave = async () => {
-    try {
-      const requests = [];
-
-      if (isVideoDirty) {
-        requests.push(updateSetting('video', video));
-      }
-      if (isAudioDirty) {
-        requests.push(updateSetting('audio', audio));
-      }
-
-      // 모든 요청 병렬 실행 후 대기
-      await Promise.all(requests);
-
-      // 저장 성공 시 dirty flag 초기화
-      setIsVideoDirty(false);
-      setIsAudioDirty(false);
-      onClose(); // 모달 닫기
-
-    } catch (err) {
-      console.error('설정 저장 중 오류 발생', err);
-      alert('설정 저장에 실패했어요. 다시 시도해주세요.');
+      console.error(`필터링 setting 저장 실패`, error);
     }
   };
 
@@ -223,9 +213,11 @@ function FilteringSettingModal({ isOpen, onClose}) {
     >
       {/* 실제 모달 영역 */}
       <div className="w-[1120px] px-8 py-7 relative bg-zinc-800 rounded-3xl overflow-hidden">
+        {/* 닫기 버튼 */}
         <button
           onClick={(e) => {
             stopPropagation(e);
+            useSettingStore.setState(originalSettingRef.current); // 상태 복원
             onClose();
           }}
           className="absolute top-5 right-5 text-zinc-500 hover:text-zinc-400"
@@ -233,6 +225,7 @@ function FilteringSettingModal({ isOpen, onClose}) {
         >
           <XIcon className="w-7 h-7" />
         </button>
+
         <div className="self-stretch space-y-8">
           <h1 className="text-xl font-bold">필터링 설정하기</h1>
           <div className="space-y-1.5">
@@ -247,155 +240,75 @@ function FilteringSettingModal({ isOpen, onClose}) {
           {/* 프리셋 세팅 영역 */}
           <div className="self-stretch flex flex-col justify-start gap-4">
             {/* 탭 영역 */}
-            <div className="self-stretch flex gap-4">
-              <Button />
-              <Button />
-              <Button />
-            </div>
-            <div className="self-stretch inline-flex justify-start items-start gap-4">
-              <div className="flex-1 p-5 bg-zinc-700 rounded-xl inline-flex flex-col justify-start items-start gap-3">
-                <div className="self-stretch justify-start text-neutral-50 text-xl font-bold font-['Pretendard'] leading-7">영상</div>
-                <div className="self-stretch flex flex-col justify-start items-start gap-4">
-                  <div className="self-stretch inline-flex justify-start items-start gap-3">
-                    <div className="flex-1 py-2 bg-zinc-800 rounded-lg outline outline-1 outline-offset-[-1px] outline-emerald-400 flex justify-center items-center gap-2">
-                      <div className="justify-start text-emerald-300 text-base font-semibold font-['Pretendard'] leading-normal">필터링</div>
-                    </div>
-                    <div className="flex-1 py-2 bg-zinc-800 rounded-lg outline outline-1 outline-offset-[-1px] outline-emerald-400 flex justify-center items-center gap-2">
-                      <div className="justify-start text-emerald-300 text-base font-semibold font-['Pretendard'] leading-normal">알림</div>
-                    </div>
-                    <div className="flex-1 py-2 bg-zinc-700 rounded-lg outline outline-1 outline-offset-[-1px] outline-zinc-500 flex justify-center items-center gap-2">
-                      <div className="justify-start text-zinc-300 text-base font-semibold font-['Pretendard'] leading-normal">로그 기록</div>
-                    </div>
-                  </div>
-                  <div className="self-stretch p-5 bg-zinc-800 rounded-xl flex flex-col justify-start items-start gap-6">
-                    <div className="self-stretch inline-flex justify-start items-center gap-4">
-                      <div data-state="on" className="w-11 h-6 relative">
-                        <div className="w-11 h-6 left-0 top-0 absolute bg-emerald-400 rounded-[50px]" />
-                        <div className="w-5 h-5 left-[22px] top-[2px] absolute bg-neutral-50 rounded-full" />
-                      </div>
-                      <div className="flex-1 inline-flex flex-col justify-center items-start gap-2">
-                        <div className="justify-start text-neutral-50 text-base font-semibold font-['Pretendard'] leading-none">흡연</div>
-                        <div className="justify-start text-zinc-400 text-xs font-normal font-['Pretendard'] leading-none">다양한 종류의 담배갑, 담배, 전자담배,담배연기, 흡연 장면 전체 </div>
-                      </div>
-                    </div>
-                    <div className="w-96 inline-flex justify-start items-center gap-4">
-                      <div data-state="on" className="w-11 h-6 relative">
-                        <div className="w-11 h-6 left-0 top-0 absolute bg-emerald-400 rounded-[50px]" />
-                        <div className="w-5 h-5 left-[22px] top-[2px] absolute bg-neutral-50 rounded-full" />
-                      </div>
-                      <div className="flex-1 inline-flex flex-col justify-center items-start gap-2">
-                        <div className="justify-start text-neutral-50 text-base font-semibold font-['Pretendard'] leading-none">음주</div>
-                        <div className="justify-start text-zinc-400 text-xs font-normal font-['Pretendard'] leading-none">세계의 다양한 술병, 잔에 담겨 있는 술 </div>
-                      </div>
-                    </div>
-                    <div className="w-96 inline-flex justify-start items-center gap-4">
-                      <div data-state="off" className="w-11 h-6 relative">
-                        <div className="w-11 h-6 left-0 top-0 absolute bg-zinc-600 rounded-[50px]" />
-                        <div className="w-5 h-5 left-[2px] top-[2px] absolute bg-zinc-400 rounded-full" />
-                      </div>
-                      <div className="flex-1 inline-flex flex-col justify-center items-start gap-2">
-                        <div className="justify-start text-neutral-50 text-base font-semibold font-['Pretendard'] leading-none">날카로운 도구</div>
-                        <div className="justify-start text-zinc-400 text-xs font-normal font-['Pretendard'] leading-none">다양한 종류의 칼, 가위, 송곳, 드라이버 등 날카롭거나 위험한 도구 </div>
-                      </div>
-                    </div>
-                    <div className="w-96 inline-flex justify-start items-center gap-4">
-                      <div data-state="off" className="w-11 h-6 relative">
-                        <div className="w-11 h-6 left-0 top-0 absolute bg-zinc-600 rounded-[50px]" />
-                        <div className="w-5 h-5 left-[2px] top-[2px] absolute bg-zinc-400 rounded-full" />
-                      </div>
-                      <div className="flex-1 inline-flex flex-col justify-center items-start gap-2">
-                        <div className="justify-start text-neutral-50 text-base font-semibold font-['Pretendard'] leading-none">화기류</div>
-                        <div className="justify-start text-zinc-400 text-xs font-normal font-['Pretendard'] leading-none">라이터, 성냥, 가스불, 불꽃이 나오는 도구</div>
-                      </div>
-                    </div>
-                    <div className="w-96 inline-flex justify-start items-center gap-4">
-                      <div data-state="off" className="w-11 h-6 relative">
-                        <div className="w-11 h-6 left-0 top-0 absolute bg-zinc-600 rounded-[50px]" />
-                        <div className="w-5 h-5 left-[2px] top-[2px] absolute bg-zinc-400 rounded-full" />
-                      </div>
-                      <div className="flex-1 inline-flex flex-col justify-center items-start gap-2">
-                        <div className="justify-start text-neutral-50 text-base font-semibold font-['Pretendard'] leading-none">총기류</div>
-                        <div className="justify-start text-zinc-400 text-xs font-normal font-['Pretendard'] leading-none">실제 총기 또는 사실적인 모형 총기 </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <div className="flex-1 self-stretch p-5 bg-zinc-700 rounded-xl inline-flex flex-col justify-start items-start gap-3">
-                <div className="self-stretch justify-start text-neutral-50 text-xl font-bold font-['Pretendard'] leading-7">음성</div>
-                <div className="self-stretch flex-1 flex flex-col justify-start items-start gap-4">
-                  <div className="self-stretch inline-flex justify-start items-start gap-3">
-                    <div className="flex-1 py-2 bg-zinc-800 rounded-lg outline outline-1 outline-offset-[-1px] outline-emerald-400 flex justify-center items-center gap-2">
-                      <div className="justify-start text-emerald-300 text-base font-semibold font-['Pretendard'] leading-normal">필터링</div>
-                    </div>
-                    <div className="flex-1 py-2 bg-zinc-800 rounded-lg outline outline-1 outline-offset-[-1px] outline-emerald-400 flex justify-center items-center gap-2">
-                      <div className="justify-start text-emerald-300 text-base font-semibold font-['Pretendard'] leading-normal">알림</div>
-                    </div>
-                    <div className="flex-1 py-2 bg-zinc-700 rounded-lg outline outline-1 outline-offset-[-1px] outline-zinc-500 flex justify-center items-center gap-2">
-                      <div className="justify-start text-zinc-300 text-base font-semibold font-['Pretendard'] leading-normal">로그 기록</div>
-                    </div>
-                  </div>
-                  <div className="self-stretch p-5 bg-zinc-800 rounded-xl flex flex-col justify-start items-start gap-6">
-                    <div className="self-stretch inline-flex justify-start items-center gap-4">
-                      <div data-state="on" className="w-11 h-6 relative">
-                        <div className="w-11 h-6 left-0 top-0 absolute bg-emerald-400 rounded-[50px]" />
-                        <div className="w-5 h-5 left-[22px] top-[2px] absolute bg-neutral-50 rounded-full" />
-                      </div>
-                      <div className="justify-start text-neutral-50 text-base font-semibold font-['Pretendard'] leading-none">욕설</div>
-                      <div data-property-1="Default" className="px-[5px] py-1 bg-zinc-700 rounded-md flex justify-start items-start">
-                        <div data-state="Default" className="px-3 bg-zinc-700 rounded flex justify-start items-start">
-                          <div className="justify-start text-zinc-400 text-sm font-semibold font-['Pretendard'] leading-tight">상</div>
-                        </div>
-                        <div data-state="selected" className="px-3 bg-zinc-500 rounded flex justify-start items-start">
-                          <div className="justify-start text-neutral-50 text-sm font-semibold font-['Pretendard'] leading-tight">중</div>
-                        </div>
-                        <div data-state="Default" className="px-3 bg-zinc-700 rounded flex justify-start items-start">
-                          <div className="justify-start text-zinc-400 text-sm font-semibold font-['Pretendard'] leading-tight">하</div>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="self-stretch inline-flex justify-start items-center gap-4">
-                      <div data-state="on" className="w-11 h-6 relative">
-                        <div className="w-11 h-6 left-0 top-0 absolute bg-emerald-400 rounded-[50px]" />
-                        <div className="w-5 h-5 left-[22px] top-[2px] absolute bg-neutral-50 rounded-full" />
-                      </div>
-                      <div className="flex-1 inline-flex flex-col justify-center items-start gap-2">
-                        <div className="justify-start text-neutral-50 text-base font-semibold font-['Pretendard'] leading-none">혐오 발언</div>
-                        <div className="justify-start text-zinc-400 text-xs font-normal font-['Pretendard'] leading-none">특정 인종이나 성별, 지역을 비하하는 단어</div>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="self-stretch flex-1 p-5 bg-zinc-800 rounded-xl flex flex-col justify-start items-start gap-4">
-                    <div className="w-96 flex flex-col justify-center items-start gap-2">
-                      <div className="justify-start text-neutral-50 text-base font-semibold font-['Pretendard'] leading-none">금지어 등록</div>
-                      <div className="justify-start text-zinc-400 text-xs font-normal font-['Pretendard'] leading-none">2글자 이상, 10글자 이하의 단어, 최대 10개까지 지정가능</div>
-                    </div>
-                    <div className="self-stretch inline-flex justify-start items-start gap-2">
-                      <div className="flex-1 bg-zinc-800 inline-flex flex-col justify-start items-start gap-1.5">
-                        <div className="self-stretch pl-3 pr-14 py-2 rounded-md outline outline-1 outline-zinc-600 inline-flex justify-start items-center">
-                          <div className="justify-start text-zinc-500 text-sm font-normal font-['Pretendard'] leading-tight">금지어로 지정하고 싶은 단어를 입력해주세요.</div>
-                        </div>
-                      </div>
-                      <div className="px-4 py-1.5 bg-zinc-600 rounded-md flex justify-center items-center gap-2.5">
-                        <div className="justify-start text-neutral-50 text-sm font-semibold font-['Inter'] leading-normal">추가하기</div>
-                      </div>
-                    </div>
-                    <div className="self-stretch flex-1 flex flex-col justify-center items-center gap-2 overflow-hidden">
-                      <div className="justify-start text-zinc-500 text-sm font-semibold font-['Pretendard'] leading-tight">등록된 금지어가 없습니다.</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <PresetTabs
+              activePreset={activePreset}
+              onSelectPreset={setActivePreset}
+            />
+            <div className="self-stretch flex flex-wrap justify-start items-start gap-4">
+              {/* 영상 세팅 영역 */}
+              <VideoFilterSection 
+                markDirty={() => setIsDirty(true)}
+              />
+              {/* 음성 세팅 영역 */}
+              <AudioFilterSection
+                markDirty={() => setIsDirty(true)}
+              />
             </div>
           </div>
         </div>
 
-        <div className="self-stretch px-7 py-3 bg-zinc-600 rounded-xl inline-flex justify-center items-center gap-2.5">
-          <div className="justify-start text-neutral-50 text-xl font-bold font-['Pretendard'] leading-7">저장하기</div>
-        </div>
+        <Button
+          variant="modalButton"
+          size="modalButton"
+          onClick={() => handleSave({ video, audio })}
+        >
+          저장하기
+        </Button>
       </div>
     </div>
   )
 }
 
 export default FilteringSettingModal
+
+
+  // // dirty flags (사용자가 설정값을 어디 영역에서 바꿨는지 확인하는 용도)
+  // const [isVideoDirty, setIsVideoDirty] = useState(false);
+  // const [isAudioDirty, setIsAudioDirty] = useState(false); 
+  
+
+  // // PUT 요청 영상/음성에 각각 보내던 코드
+  // const updateSetting = async (type, data) => {
+  //   try {
+  //     await axios.put(`http://i13a309.p.ssafy.io:3000/broadcast/setting/${type}`, data);
+  //     console.log(`${type} 설정 저장 성공`);
+  //   } catch (error) {
+  //     console.error(`${type} 설정 저장 실패`, error);
+  //   }
+  // };
+
+  // // (저장 버튼 클릭 시) 설정 저장하는 핸들러
+  // const handleSave = async () => {
+  //   try {
+  //     const requests = [];
+
+  //     if (isVideoDirty) {
+  //       requests.push(updateSetting('video', video));
+  //     }
+  //     if (isAudioDirty) {
+  //       requests.push(updateSetting('audio', audio));
+  //     }
+
+  //     // 모든 요청 병렬 실행 후 대기
+  //     await Promise.all(requests);
+
+  //     // 저장 성공 시 dirty flag 초기화
+  //     setIsVideoDirty(false);
+  //     setIsAudioDirty(false);
+  //     onClose(); // 모달 닫기
+
+  //   } catch (err) {
+  //     console.error('설정 저장 중 오류 발생', err);
+  //     alert('설정 저장에 실패했어요. 다시 시도해주세요.');
+  //   }
+  // };
