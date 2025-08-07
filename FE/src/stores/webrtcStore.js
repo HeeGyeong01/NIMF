@@ -11,6 +11,7 @@ export const useWebrtcStore = create((set) => ({
   remoteAudioStream: null, // 오디오 스트림 추가
   socket: null,
   peers: {},
+  iceServers: [], // ICE 서버 정보 추가
 
   // WebRTC 관련 액션들
   setSessionId: (sessionId) => set({ sessionId }),
@@ -24,6 +25,8 @@ export const useWebrtcStore = create((set) => ({
   setSocket: (socket) => set({ socket }),
   
   setPeers: (peers) => set({ peers }),
+
+  setIceServers: (iceServers) => set({ iceServers }), // ICE 서버 설정 액션 추가
   
   // 스트림 정리
   clearStreams: () => set({
@@ -40,5 +43,6 @@ export const useWebrtcStore = create((set) => ({
     remoteAudioStream: null, // 오디오 스트림도 초기화
     socket: null,
     peers: {},
+    iceServers: [],
   }),
 }));
