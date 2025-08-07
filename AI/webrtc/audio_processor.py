@@ -8,6 +8,7 @@
 
 import asyncio
 from pickletools import read_uint1
+from pickletools import read_uint1
 import numpy as np
 import sys
 import os
@@ -198,6 +199,20 @@ class AudioProcessor:
             if hasattr(self.speech_recognizer, 'set_data_channel'):
                 self.speech_recognizer.set_data_channel(data_channel)
     
+    def set_data_channel(self, data_channel):
+        """
+        Data Channel을 설정합니다.
+        
+        @param {RTCDataChannel} data_channel - 설정할 Data Channel
+        """
+        self.data_channel = data_channel
+        print(f"📡 AudioProcessor에 Data Channel 설정됨: {data_channel.label}")
+        
+        # 음성 인식기에도 Data Channel 전달
+        if hasattr(self, 'speech_recognizer') and self.speech_recognizer:
+            if hasattr(self.speech_recognizer, 'set_data_channel'):
+                self.speech_recognizer.set_data_channel(data_channel)
+    
     def start_speech_recognition(self):
         """
         음성 인식을 시작합니다.
@@ -252,8 +267,15 @@ class AudioEchoTrack(MediaStreamTrack):
         @returns {AudioFrame} 처리된 오디오 프레임
         """
         frame = await self.track.recv()
-        # 오디오 프레임 처리 후 반환 (서버 처리된 오디오 송출)
+        
+        # 오디오 프레임 처리
         # processed_frame = self.audio_processor.process_frame(frame)
+        # processed_frame = self.audio_processor.process_frame(frame)
+        
+        # timestamp 확인
+        # print(f"Audio frame timestamp: {frame.pts}")
+        
+        # return processed_frame
         return frame
     
     def get_processing_stats(self) -> dict:
@@ -289,6 +311,19 @@ class AudioEchoTrack(MediaStreamTrack):
         @returns {list} 인식 결과 목록
         """
         return self.audio_processor.get_recognition_results()
+    
+    def set_data_channel(self, data_channel):
+        """
+        Data Channel을 설정합니다.
+        
+        @param {RTCDataChannel} data_channel - 설정할 Data Channel
+        """
+        self.data_channel = data_channel
+        print(f"📡 AudioEchoTrack에 Data Channel 설정됨: {data_channel.label}")
+        
+        # AudioProcessor에도 Data Channel 전달
+        if hasattr(self.audio_processor, 'set_data_channel'):
+            self.audio_processor.set_data_channel(data_channel)
     
     def set_data_channel(self, data_channel):
         """
