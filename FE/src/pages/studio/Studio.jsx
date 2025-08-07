@@ -17,6 +17,7 @@ import StudioFooter from '@/components/common/Studio-Footer';
 import PresetModal from '@/modals/PresetModal';
 import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
 import ConfirmModal from '@/modals/ConfirmModal';
+import YouTubeSettingModal from '@/modals/YoutubeSettingModal';
 
 function useScrollDirection(throttleDelay = 200) {
   const [showHeader, setShowHeader] = useState(true);
@@ -101,6 +102,11 @@ function Studio() {
   // FilteringSetting 모달
   const [isSettingOpen, setIsSettingOpen] = useState(false);
   const handleSettingClose = () => setIsSettingOpen(false);
+
+  // YoutubeSetting 모달
+  const [isYoutubeModalOpen, setIsYoutubeModalOpen] = useState(false);
+  const [isReadyToStream, setIsReadyToStream] = useState(false); // 조건 분기 예시
+  const [isStreamingConfirmOpen, setIsStreamingConfirmOpen] = useState(false); // 두 번째 확인 모달
 
   // 로컬 저장 confirm 모달
   const [saveConfirmModalOpen, setSaveConfirmModalOpen] = useState(true)
@@ -426,6 +432,23 @@ function Studio() {
         isOpen={ isSettingOpen }
         onClose={handleSettingClose}
         name={user?.first_name || '방송인'}
+      />
+      
+      {/* Youtube Setting 모달 */}
+      <YouTubeSettingModal
+        isOpen={isYoutubeModalOpen}
+        onClose={() => setIsYoutubeModalOpen(false)}
+        onConfirm={() => {
+          // 조건에 따라 분기
+          if (isReadyToStream) {
+            // 송출 확인 모달로 넘어감
+            setIsYoutubeModalOpen(false);
+            setIsStreamingConfirmOpen(true);
+          } else {
+            // 단순 설정만 저장
+            setIsYoutubeModalOpen(false);
+          }
+        }}
       />
 
       {/* 녹화 confirm 모달 */}
