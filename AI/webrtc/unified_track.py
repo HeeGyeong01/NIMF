@@ -6,8 +6,8 @@
 @description 비디오와 오디오를 통합 처리하는 MediaStreamTrack 구현체입니다.
 """
 
-from .video_processor import VideoEchoTrack
-from .audio_processor import AudioEchoTrack
+from webrtc.video_processor import VideoEchoTrack
+from webrtc.audio_processor import AudioEchoTrack
 
 class UnifiedMediaTrack:
     """
