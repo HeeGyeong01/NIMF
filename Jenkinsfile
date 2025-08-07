@@ -120,6 +120,7 @@ pipeline {
                             -e REDIRECT_URI="\$REDIRECT_URI" \\
                             -e SERVER_BASE_URL="\$SERVER_BASE_URL" \\
                             -e CLIENT_BASE_URL="\$CLIENT_BASE_URL" \\
+                            -e AI_BASE_URL="ws://ai-server:8000/ws" \\
                             ${BE_IMAGE}:${DOCKER_TAG}
                         
                         # 프론트엔드 컨테이너 시작
