@@ -45,7 +45,7 @@ class StreamingSpeechRecognizer:
         @returns {dict} 모델 설정
         """
         # 모델 파일들이 저장될 디렉토리
-        model_dir = os.path.join(os.path.dirname(os.path.dirname(__file__)), "sherpa-onnx-model")
+        model_dir = os.path.join(os.path.dirname(__file__), "sherpa_onnx_model")
         
         return {
             "tokens": os.path.join(model_dir, "tokens.txt"),
@@ -205,4 +205,4 @@ class StreamingSpeechRecognizer:
             return self.recognizer.get_result(self.stream)
         except Exception as e:
             print(f"최종 결과 가져오기 실패: {e}")
-            return "" 
+            return ""

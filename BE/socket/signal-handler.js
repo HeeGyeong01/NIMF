@@ -13,11 +13,11 @@
  */
 function bindServerSocketEvents(socket, serverSockets) {
   for (const target of Object.keys(serverSockets)) {
-    serverSockets[target]?.on("message", (msg) => {
+    serverSockets[ target ]?.on("message", (msg) => {
       try {
         const parsed = JSON.parse(msg);
         socket.emit("signal-from-ai", {
-          target,
+          target: "unified",  // 통합 서버로 변경되어 target은 항상 unified
           signal: parsed.signal
         });
       } catch (err) {
