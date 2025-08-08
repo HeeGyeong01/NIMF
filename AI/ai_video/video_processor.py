@@ -24,6 +24,32 @@ from .object_detector import (
 )
 from config import config
 
+# 클래스 이름과 카테고리 매핑
+CLASS_CATEGORY_MAPPING = {
+    0: '음주',
+    1: '음주',
+    2: '날카로운 도구',
+    3: '흡연',
+    4: '흡연',
+    5: '날카로운 도구',
+    6: '화기류',
+    7: '총기류',
+    8: '화기류'
+}
+
+# 클래스 이름 매핑 (class_id -> class_name)
+CLASS_NAMES = {
+    0: '술',
+    1: '술잔', 
+    2: '드라이버',
+    3: '담배',
+    4: '담배',
+    5: '칼',
+    6: '불',
+    7: '총',
+    8: '라이터'
+}
+
 # 전역 YOLO 모델 인스턴스 (서버 시작 시 한 번만 로드)
 _global_yolo_detector = None
 _global_model_path = None
@@ -256,42 +282,28 @@ class VideoProcessor:
         self.max_track_id = new_max_track_id
         
         try:
-            # 감지 결과를 JSON으로 직렬화 가능한 형태로 변환
-            detection_data = []
+            # 현재 시간을 HH:MM:SS 형식으로 변환
+            current_time = datetime.now()
+            time_str = current_time.strftime("%H:%M:%S")
+            
             for detection in detections:
-                # 면적 계산
-                x1, y1, x2, y2 = detection.bbox
-                area = (x2 - x1) * (y2 - y1)
+                # 클래스 이름과 카테고리 가져오기
+                category = CLASS_CATEGORY_MAPPING.get(detection.class_id, '기타')
+                detail = CLASS_NAMES.get(detection.class_id, '알 수 없음')
                 
-                detection_info = {
-                    'class_name': detection.class_name,
-                    'class_id': int(detection.class_id),  # int64를 int로 변환
-                    'confidence': round(float(detection.confidence), 3),  # float로 변환
-                    'bbox': [int(x) for x in detection.bbox],  # 모든 값을 int로 변환
-                    'center': [int(x) for x in detection.center],  # 모든 값을 int로 변환
-                    'area': int(area),  # int로 변환
-                    'track_id': detection.track_id,  # ByteTrack ID
-                    'timestamp': datetime.now().isoformat()
+                # 각 감지 결과를 개별적으로 전송
+                message = {
+                    'type': 'video',
+                    'category': category,
+                    'detail': detail,
+                    'time': time_str
                 }
-                detection_data.append(detection_info)
-            
-            # 전송할 메시지 구성
-            message = {
-                'type': 'object_detection',
-                'timestamp': datetime.now().isoformat(),
-                'detection_count': int(len(detections)),  # int로 변환
-                'detections': detection_data,
-                'processing_time': round(float(processing_time) * 1000, 3),  # float로 변환 후 ms 단위로 변환
-                'frame_timestamp': datetime.now().isoformat()
-            }
-            
-            # JSON으로 직렬화하여 전송
-            json_message = json.dumps(message, ensure_ascii=False)
-            self.data_channel.send(json_message)
-            
-            print(f"📨 새로운 track_id 감지! 최대 ID: {self.max_track_id}")
-            print(f"   전송 시간: {message['timestamp']}")
-            print(f"   감지된 물체: {[d['class_name'] for d in detection_data]}")
+                
+                # JSON으로 직렬화하여 전송
+                json_message = json.dumps(message, ensure_ascii=False)
+                self.data_channel.send(json_message)
+                
+                print(f"📨 감지 결과 전송: {category} (detail: {detail})")
             
         except Exception as e:
             print(f"❌ Data Channel 전송 중 오류: {e}")

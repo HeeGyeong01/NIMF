@@ -17,7 +17,7 @@ from typing import Optional
 from unified_track import AudioEchoTrack, VideoEchoTrack, UnifiedMediaTrack
 import json
 
-def create_unified_peer_connection(websocket, manager=None, session_id: Optional[str] = None):
+def create_unified_peer_connection(websocket, manager, session_id):
     """
     비디오와 오디오를 함께 처리하는 통합 WebRTC 피어 연결을 생성하고 설정합니다.
     
@@ -65,12 +65,10 @@ def create_unified_peer_connection(websocket, manager=None, session_id: Optional
             print("🎧 오디오 트랙 수신: ", track)
             echo_track = AudioEchoTrack(track)
             pc.addTrack(echo_track)
-            # 원본 및 처리 트랙을 세션에 저장하여 스트리밍 서버로 전달 가능하게 함
-            if manager is not None and session_id is not None:
-                if session_id not in manager.source_tracks:
-                    manager.source_tracks[session_id] = {}
-                manager.source_tracks[session_id]["audio"] = echo_track
-            
+
+            # 같은 트랙 저장 -> 스트리밍 서버에도 추가하기
+            manager.added_tracks[session_id]['audio'] = echo_track
+
             # 음성 인식 시작
             echo_track.start_speech_recognition()
             
@@ -78,11 +76,9 @@ def create_unified_peer_connection(websocket, manager=None, session_id: Optional
             print("📹 비디오 트랙 수신: ", track)
             echo_track = VideoEchoTrack(track)
             pc.addTrack(echo_track)
-            # 원본 및 처리 트랙을 세션에 저장하여 스트리밍 서버로 전달 가능하게 함
-            if manager is not None and session_id is not None:
-                if session_id not in manager.source_tracks:
-                    manager.source_tracks[session_id] = {}
-                manager.source_tracks[session_id]["video"] = echo_track
+
+            # 같은 트랙 저장 -> 스트리밍 서버에도 추가하기
+            manager.added_tracks[session_id]['video'] = echo_track
             
         else:
             print(f"🚨 알 수 없는 트랙 타입: {track.kind}")
