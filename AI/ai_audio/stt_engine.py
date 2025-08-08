@@ -41,7 +41,7 @@ class StreamingSpeechRecognizer:
     def _get_default_korean_config(self) -> dict:
         """
         기본 한국어 모델 설정을 반환합니다.
-        
+        ㅣ
         @returns {dict} 모델 설정
         """
         # 모델 파일들이 저장될 디렉토리
@@ -55,13 +55,14 @@ class StreamingSpeechRecognizer:
             "num_threads": 1,
             "provider": "cpu",
             "debug": False,
-            "sample_rate": 16000,
+            # "sample_rate": 16000,
+            "sample_rate": 48000,
             "feature_dim": 80,
             "decoding_method": "modified_beam_search",  # greedy_search -> modified_beam_search
             "enable_endpoint_detection": True,
-            "rule1_min_trailing_silence": 3.0,  # 2.4 -> 3.0 (더 긴 무음 감지)
-            "rule2_min_trailing_silence": 2.0,  # 1.2 -> 2.0 (더 긴 무음 감지)
-            "rule3_min_utterance_length": 10,    # 20 -> 10 (더 짧은 최소 발화)
+            "rule1_min_trailing_silence": 1.0,  # “뒤에 붙은 무음 길이(초)”를 기준으로 끊음
+            "rule2_min_trailing_silence": 1.5,  
+            "rule3_min_utterance_length": 5,    # 5 초 이상 연속해서 음성이 들어오면 뒤에 침묵이 없더라도 한 번 구간을 끊음
         }
     
     def _initialize_recognizer(self):

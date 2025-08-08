@@ -13,6 +13,7 @@ import os
 from time import time
 from aiortc import MediaStreamTrack
 from av import AudioFrame
+from scipy.signal import resample_poly
 
 # AI 루트 디렉토리를 Python 경로에 추가 (한 단계 위로)
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -49,10 +50,12 @@ class AudioProcessor:
         음성 인식기를 초기화합니다.
         """
         def on_recognition_result(text: str):
+            print("#################완료된 세그먼트 결과 콜백")
+            """완료된 세그먼트 결과 콜백"""
             """음성 인식 결과 콜백"""
             if text.strip():
                 self.recognition_results.append(text)
-                print(f"음성 인식 결과: {text}")
+                print(f"!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!음성 인식 결과: {text}")
         
         try:
             self.speech_recognizer = StreamingSpeechRecognizer(
@@ -72,39 +75,70 @@ class AudioProcessor:
         start_time = time()
         
         try:
+
+            # print("1111111111111111111111")
             # 오디오 데이터를 numpy 배열로 변환
             audio_data = np.frombuffer(frame.planes[0], dtype=np.int16)
+
+            # 48kHz 등 비-16kHz 입력을 16kHz로 다운샘플링
+            original_sample_rate = getattr(frame, 'sample_rate', 48000)
+            target_sample_rate = 16000
+
+            print(f"original_sample_rate: {original_sample_rate}")
+
+            print("22222222")
+            # if original_sample_rate != target_sample_rate:
+            #     # int16 → float32 정규화
+            #     print("333333333")
+            #     audio_float = audio_data.astype(np.float32) / 32767.0
+            #     # polyphase 리샘플링
+            #     resampled_float = resample_poly(audio_float, up=target_sample_rate, down=original_sample_rate).astype(np.float32)
+            #     print("4444444444")
+            #     audio_16k_int16 = np.ascontiguousarray((resampled_float * 32767.0).clip(-32768, 32767).astype(np.int16))
+            # else:
+            #     print("555555555")
+            #     audio_16k_int16 = audio_data
             
-            # 기본 오디오 처리 (예: 볼륨 조절, 노이즈 제거 등)
-            processed_audio = self._apply_basic_processing(audio_data)
-            
-            # 음성 인식 처리
+            # 리샘플링 주석처리 - 원본 오디오 데이터 그대로 사용
+            print("555555555")
+            audio_16k_int16 = audio_data
+
+            # 기본 오디오 처리 (예: 볼륨 조절, 노이즈 제거 등) - 16kHz 기준
+            processed_audio = self._apply_basic_processing(audio_16k_int16)
+            print("66666666666")
+
+            # 음성 인식 처리 - 16kHz float32로 전달
             if self.speech_recognizer and self.speech_recognizer.is_running:
+                print("7777777777777")
                 try:
-                    # float32로 정규화 (sherpa-onnx 요구사항)
-                    audio_float = audio_data.astype(np.float32) / 32767.0
-                    
-                    # 음성 인식 처리
-                    self.speech_recognizer.process_audio_chunk(audio_float)
-                    
+                    audio_float_16k = processed_audio.astype(np.float32) / 32767.0
+                    print("8888888888888")
+                    self.speech_recognizer.process_audio_chunk(audio_float_16k)
                 except Exception as e:
                     print(f"음성 인식 처리 중 오류: {e}")
-            
-            # 오디오 레벨 계산
-            audio_level = self._calculate_audio_level(audio_data)
+
+            # 오디오 레벨 계산 (16kHz 데이터 기준)
+            print("99999999999999")
+            audio_level = self._calculate_audio_level(processed_audio)
             self.processing_stats['audio_level'] = audio_level
             
             # 처리된 오디오를 AudioFrame으로 변환
+            # processed_frame = AudioFrame.from_ndarray(
+            #     processed_audio.reshape(-1, 1),  # 단일 채널로 reshape
+            #     format='s16',
+            #     layout='mono'
+            # )
+            print("00000000000000000000000")
+            pcm_i16 = np.ascontiguousarray(processed_audio.astype(np.int16))
+            pcm_mono = pcm_i16.reshape(1, -1)  # (channels=1, samples)
             processed_frame = AudioFrame.from_ndarray(
-                processed_audio.reshape(-1, 1),  # 단일 채널로 reshape
-                format='s16',
-                layout='mono'
+            pcm_mono, format='s16', layout='mono'
             )
             
             # 원본 프레임의 메타데이터 복사
             processed_frame.pts = frame.pts
             processed_frame.time_base = frame.time_base
-            processed_frame.sample_rate = frame.sample_rate
+            processed_frame.sample_rate = target_sample_rate
             
             # 통계 업데이트
             self._update_stats(time() - start_time)
@@ -239,7 +273,7 @@ class AudioEchoTrack(MediaStreamTrack):
         processed_frame = self.audio_processor.process_frame(frame)
         
         # timestamp 확인
-        print(f"Audio frame timestamp: {frame.pts}")
+        # print(f"Audio frame timestamp: {frame.pts}")
         
         return processed_frame
     

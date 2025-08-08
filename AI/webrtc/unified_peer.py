@@ -57,7 +57,9 @@ def create_unified_peer_connection(websocket):
             pc.addTrack(echo_track)
             
             # 음성 인식 시작
+            print("🚀 음성 인식 시작 호출...")
             echo_track.start_speech_recognition()
+            print("✅ 음성 인식 시작 완료")
             
         elif track.kind == "video":
             # 비디오 트랙을 통합 처리기에 추가

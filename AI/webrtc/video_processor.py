@@ -8,13 +8,17 @@
 
 import asyncio
 import numpy as np
+import sys, os
 import cv2
 from time import time
 from typing import List, Dict, Optional, Callable
 from aiortc import MediaStreamTrack
 from av import VideoFrame
 
-from .object_detector import (
+# AI 루트 디렉토리를 Python 경로에 추가 (한 단계 위로)
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from object_detector import (
     YOLODetector, 
     DetectionFilter, 
     DetectionVisualizer, 
@@ -334,7 +338,7 @@ class VideoEchoTrack(MediaStreamTrack):
         processed_frame = self.video_processor.process_frame(frame)
         
         # timestamp 확인
-        print(f"Video frame timestamp: {frame.pts}")
+        # print(f"Video frame timestamp: {frame.pts}")
         
         return processed_frame
     
