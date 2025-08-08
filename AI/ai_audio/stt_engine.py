@@ -41,7 +41,7 @@ class StreamingSpeechRecognizer:
     def _get_default_korean_config(self) -> dict:
         """
         기본 한국어 모델 설정을 반환합니다.
-        ㅣ
+        
         @returns {dict} 모델 설정
         """
         # 모델 파일들이 저장될 디렉토리
@@ -56,11 +56,13 @@ class StreamingSpeechRecognizer:
             "provider": "cpu",
             "debug": False,
             # "sample_rate": 16000,
+            "model_sample_rate": 16000,  # 모델 고정(대부분 16k)
             "sample_rate": 48000,
             "feature_dim": 80,
             "decoding_method": "modified_beam_search",  # greedy_search -> modified_beam_search
-            "enable_endpoint_detection": True,
-            "rule1_min_trailing_silence": 1.0,  # “뒤에 붙은 무음 길이(초)”를 기준으로 끊음
+            # "enable_endpoint_detection": True,
+            "enable_endpoint_detection": False,
+            "rule1_min_trailing_silence": 1.0,  # "뒤에 붙은 무음 길이(초)"를 기준으로 끊음
             "rule2_min_trailing_silence": 1.5,  
             "rule3_min_utterance_length": 5,    # 5 초 이상 연속해서 음성이 들어오면 뒤에 침묵이 없더라도 한 번 구간을 끊음
         }
@@ -82,7 +84,7 @@ class StreamingSpeechRecognizer:
                 decoder=self.model_config["decoder"],
                 joiner=self.model_config["joiner"],
                 num_threads=self.model_config["num_threads"],
-                sample_rate=self.model_config["sample_rate"],
+                sample_rate=self.model_config["model_sample_rate"],
                 feature_dim=self.model_config["feature_dim"],
                 decoding_method=self.model_config["decoding_method"],
                 enable_endpoint_detection=self.model_config["enable_endpoint_detection"],
@@ -157,38 +159,25 @@ class StreamingSpeechRecognizer:
         self.stream = None
         print("음성 인식이 중지되었습니다.")
     
-    def process_audio_chunk(self, audio_data: np.ndarray):
-        """
-        오디오 청크를 처리하여 음성을 인식합니다.
-        
-        @param {np.ndarray} audio_data - 오디오 데이터 (16kHz, float32)
-        """
-        if not self.is_running or self.stream is None or self.recognizer is None:
-            return
-        
+    def process_audio_chunk(self, audio_data: np.ndarray, input_sample_rate: int):
         try:
-            # 오디오 데이터를 float32로 변환 (필요한 경우)
+            if not self.is_running or self.stream is None or self.recognizer is None:
+                return
             if audio_data.dtype != np.float32:
                 audio_data = audio_data.astype(np.float32)
-            
-            # sherpa-onnx로 음성 인식
+            # 입력 48k 그대로 전달 → 내부에서 모델 16k로 리샘플
             self.stream.accept_waveform(
-                sample_rate=self.model_config["sample_rate"],
+                sample_rate=input_sample_rate,
                 waveform=audio_data
             )
-            
-            # 인식 결과 확인
-            while self.recognizer.is_ready(self.stream):
+            # 3초 버퍼링 방식에서는 한 번만 처리
+            if self.recognizer.is_ready(self.stream):
                 self.recognizer.decode_streams([self.stream])
                 result = self.recognizer.get_result(self.stream)
-                
-                if result and self.on_result:
-                    self.on_result(result)
-                
-                # 엔드포인트 감지 - 스트림 리셋하지 않음
-                if self.recognizer.is_endpoint(self.stream):
-                    # self.recognizer.reset(self.stream)  # 주석 처리
-                    self.segment += 1
+                # if result and self.on_result:
+                print(f"[STT 엔진] 3초 처리 완료, 결과: '{result}'")
+                self.on_result(result)
+                self.segment += 1
                     
         except Exception as e:
             print(f"음성 인식 처리 중 오류: {e}")
