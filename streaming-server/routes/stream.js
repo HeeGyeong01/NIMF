@@ -196,6 +196,11 @@ router.post('/webrtc/init', async (req, res) => {
   ff.stderr.on('data', (d) => console.error(`[ffmpeg stderr][${sessionId}] ${d}`));
   ff.on('close', (code) => {
     console.log(`[ffmpeg][${sessionId}] exited with code ${code}`);
+    const sess = sessions.get(sessionId);
+    if (sess && sess.frameTicker) {
+      clearInterval(sess.frameTicker);
+      sess.frameTicker = null;
+    }
   });
 
   // 2) WebRTC PeerConnection 생성 (영상/음성 수신)
@@ -207,6 +212,13 @@ router.post('/webrtc/init', async (req, res) => {
     console.log(`${logPrefix} connection: ${pc.connectionState} | ICE: ${pc.iceConnectionState} | Gathering: ${pc.iceGatheringState}`);
     if (pc.connectionState === 'failed') {
       console.error(`${logPrefix} connection failed`);
+    }
+    if (pc.connectionState === 'closed' || pc.connectionState === 'failed') {
+      const sess = sessions.get(sessionId);
+      if (sess && sess.frameTicker) {
+        clearInterval(sess.frameTicker);
+        sess.frameTicker = null;
+      }
     }
   };
   pc.oniceconnectionstatechange = () => {
@@ -224,6 +236,9 @@ router.post('/webrtc/init', async (req, res) => {
   let videoSink = null;
   let audioSink = null;
 
+  // 세션 초기 엔트리 준비 (티커/버퍼 포함)
+  sessions.set(sessionId, { pc, audioSink: null, videoSink: null, ffmpeg: ff, frameTicker: null, lastVideoBuffer: null });
+
   pc.ontrack = (event) => {
     const [track] = event.streams.length ? event.streams[0].getTracks() : [event.track];
     const kind = event.track.kind;
@@ -231,11 +246,35 @@ router.post('/webrtc/init', async (req, res) => {
 
     if (kind === 'video') {
       videoSink = new RTCVideoSink(event.track);
+      const targetFps = 20;
+      const intervalMs = Math.max(1, Math.floor(1000 / targetFps));
+
+      // 프레임 복제용 티커: 최신 버퍼가 있으면 매 tick마다 송출
+      const ensureTicker = () => {
+        const sess = sessions.get(sessionId);
+        if (!sess) return;
+        if (!sess.frameTicker) {
+          sess.frameTicker = setInterval(() => {
+            try {
+              if (sess.lastVideoBuffer) {
+                ff.stdio[3].write(sess.lastVideoBuffer);
+              }
+            } catch (e) {
+              console.error(`[${sessionId}] ticker write error:`, e);
+            }
+          }, intervalMs);
+        }
+      };
+
+      ensureTicker();
+
       videoSink.onframe = ({ frame }) => {
         try {
+          const sess = sessions.get(sessionId);
+          if (!sess) return;
           // Prefer contiguous data buffer if provided by wrtc
           if (frame && frame.data) {
-            ff.stdio[3].write(Buffer.from(frame.data));
+            sess.lastVideoBuffer = Buffer.from(frame.data);
             return;
           }
 
@@ -280,9 +319,9 @@ router.post('/webrtc/init', async (req, res) => {
             const rowSlice = v.subarray ? v.subarray(srcStart, srcStart + uvWidth) : v.slice(srcStart, srcStart + uvWidth);
             out.set(rowSlice, offset + row * uvWidth);
           }
-          ff.stdio[3].write(out);
+          sess.lastVideoBuffer = out;
         } catch (e) {
-          console.error(`[${sessionId}] video write error:`, e);
+          console.error(`[${sessionId}] video frame process error:`, e);
         }
       };
     } else if (kind === 'audio') {
@@ -303,7 +342,9 @@ router.post('/webrtc/init', async (req, res) => {
   const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
   await pc.setLocalDescription(offer);
 
-  sessions.set(sessionId, { pc, audioSink, videoSink, ffmpeg: ff });
+  // 세션 엔트리 업데이트
+  const sess0 = sessions.get(sessionId) || {};
+  sessions.set(sessionId, { ...sess0, pc, audioSink, videoSink, ffmpeg: ff });
 
   return res.json({ offer: { type: offer.type, sdp: offer.sdp } });
 });

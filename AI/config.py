@@ -15,7 +15,7 @@ class Config:
     """
     
     # YOLO 모델 설정
-    YOLO_MODEL_PATH: str = os.getenv("YOLO_MODEL_PATH", "yolov8n.pt")
+    YOLO_MODEL_PATH: str = os.getenv("YOLO_MODEL_PATH", "best.pt")
     
     # 서버 설정
     HOST: str = os.getenv("HOST", "0.0.0.0")
