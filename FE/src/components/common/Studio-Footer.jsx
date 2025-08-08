@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBroadcastStore } from '@/stores/broadcastStore';
+import { useWebrtcStore } from '@/stores/webrtcStore';
 import axios from 'axios';
 
 import cameraOnIcon from '@/assets/icons/camera-on.svg';
@@ -27,13 +28,17 @@ export default function StudioFooter() {
   const intervalRef = useRef(null);
   const [, forceUpdate] = useState(0); // 시간 업데이트용 리렌더
   const testKey = import.meta.env.VITE_TEST_KEY; // test용 stream key
+  const AI_BASE = import.meta.env.VITE_AI_BASE_URL || 'http://localhost:8000';
+  const sessionId = useWebrtcStore((s) => s.sessionId);
 
   // 송출 axios
   const startStreaming = async (streamKey)=>{
     try {
-      const res = await axios.post('http://localhost:5002/stream/start', {
-        streamKey,
-      });
+      if (!sessionId) {
+        console.warn('세션 ID가 아직 없습니다. WebRTC 연결을 먼저 수립하세요.');
+        return;
+      }
+      const res = await axios.post(`${AI_BASE}/stream/${sessionId}/start`, { streamKey });
       console.log(res.data);
     } catch (err) {
       console.error('송출 시작 실패:', err.response?.data || err.message);
@@ -46,7 +51,8 @@ export default function StudioFooter() {
 
   const stopStreaming = async () => {
     try {
-      const res = await axios.post('http://localhost:5002/stream/stop');
+      if (!sessionId) return;
+      const res = await axios.post(`${AI_BASE}/stream/${sessionId}/stop`);
       console.log(res.data);  // 🛑 송출 종료됨
     } catch (err) {
       console.error('송출 종료 실패:', err.response?.data || err.message);

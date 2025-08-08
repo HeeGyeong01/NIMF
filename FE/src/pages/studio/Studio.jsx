@@ -440,13 +440,10 @@ function Studio() {
         isOpen={isYoutubeModalOpen}
         onClose={() => setIsYoutubeModalOpen(false)}
         onConfirm={() => {
-          // 조건에 따라 분기
           if (isReadyToStream) {
-            // 송출 확인 모달로 넘어감
             setIsYoutubeModalOpen(false);
             setIsStreamingConfirmOpen(true);
           } else {
-            // 단순 설정만 저장
             setIsYoutubeModalOpen(false);
           }
         }}

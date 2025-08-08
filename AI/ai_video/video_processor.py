@@ -408,6 +408,12 @@ class VideoProcessor:
             else:
                 print("📭 물체 감지 결과 없음")
         
+        # 표준 해상도(1280x720)로 리사이즈하여 스트리밍 서버 raw 파이프 규격에 맞춤
+        try:
+            processed_img = cv2.resize(processed_img, (1280, 720))
+        except Exception as e:
+            print(f"리사이즈 중 오류: {e}")
+        
         # 여기에 추가적인 비디오 처리 로직을 추가할 수 있습니다
         # 예: 리사이즈, 필터링, 효과 적용 등
         

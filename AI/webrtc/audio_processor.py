@@ -252,14 +252,8 @@ class AudioEchoTrack(MediaStreamTrack):
         @returns {AudioFrame} 처리된 오디오 프레임
         """
         frame = await self.track.recv()
-        
-        # 오디오 프레임 처리
+        # 오디오 프레임 처리 후 반환 (서버 처리된 오디오 송출)
         # processed_frame = self.audio_processor.process_frame(frame)
-        
-        # timestamp 확인
-        # print(f"Audio frame timestamp: {frame.pts}")
-        
-        # return processed_frame
         return frame
     
     def get_processing_stats(self) -> dict:
