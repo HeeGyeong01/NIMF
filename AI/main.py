@@ -143,6 +143,26 @@ async def start_stream(session_id: str, body: dict, manager = Depends(get_connec
     ice_servers = [RTCIceServer(urls=["stun:stun.l.google.com:19302"])]
     pc = RTCPeerConnection(RTCConfiguration(iceServers=ice_servers))
 
+    # Streaming 서버와의 WebRTC 상태 로깅
+    def _log_streaming_webrtc(prefix: str) -> None:
+        print(f"{prefix} connection: {pc.connectionState} | ICE: {pc.iceConnectionState} | Gathering: {pc.iceGatheringState}")
+
+    @pc.on("connectionstatechange")
+    def _on_connection_state_change():
+        _log_streaming_webrtc(f"📡 [streaming-webrtc][{session_id}]")
+
+    @pc.on("icegatheringstatechange")
+    def _on_ice_gathering_change():
+        print(f"🧊 [streaming-webrtc][{session_id}] ICE gathering: {pc.iceGatheringState}")
+
+    @pc.on("iceconnectionstatechange")
+    def _on_ice_conn_change():
+        print(f"🧊 [streaming-webrtc][{session_id}] ICE connection: {pc.iceConnectionState}")
+
+    @pc.on("icecandidate")
+    async def _on_ice_candidate(candidate):
+        print(f"🧊 [streaming-webrtc][{session_id}] ICE candidate: {'present' if candidate else 'null (end)'}")
+
     # 처리된 트랙을 addTrack (VideoEchoTrack, AudioEchoTrack 자체가 MediaStreamTrack)
     relay = MediaRelay()
     if "video" in tracks and tracks["video"] is not None:
@@ -175,6 +195,29 @@ async def start_stream(session_id: str, body: dict, manager = Depends(get_connec
             raise HTTPException(status_code=502, detail=f"Streaming server answer failed: {e}")
 
     manager.streaming_peer_connections[session_id] = pc
+
+    # 연결 상태 감시 및 자동 재시도 (AI -> Streaming 서버)
+    async def _streaming_watchdog():
+        try:
+            while True:
+                await asyncio.sleep(3.0)
+                state = pc.connectionState
+                if state in ("failed", "closed"):
+                    print(f"♻️ [streaming-webrtc][{session_id}] 상태 {state} → 재연결 시도")
+                    try:
+                        async with httpx.AsyncClient(timeout=10) as client:
+                            await client.post(
+                                f"http://127.0.0.1:{config.PORT}/stream/{session_id}/start",
+                                json={"streamKey": stream_key},
+                            )
+                    except Exception as e:
+                        print(f"❌ [streaming-webrtc][{session_id}] 재연결 실패: {e}")
+                    break
+        except Exception as e:
+            print(f"⚠️ [streaming-webrtc][{session_id}] watchdog error: {e}")
+
+    asyncio.create_task(_streaming_watchdog())
+
     return {"status": "started"}
 
 

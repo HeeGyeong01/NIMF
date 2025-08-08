@@ -160,6 +160,15 @@ router.post('/webrtc/init', async (req, res) => {
   if (!streamKey) return res.status(400).json({ error: 'streamKey is required' });
   if (!sessionId) return res.status(400).json({ error: 'sessionId is required' });
 
+  // 기존 세션이 존재하면 정리 후 재수립
+  const existing = sessions.get(sessionId);
+  if (existing) {
+    console.log(`[webrtc][${sessionId}] existing session detected. Recycling...`);
+    try { existing.pc && existing.pc.close(); } catch {}
+    try { existing.ffmpeg && existing.ffmpeg.kill('SIGINT'); } catch {}
+    sessions.delete(sessionId);
+  }
+
   const rtmpUrl = `rtmp://a.rtmp.youtube.com/live2/${streamKey}`;
 
   // 1) FFmpeg 프로세스 생성 (stdin으로 raw frames 입력)
@@ -191,6 +200,25 @@ router.post('/webrtc/init', async (req, res) => {
 
   // 2) WebRTC PeerConnection 생성 (영상/음성 수신)
   const pc = new RTCPeerConnection({});
+
+  // --- WebRTC 상태 로깅 ---
+  const logPrefix = `[webrtc][${sessionId}]`;
+  pc.onconnectionstatechange = () => {
+    console.log(`${logPrefix} connection: ${pc.connectionState} | ICE: ${pc.iceConnectionState} | Gathering: ${pc.iceGatheringState}`);
+    if (pc.connectionState === 'failed') {
+      console.error(`${logPrefix} connection failed`);
+    }
+  };
+  pc.oniceconnectionstatechange = () => {
+    console.log(`${logPrefix} ICE connection state: ${pc.iceConnectionState}`);
+  };
+  pc.onicegatheringstatechange = () => {
+    console.log(`${logPrefix} ICE gathering state: ${pc.iceGatheringState}`);
+  };
+  pc.onicecandidate = (event) => {
+    const hasCandidate = !!(event && event.candidate);
+    console.log(`${logPrefix} ICE candidate: ${hasCandidate ? 'received' : 'null (end)'}`);
+  };
 
   // 각 트랙에 대해 Sink 생성하여 raw frame을 ffmpeg stdin으로 전달
   let videoSink = null;
