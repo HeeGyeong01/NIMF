@@ -24,7 +24,7 @@ const formatMessage = (type, category, detail) => {
   }
 };
 
-const StudioLogModal = ({logs=[]}) => {
+const StudioLogModal = ({logs=[], lastLogKey}) => {
   const containerRef = useRef(null);
 
   // 로그가 추가될 때마다 스크롤 맨 아래로 이동
@@ -42,9 +42,15 @@ const StudioLogModal = ({logs=[]}) => {
   return (
     <div className="bg-zinc-800 rounded-xl p-3 h-[135px] relative flex-1 overflow-hidden">
       <div ref={containerRef} className="overflow-y-auto h-full pr-2">
-        {[...logs].reverse().map((log, idx) => (
-          <LogItem key={idx} {...log} highlight={idx === 0} />
-        ))}
+        {logs?.length === 0 ? (
+          <div className="w-full h-full flex items-center justify-center">
+            <p className="text-zinc-400 text-md font-medium">여기에 알림이 표시됩니다.</p>
+          </div>
+        ) : (
+          [...logs].reverse().map((log, idx) => (
+            <LogItem key={idx} {...log} highlight={JSON.stringify(log)===lastLogKey} />
+          ))
+        )}
       </div>
     </div>
   );

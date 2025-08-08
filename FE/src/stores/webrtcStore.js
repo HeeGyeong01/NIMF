@@ -33,7 +33,13 @@ export const useWebrtcStore = create((set) => ({
   
   // log 관련 액션
   addLog: (log) =>
-    set((state) => ({ logs: [...state.logs, log] })),
+    set((state) => {
+      const newLogs = [...state.logs, log];
+      return {
+        logs: newLogs,
+        lastLogKey: JSON.stringify(log),
+      };
+    }),
   setLogs: (logs) =>
     set(() => ({ logs })),
   clearLogs: () =>
