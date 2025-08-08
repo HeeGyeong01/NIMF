@@ -10,6 +10,8 @@ const express = require('express');
 const router = express.Router();
 
 const googleProvider = require('./providers/google');
+//유튜브 스트림키 전용 api 라우터
+const youtubeProvider = require('./providers/youtube');
 
 /**
  * 로그인 라우터
@@ -39,6 +41,8 @@ router.get('/login', (req, res) => {
 
 // 구글 OAuth 라우터 연결
 router.use('/google', googleProvider);
+// 유튜브 스트림키 전용 API 라우터 연결
+router.use('/youtube', youtubeProvider);
 
 // --- 모듈 export ---
 module.exports = router;

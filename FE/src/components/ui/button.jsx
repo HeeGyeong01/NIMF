@@ -9,6 +9,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
+        modalButton:
+          "bg-zinc-600 text-zinc-50 text-xl font-bold rounded-xl",
         default:
           "bg-primary text-primary-foreground shadow hover:bg-primary/90",
         destructive:
@@ -19,12 +21,17 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
+        confirmModal: "bg-zinc-800 text-zinc-300 rounded-lg",
+        inputBtn: "bg-zinc-600 rounded-md",
       },
       size: {
+        modalButton:"px-7 py-3",
         default: "h-9 px-4 py-2",
         sm: "h-8 rounded-md px-3 text-xs",
         lg: "h-10 rounded-md px-8",
         icon: "h-9 w-9",
+        confirmModal: "h-11 px-5 py-3 text-sm font-semibold",
+        inputBtn:"px-4 py-2 text-neutral-50 text-sm font-semibold"
       },
     },
     defaultVariants: {

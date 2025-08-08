@@ -24,13 +24,13 @@ const formatMessage = (type, category, detail) => {
   }
 };
 
-const StudioLogModal = () => {
+const StudioLogModal = ({logs=[]}) => {
   const containerRef = useRef(null);
-  const logs = [
-    { type: 'video', category: '날카로운 도구', detail: '칼', time: '00:00:24' },
-    { type: 'voice', category: '욕설', detail: null, time: '00:15:24' },
-    { type: 'video', category: '흡연', detail: null, time: '00:30:00' },
-  ];
+  // const logs = [
+  //   { type: 'video', category: '날카로운 도구', detail: '칼', time: '00:00:24' },
+  //   { type: 'voice', category: '욕설', detail: null, time: '00:15:24' },
+  //   { type: 'video', category: '흡연', detail: null, time: '00:30:00' },
+  // ];
 
   // 로그가 추가될 때마다 스크롤 맨 아래로 이동
   useEffect(
@@ -40,7 +40,7 @@ const StudioLogModal = () => {
       }
     },
     [
-      /*logs*/
+      logs
     ],
   );
 
