@@ -1,15 +1,48 @@
 // YouTubeSettingModal.jsx
 // Author: DJ
-// 일단 기능 아무것도 없이 외형만 추가해놓은 상태 나중에 api 보고서 추가 및 연결 여부 결정
 // Date: 2025-08-06
 
-import React from 'react';
+import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
 
-const YouTubeSettingModal = ({ isOpen, onClose, streamList = [] }) => {
-  if (!isOpen) return null;
+const YouTubeSettingModal = ({
+  isOpen,
+  onClose,
+  streamList = [],
+  youtubeConfig = {},
+  setYoutubeConfig,
+}) => {
+  const [selectedId, setSelectedId] = useState(youtubeConfig?.selectedStreamId || '');
+  const [title, setTitle] = useState(youtubeConfig?.title || '');
+  const [description, setDescription] = useState(youtubeConfig?.description || '');
+  const [category, setCategory] = useState(youtubeConfig?.category || '');
+  const [isMadeForKids, setIsMadeForKids] = useState(youtubeConfig?.isMadeForKids ?? false);
 
   const stopPropagation = (e) => e.stopPropagation();
+
+  // 모달이 닫혀야 하면 아예 렌더를 하지 않음
+  if (!isOpen) return null;
+
+  const handleConfirm = () => {
+    setYoutubeConfig({
+      selectedStreamId: selectedId,
+      title,
+      description,
+      category,
+      isMadeForKids,
+      streamList, // streamList도 함께 넣어줘야 StudioFooter에서 조건을 통과
+    });
+
+    onClose();
+
+    // 대신 이쪽에서 방송 시작까지 같이 처리
+    if (selectedId && selectedId !== 'new') {
+      setTimeout(() => {
+        // broadcasting 시작 요청
+        document.getElementById('startLiveButton')?.click();
+      }, 100); // 약간의 지연을 주는 것도 안정성에 도움됨
+    }
+  };
 
   return ReactDOM.createPortal(
     <div
@@ -22,19 +55,18 @@ const YouTubeSettingModal = ({ isOpen, onClose, streamList = [] }) => {
       >
         <h2 className="text-2xl font-bold text-center text-zinc-50 mb-6">YouTube 방송 설정</h2>
 
-        {/* 방송 선택 드롭다운 */}
+        {/* 방송 선택 */}
         <div className="mb-6">
           <label className="block text-sm font-medium mb-1">방송 선택</label>
           <select
-            className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-zinc-50 focus:outline-none"
-            defaultValue=""
+            className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-zinc-50"
+            value={selectedId}
+            onChange={(e) => setSelectedId(e.target.value)}
           >
             <option value="" disabled hidden>
               기존 방송을 선택하거나 새로 시작하세요
             </option>
             <option value="new">새로운 방송을 시작하겠습니다</option>
-
-            {/* 기존 스트림 리스트 */}
             {streamList.map((stream) => (
               <option key={stream.id} value={stream.id}>
                 {stream.snippet?.title || '(제목 없음)'}
@@ -42,6 +74,7 @@ const YouTubeSettingModal = ({ isOpen, onClose, streamList = [] }) => {
             ))}
           </select>
         </div>
+
         {/* 제목 */}
         <div className="mb-4">
           <label className="block text-sm font-medium mb-1">
@@ -50,14 +83,21 @@ const YouTubeSettingModal = ({ isOpen, onClose, streamList = [] }) => {
           <input
             type="text"
             placeholder="방송 제목을 입력하세요"
-            className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-zinc-50 focus:outline-none focus:ring-2 focus:ring-emerald-400"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-zinc-50"
           />
         </div>
 
-        {/* 카테고리 - 얜 나중에 api 뜯어봐야될듯*/}
+        {/* 카테고리 */}
         <div className="mb-4">
           <label className="block text-sm font-medium mb-1">카테고리</label>
-          <select className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-zinc-50 focus:outline-none">
+          <select
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-zinc-50"
+          >
+            <option value="">선택 안 함</option>
             <option>게임</option>
             <option>과학기술</option>
             <option>교육</option>
@@ -82,22 +122,36 @@ const YouTubeSettingModal = ({ isOpen, onClose, streamList = [] }) => {
           <textarea
             rows="3"
             placeholder="방송 설명을 입력하세요"
-            className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-zinc-50 resize-none focus:outline-none focus:ring-2 focus:ring-emerald-400"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-zinc-50 resize-none"
           />
         </div>
 
-        {/* 아동용 여부 - 얜 대체 왜 필수인가 */}
+        {/* 아동용 여부 */}
         <div className="mb-6">
           <label className="block text-sm font-medium mb-2">
             아동용 동영상 여부 <span className="text-red-500">*</span>
           </label>
           <div className="flex items-center gap-6">
             <label className="flex items-center gap-2">
-              <input type="radio" name="kid" className="accent-emerald-400" />
+              <input
+                type="radio"
+                name="kid"
+                checked={isMadeForKids === true}
+                onChange={() => setIsMadeForKids(true)}
+                className="accent-emerald-400"
+              />
               <span>예, 아동용입니다.</span>
             </label>
             <label className="flex items-center gap-2">
-              <input type="radio" name="kid" className="accent-emerald-400" />
+              <input
+                type="radio"
+                name="kid"
+                checked={isMadeForKids === false}
+                onChange={() => setIsMadeForKids(false)}
+                className="accent-emerald-400"
+              />
               <span>아니요, 아동용이 아닙니다.</span>
             </label>
           </div>
@@ -112,9 +166,7 @@ const YouTubeSettingModal = ({ isOpen, onClose, streamList = [] }) => {
             취소
           </button>
           <button
-            onClick={() => {
-              onClose();
-            }}
+            onClick={handleConfirm}
             className="px-4 py-2 rounded-md bg-emerald-400 hover:bg-emerald-500 text-zinc-900 text-sm font-bold"
           >
             확인

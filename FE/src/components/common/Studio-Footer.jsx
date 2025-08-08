@@ -9,8 +9,7 @@ import micOffIcon from '@/assets/icons/mic-off.svg';
 
 import { Button } from '@/components/ui/button';
 
-export default function StudioFooter() {
-  // Zustand 상태
+export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen }) {
   const {
     isCameraOn,
     isMicOn,
@@ -22,14 +21,13 @@ export default function StudioFooter() {
     toggleRecording,
   } = useBroadcastStore();
 
-  // 방송 시간 측정
   const liveTime = useRef(0);
   const intervalRef = useRef(null);
-  const [, forceUpdate] = useState(0); // 시간 업데이트용 리렌더
-  const testKey = import.meta.env.VITE_TEST_KEY; // test용 stream key
+  const [, forceUpdate] = useState(0);
 
-  // 송출 axios
-  const startStreaming = async (streamKey)=>{
+  const testKey = import.meta.env.VITE_TEST_KEY;
+
+  const startStreaming = async (streamKey) => {
     try {
       const res = await axios.post('http://localhost:5002/stream/start', {
         streamKey,
@@ -39,42 +37,71 @@ export default function StudioFooter() {
       console.error('송출 시작 실패:', err.response?.data || err.message);
     }
   };
-  
-  const handleStreamStart = () => {
-    startStreaming(testKey);
-  }
 
   const stopStreaming = async () => {
     try {
       const res = await axios.post('http://localhost:5002/stream/stop');
-      console.log(res.data);  // 🛑 송출 종료됨
+      console.log(res.data);
     } catch (err) {
       console.error('송출 종료 실패:', err.response?.data || err.message);
     }
   };
 
   const handleLiveToggle = () => {
-    if (!isLive) {
-      // 방송 시작
-      startStreaming(testKey);
-    } else {
-      // 방송 종료
-      stopStreaming();
+    console.log('🔥 방송 시작 버튼 클릭됨');
+    console.log('📺 youtubeConfig:', youtubeConfig);
+
+    const selectedStreamId = youtubeConfig?.selectedStreamId;
+    console.log('🗝️ selectedStreamId:', selectedStreamId);
+
+    if (!youtubeConfig) {
+      alert('YouTube 로그인이 필요합니다.');
+      return;
     }
 
-    toggleLive();
-  };
+    if (!isLive) {
+      if (
+        Array.isArray(youtubeConfig.streamList) &&
+        youtubeConfig.streamList.length > 0 &&
+        selectedStreamId
+      ) {
+        const selectedStream = youtubeConfig.streamList.find(
+          (stream) => stream.id === selectedStreamId,
+        );
 
+        const streamKey = selectedStream?.cdn?.ingestionInfo?.streamName;
+
+        if (!streamKey) {
+          console.warn('❌ streamName 없음:', selectedStream);
+          alert('선택된 스트림의 streamKey(streamName)이 없습니다.');
+          return;
+        }
+
+        console.log('🎯 실제 RTMP streamKey:', streamKey);
+        startStreaming(streamKey);
+        toggleLive();
+      } else if (selectedStreamId) {
+        console.warn('⚠️ streamList 없음, selectedStreamId만 있음');
+        alert('스트림 정보가 부족합니다. 다시 설정해주세요.');
+        setIsYouTubeSettingOpen(true);
+      } else {
+        console.log('⚠️ 설정 정보 없음 → 설정 모달 열기');
+        setIsYouTubeSettingOpen(true);
+      }
+    } else {
+      console.log('🛑 방송 종료');
+      stopStreaming();
+      toggleLive();
+    }
+  };
 
   useEffect(() => {
     if (isLive) {
-      // 방송 시작 시 타이머 시작
       intervalRef.current = setInterval(() => {
         liveTime.current += 1;
         forceUpdate((n) => n + 1);
       }, 1000);
     } else {
-      // 방송 종료 시 타이머 초기화
       clearInterval(intervalRef.current);
       liveTime.current = 0;
       forceUpdate((n) => n + 1);
@@ -91,8 +118,6 @@ export default function StudioFooter() {
         .getUserMedia({ audio: true })
         .then((stream) => {
           audioStream = stream;
-          // 실제 마이크 스트림이 필요하다면 저장해둘 수도 있음
-          // 예: remoteAudioRef.current.srcObject = stream;
         })
         .catch((err) => {
           console.error('마이크 연결 실패:', err);
@@ -117,7 +142,6 @@ export default function StudioFooter() {
     <footer className="w-full bg-zinc-800 px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap justify-between items-center gap-3">
       {/* 왼쪽: 카메라/마이크 */}
       <div className="flex flex-wrap items-center gap-3 min-w-[200px]">
-        {/* 카메라 버튼 */}
         <Button
           variant={isCameraOn ? 'secondary' : 'outline'}
           size="sm"
@@ -138,7 +162,6 @@ export default function StudioFooter() {
           </span>
         </Button>
 
-        {/* 마이크 버튼 */}
         <Button
           variant={isMicOn ? 'secondary' : 'outline'}
           size="sm"
@@ -158,7 +181,6 @@ export default function StudioFooter() {
 
       {/* 오른쪽: LIVE / 녹화 */}
       <div className="flex flex-wrap items-center sm:gap-5 min-w-[280px] justify-end">
-        {/* LIVE 상태 표시 */}
         <div className="flex items-center gap-2 w-28">
           <span
             className={`${
@@ -176,7 +198,6 @@ export default function StudioFooter() {
           </span>
         </div>
 
-        {/* 방송 / 녹화 버튼 */}
         <div className="flex items-center gap-2 flex-wrap">
           <Button
             onClick={handleLiveToggle}
