@@ -1,132 +1,46 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import useSettingStore from '@/stores/settingStore'; // store import
+import useSettingStore from '@/stores/settingStore';
 
-// ✅ 1. 디폴트 세팅 정의
-const defaultSetting = {
-  video: {
-    category: {
-      smoke: false,
-      drink: false,
-      sharpObjects: false,
-      flammables: false,
-      firearms: false,
-      exposure: false,
-    },
-    action: {
-      filtering: false,
-      alert: false,
-      logging: false,
-    },
-  },
-  audio: {
-    category: {
-      profanity: null,
-      hateSpeech: false,
-      bannedWords: [],
-    },
-    action: {
-      filtering: false,
-      alert: false,
-      logging: false,
-    },
-  },
-};
-
-export const useAuthStore = create(
+const useAuthStore = create(
   persist(
     (set) => ({
+      isHydrated: false, // ✅ 복원 여부
+
       isLoggedIn: false,
       isNewUser: true,
-      user: null,
 
-      // login 부분 이거 대정씨에게 공유
+      userInfo: null, // user 프로필
+      video: null,    // 평탄화된 세팅값
+      audio: null,
+
       login: (userData) => {
-        // user setting 데이터
-        const userSettings = {
-          video: {
-            category: {
-              ...defaultSetting.video.category,
-              ...(userData.result.setting?.video?.category || {}),
-            },
-            action: {
-              ...defaultSetting.video.action,
-              ...(userData.result.setting?.video?.action || {}),
-            },
-          },
-          audio: {
-            category: {
-              ...defaultSetting.audio.category,
-              ...(userData.result.setting?.audio?.category || {}),
-            },
-            action: {
-              ...defaultSetting.audio.action,
-              ...(userData.result.setting?.audio?.action || {}),
-            },
-          },
-        };
-        
-        // user 데이터 전체
-        const fullUser = {
-          ...userData.result,
-          access_token: userData.token,
-          setting: userSettings,
-        };
-      
+        const videoSetting = userData.result.setting?.video || {};
+        const audioSetting = userData.result.setting?.audio || {};
+
         set({
           isLoggedIn: true,
           isNewUser: userData.is_new_user ?? true,
-          user: fullUser,
+          userInfo: {
+            email: userData.result.email,
+            name: userData.result.name,
+            first_name: userData.result.first_name,
+            last_name: userData.result.last_name,
+            picture: userData.result.picture,
+            pricing: userData.result.pricing,
+          },
+          video: videoSetting,
+          audio: audioSetting,
         });
-
-        // ✅ settingStore 초기화
-        const { initializeSetting } = useSettingStore.getState();
-        initializeSetting(userSettings);
       },
-
-      // login: (userData) =>
-      //   set({
-      //     isLoggedIn: true,
-      //     isNewUser: userData.is_new_user ?? true,
-      //     user: {
-      //       email: userData.result.email,
-      //       name: userData.result.name,
-      //       first_name: userData.result.first_name,
-      //       last_name: userData.result.last_name,
-      //       picture: userData.result.picture,
-      //       pricing: userData.result.pricing,
-      //       access_token: userData.token,
-      //       // ✅ 2. defaultSetting 병합 적용
-      //       setting: {
-      //         video: {
-      //           category: {
-      //             ...defaultSetting.video.category,
-      //             ...(userData.result.setting?.video?.category || {}),
-      //           },
-      //           action: {
-      //             ...defaultSetting.video.action,
-      //             ...(userData.result.setting?.video?.action || {}),
-      //           },
-      //         },
-      //         audio: {
-      //           category: {
-      //             ...defaultSetting.audio.category,
-      //             ...(userData.result.setting?.audio?.category || {}),
-      //           },
-      //           action: {
-      //             ...defaultSetting.audio.action,
-      //             ...(userData.result.setting?.audio?.action || {}),
-      //           },
-      //         },
-      //       },
-      //     },
-      //   }),
 
       logout: () =>
         set({
           isLoggedIn: false,
           isNewUser: false,
-          user: null,
+          userInfo: null,
+          video: null,
+          audio: null,
         }),
 
       setIsNewUser: (value) => set({ isNewUser: value }),
@@ -134,6 +48,21 @@ export const useAuthStore = create(
     {
       name: 'auth-storage',
       getStorage: () => localStorage,
-    },
-  ),
+
+      // ✅ 복원 완료시 Setting 초기화 + isHydrated 설정
+      onRehydrateStorage: () => (state) => {
+        const { video, audio } = state ?? {};
+        const { initializeSetting } = useSettingStore.getState();
+        if (video && audio) {
+          initializeSetting({ video, audio });
+        }
+        // ✅ 복원 완료 플래그 ON
+        setTimeout(() => {
+          useAuthStore.setState({ isHydrated: true });
+        }, 0);
+      },
+    }
+  )
 );
+
+export default useAuthStore;

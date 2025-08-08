@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import axios from '@/lib/axios'; 
 import { isEqual, cloneDeep  } from 'lodash'; // 프리셋<->사용자설정 비교용 lodash 설치
 import useSettingStore from '@/stores/settingStore'; // store import
+import useAuthStore from '@/stores/authStore';
 
 import { Button } from '@/components/ui/button';
 import XIcon from '@/assets/icons/x.svg?react';
@@ -164,11 +165,9 @@ function findMatchingPresetId(userSetting, presetsObj) {
 // 필터링 모달 함수
 function FilteringSettingModal({ isOpen, onClose}) {
 
-  // settingStore에서 사용자 설정값 가져오기
-  const { video, audio } = useSettingStore();
+  // settingStore에서 video, audio, 초기화함수 가져오기
+  const { video, audio, initializeSetting } = useSettingStore();
 
-  // 설정값 초기화 함수 가져오기
-  const initializeSetting = useSettingStore((s) => s.initializeSetting)
 
   // 사용자 설정값 복사 저장해둘 공간
   const originalSettingRef = useRef(null); 
@@ -184,11 +183,12 @@ function FilteringSettingModal({ isOpen, onClose}) {
   useEffect(() => {
     if (isOpen) {
       const userSetting = { video, audio };
+
       originalSettingRef.current = cloneDeep(userSetting);  // 원본 사용자 설정값 저장
       const matched = findMatchingPresetId(userSetting, presets); // 프리셋<->사용자값 비교
       setActivePreset(matched);
       setIsDirty(false);
-      console.log("모달 열림")
+
     }
   }, [isOpen]); // 사용자가 값을 바꿀때마다 실행시키고싶으면 배열에 [, video, audio] 추가하면 됨
 

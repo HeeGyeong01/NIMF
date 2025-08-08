@@ -4,7 +4,7 @@ import PricingCard from '@/pages/pricing/PricingCard';
 //백 완성되면 활성화
 // import axios from "axios"
 ///////////////////////////////////////////////////////////////////
-import { useAuthStore } from '@/stores/authStore';
+import useAuthStore from '@/stores/authStore';
 import { useNavigate } from 'react-router-dom';
 import CheckIcon from '@/assets/icons/check.svg?react';
 import XIcon from '@/assets/icons/x.svg?react';

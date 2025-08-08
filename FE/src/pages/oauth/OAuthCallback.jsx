@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { useAuthStore } from '@/stores/authStore';
+import useAuthStore from '@/stores/authStore';
 import axios from '@/lib/axios'; // withCredentials 쓰려고 lib에다 만들어놨어
 
 export default function OAuthCallback() {

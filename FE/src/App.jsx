@@ -1,4 +1,5 @@
-import { Routes, Route } from 'react-router-dom';
+import { useEffect } from 'react';
+import { useNavigate, Routes, Route } from 'react-router-dom';
 import Header from '@/components/common/Header';
 import Footer from '@/components/common/Footer';
 import HomePage from '@/pages/Home';
@@ -7,8 +8,25 @@ import LoginPage from '@/pages/Login';
 import Studio from '@/pages/studio/Studio';
 import OAuthCallback from '@/pages/oauth/OAuthCallback';
 import Nopage from '@/pages/Nopage';
+import useAuthStore from '@/stores/authStore';
+import useSettingStore from '@/stores/settingStore';
 
 function App() {
+  const navigate = useNavigate();
+
+  const { isHydrated, isLoggedIn, video: authVideo, audio: authAudio } = useAuthStore();
+  const initializeSetting = useSettingStore((state) => state.initializeSetting);
+
+  useEffect(() => {
+    if (!isHydrated) return; // 🛑 복원 완료 전에는 아무것도 하지 않음
+
+    if (!isLoggedIn || !authVideo || !authAudio) {
+      navigate('/login');
+    } else {
+      initializeSetting({ video: authVideo, audio: authAudio });
+    }
+  }, [isHydrated, isLoggedIn, authVideo, authAudio, initializeSetting, navigate]);
+
   return (
     <Routes>
       {/* 홈 페이지 */}
@@ -57,6 +75,7 @@ function App() {
         }
       />
 
+      {/* OAuth 콜백 */}
       <Route
         path="/oauth/callback"
         element={
@@ -78,7 +97,7 @@ function App() {
         }
       />
 
-      {/* 모든 기타 경로 대응 (catch-all) */}
+      {/* 모든 기타 경로 대응 */}
       <Route
         path="*"
         element={

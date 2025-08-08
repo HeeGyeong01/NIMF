@@ -5,7 +5,7 @@
 
 import React from "react";
 import { Badge } from "@/components/ui/badge";
-import SettingStore from '@/stores/settingStore';
+import useSettingStore from '@/stores/settingStore';
 
 const actionLabels = {
   filtering: '필터링(모자이크)',
@@ -23,7 +23,7 @@ const categoryLabels = {
 };
 
 const StudioVideoSettingModal = () => {
-  const video = SettingStore((state)=>state.video);
+  const video = useSettingStore((state)=>state.video);
 
   return (
     <div className="bg-zinc-800 rounded-xl pr-3 p-4 min-w-[100px] relative h-[135px] flex flex-col">

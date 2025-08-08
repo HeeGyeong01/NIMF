@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import backgroundImg from '@/assets/background.svg';
 import startIcon from '@/assets/start.svg';
-import { useAuthStore } from '@/stores/authStore';
+import useAuthStore from '@/stores/authStore';
 
 import PresetModal from '@/modals/PresetModal';
 import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';

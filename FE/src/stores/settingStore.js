@@ -31,15 +31,11 @@ const useSettingStore = create((set) => ({
     },
   },
 
-  // ✅ 초기화 함수 (로그인 후 setting 전체 넣기)
-  initializeSetting: (setting) => {
-    const { video, audio } = setting
-    set({ video, audio })
+  // ✅ 초기화 함수 
+  initializeSetting: ({ video, audio }) => {
+    set({ video, audio });
   },
 
-  // 개별 업데이트 (선택)
-  // setVideo: (video) => set({ video }),
-  // setAudio: (audio) => set({ audio }),
 
   updateVideoCategory: (key) =>
     set((state) => ({

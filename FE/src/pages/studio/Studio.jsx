@@ -5,7 +5,7 @@
 
 import React, { useRef, useEffect, useState, useLayoutEffect } from 'react';
 import { useBroadcastStore } from '@/stores/broadcastStore';
-import { useAuthStore } from '@/stores/authStore';
+import useAuthStore from '@/stores/authStore';
 
 import { useWebrtcStore } from '@/stores/webrtcStore';
 import { connect, disconnect } from '@/services/webrtc/webrtcService';
