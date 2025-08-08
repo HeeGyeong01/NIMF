@@ -6,8 +6,9 @@
 @description 비디오와 오디오를 통합 처리하는 MediaStreamTrack 구현체입니다.
 """
 
-from ai_video.video_processor import VideoEchoTrack
-from webrtc.audio_processor import AudioEchoTrack
+# 음성 테스트를 위해 비디오 프로세서 import 비활성화
+# from ai_video.video_processor import VideoEchoTrack
+from ai_audio.audio_processor import AudioEchoTrack
 
 class UnifiedMediaTrack:
     """
@@ -39,7 +40,7 @@ class UnifiedMediaTrack:
         
         @param {MediaStreamTrack} track - 비디오 트랙
         """
-        self.video_track = VideoEchoTrack(track)
+        # self.video_track = VideoEchoTrack(track)
         
         print("📹 비디오 트랙이 통합 처리기에 추가되었습니다.")
         print("🔍 물체 감지 기능이 활성화되었습니다.")

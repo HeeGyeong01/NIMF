@@ -1,208 +1,360 @@
 """
-스트리밍 음성 인식 모듈
+음성 인식 엔진 모듈
+
 @module stt_engine
-@author heegyeong
-@date 2025-08-05
-@description sherpa-onnx를 사용한 실시간 음성 인식 기능을 제공합니다.
+@author joon hyeok
+@date 2025-01-08
+@description Whisper Small + Faster-Whisper를 사용한 실시간 음성 인식 엔진
 """
 
+import asyncio
+import threading
+import queue
+import time
 import os
 import numpy as np
-from typing import Optional, Callable
-import sherpa_onnx
+from typing import Callable, Optional
+from collections import deque
+import soundfile as sf
+from datetime import datetime
+
+# HuggingFace Hub 최적화 설정
+os.environ['HF_HUB_DISABLE_SYMLINKS_WARNING'] = '1'  # symlink 경고 비활성화
+
+try:
+    from faster_whisper import WhisperModel
+    FASTER_WHISPER_AVAILABLE = True
+except ImportError:
+    print("⚠️ faster-whisper가 설치되지 않았습니다. pip install faster-whisper")
+    FASTER_WHISPER_AVAILABLE = False
 
 class StreamingSpeechRecognizer:
     """
-    sherpa-onnx를 사용한 스트리밍 음성 인식기
+    실시간 스트리밍 음성 인식 클래스
+    
+    WebRTC 오디오 스트림을 받아서 3초 버퍼링 후 Whisper로 처리합니다.
     """
     
     def __init__(self, 
-                 model_config: dict = None,
+                 model_size: str = "small",
+                 language: str = "ko",
+                 buffer_duration: float = 3.0,
+                 sample_rate: int = 16000,
                  on_result: Optional[Callable[[str], None]] = None):
         """
-        스트리밍 음성 인식기 초기화
+        StreamingSpeechRecognizer 초기화
         
-        @param {dict} model_config - 모델 설정 (None이면 기본 한국어 모델 사용)
-        @param {Callable} on_result - 인식 결과 콜백 함수
+        @param model_size: Whisper 모델 크기 ("tiny", "small", "medium")
+        @param language: 인식할 언어 코드
+        @param buffer_duration: 버퍼링 시간 (초)
+        @param sample_rate: 샘플링 레이트
+        @param on_result: 인식 결과 콜백 함수
         """
+        
+        if not FASTER_WHISPER_AVAILABLE:
+            raise ImportError("faster-whisper 패키지가 필요합니다")
+        
+        self.model_size = model_size
+        self.language = language
+        self.buffer_duration = buffer_duration
+        self.sample_rate = sample_rate
         self.on_result = on_result
-        self.recognizer = None
-        self.stream = None
+        
+        # 오디오 버퍼링
+        self.audio_buffer = deque()
+        self.buffer_samples = int(buffer_duration * sample_rate)
+        self.current_buffer_size = 0
+        
+        # 처리 상태
         self.is_running = False
-        self.segment = 0
+        self.processing_thread = None
+        self.audio_queue = queue.Queue(maxsize=10)
         
-        # 기본 한국어 모델 설정
-        if model_config is None:
-            model_config = self._get_default_korean_config()
+        # Data Channel (WebRTC 통신용)
+        self.data_channel = None
         
-        self.model_config = model_config
-        self._initialize_recognizer()
-    
-    def _get_default_korean_config(self) -> dict:
-        """
-        기본 한국어 모델 설정을 반환합니다.
-        
-        @returns {dict} 모델 설정
-        """
-        # 모델 파일들이 저장될 디렉토리
-        model_dir = os.path.join(os.path.dirname(__file__), "sherpa_onnx_model")
-        
-        return {
-            "tokens": os.path.join(model_dir, "tokens.txt"),
-            "encoder": os.path.join(model_dir, "encoder-epoch-99-avg-1.onnx"),
-            "decoder": os.path.join(model_dir, "decoder-epoch-99-avg-1.onnx"),
-            "joiner": os.path.join(model_dir, "joiner-epoch-99-avg-1.onnx"),
-            "num_threads": 1,
-            "provider": "cpu",
-            "debug": False,
-            "sample_rate": 16000,
-            "feature_dim": 80,
-            "decoding_method": "modified_beam_search",  # greedy_search -> modified_beam_search
-            "enable_endpoint_detection": True,
-            "rule1_min_trailing_silence": 3.0,  # 2.4 -> 3.0 (더 긴 무음 감지)
-            "rule2_min_trailing_silence": 2.0,  # 1.2 -> 2.0 (더 긴 무음 감지)
-            "rule3_min_utterance_length": 10,    # 20 -> 10 (더 짧은 최소 발화)
+        # 통계
+        self.stats = {
+            'total_processed': 0,
+            'total_processing_time': 0.0,
+            'last_result': '',
+            'buffer_overflow_count': 0
         }
+        
+        # Whisper 모델 초기화
+        self._initialize_model()
     
-    def _initialize_recognizer(self):
+    def _initialize_model(self):
         """
-        sherpa-onnx 인식기를 초기화합니다.
+        Whisper 모델을 초기화합니다.
         """
         try:
-            # 모델 파일들이 존재하는지 확인
-            if not self._check_model_files():
-                print("모델 파일이 없습니다. models 디렉토리에 모델 파일들을 배치해주세요.")
-                return
+            print(f"🤖 Whisper {self.model_size} 모델을 로딩 중...")
             
-            # sherpa-onnx OnlineRecognizer 생성
-            self.recognizer = sherpa_onnx.OnlineRecognizer.from_transducer(
-                tokens=self.model_config["tokens"],
-                encoder=self.model_config["encoder"],
-                decoder=self.model_config["decoder"],
-                joiner=self.model_config["joiner"],
-                num_threads=self.model_config["num_threads"],
-                sample_rate=self.model_config["sample_rate"],
-                feature_dim=self.model_config["feature_dim"],
-                decoding_method=self.model_config["decoding_method"],
-                enable_endpoint_detection=self.model_config["enable_endpoint_detection"],
-                rule1_min_trailing_silence=self.model_config["rule1_min_trailing_silence"],
-                rule2_min_trailing_silence=self.model_config["rule2_min_trailing_silence"],
-                rule3_min_utterance_length=self.model_config["rule3_min_utterance_length"],
-                provider=self.model_config["provider"],
+            self.model = WhisperModel(
+                self.model_size,
+                device="cpu",
+                compute_type="int8",  # CPU 최적화
+                download_root="./models"  # 모델 저장 경로
             )
-            print("음성 인식기가 성공적으로 초기화되었습니다.")
+            
+            print(f"✅ Whisper {self.model_size} 모델 로딩 완료!")
             
         except Exception as e:
-            print(f"음성 인식기 초기화 실패: {e}")
-            self.recognizer = None
-    
-    def _check_model_files(self) -> bool:
-        """
-        필요한 모델 파일들이 존재하는지 확인합니다.
-        
-        @returns {bool} 모든 파일이 존재하면 True
-        """
-        required_files = [
-            self.model_config["tokens"],
-            self.model_config["encoder"],
-            self.model_config["decoder"],
-            self.model_config["joiner"]
-        ]
-        
-        for file_path in required_files:
-            if not os.path.exists(file_path):
-                print(f"모델 파일이 없습니다: {file_path}")
-                return False
-        
-        return True
+            print(f"❌ Whisper 모델 초기화 실패: {e}")
+            raise
     
     def start_recognition(self):
         """
         음성 인식을 시작합니다.
         """
-        if self.recognizer is None:
-            print("인식기가 초기화되지 않았습니다.")
+        if self.is_running:
+            print("⚠️ 이미 음성 인식이 실행 중입니다")
             return
         
-        # 새로운 스트림 생성
-        self.stream = self.recognizer.create_stream()
         self.is_running = True
-        self.segment = 0
-        print("음성 인식이 시작되었습니다.")
+        self.processing_thread = threading.Thread(
+            target=self._processing_worker,
+            daemon=True
+        )
+        self.processing_thread.start()
+        
+        print("🎤 실시간 음성 인식이 시작되었습니다")
     
     def stop_recognition(self):
         """
         음성 인식을 중지합니다.
         """
-        if not self.is_running or self.stream is None:
+        if not self.is_running:
             return
         
-        # 마지막 처리를 위한 tail padding 추가
-        tail_padding = np.zeros(int(self.model_config["sample_rate"] * 0.3)).astype(np.float32)
-        self.stream.accept_waveform(
-            sample_rate=self.model_config["sample_rate"], 
-            waveform=tail_padding
-        )
-        self.stream.input_finished()
-        
-        # 마지막 결과 처리
-        while self.recognizer.is_ready(self.stream):
-            self.recognizer.decode_streams([self.stream])
-            result = self.recognizer.get_result(self.stream)
-            if result and self.on_result:
-                self.on_result(result)
-        
         self.is_running = False
-        self.stream = None
-        print("음성 인식이 중지되었습니다.")
+        
+        # 마지막 버퍼 처리
+        if self.current_buffer_size > 0:
+            self._process_current_buffer()
+        
+        if self.processing_thread:
+            self.processing_thread.join(timeout=2.0)
+        
+        print("🔇 음성 인식이 중지되었습니다")
     
     def process_audio_chunk(self, audio_data: np.ndarray):
         """
-        오디오 청크를 처리하여 음성을 인식합니다.
+        오디오 청크를 처리합니다.
         
-        @param {np.ndarray} audio_data - 오디오 데이터 (16kHz, float32)
+        @param audio_data: float32 형태의 오디오 데이터 (-1.0 ~ 1.0)
         """
-        if not self.is_running or self.stream is None or self.recognizer is None:
+        if not self.is_running:
+            print("⚠️ STT 엔진이 실행 중이 아님")
             return
         
-        try:
-            # 오디오 데이터를 float32로 변환 (필요한 경우)
-            if audio_data.dtype != np.float32:
-                audio_data = audio_data.astype(np.float32)
+        print(f"📥 STT 엔진 수신: {len(audio_data)} 샘플, 현재 버퍼: {self.current_buffer_size}")
+        
+        # 버퍼에 오디오 데이터 추가
+        self.audio_buffer.extend(audio_data)
+        self.current_buffer_size += len(audio_data)
+        
+        print(f"📊 버퍼 상태: {self.current_buffer_size}/{self.buffer_samples}")
+        
+        # 3초 버퍼가 찼는지 확인
+        if self.current_buffer_size >= self.buffer_samples:
+            print(f"🎯 3초 버퍼 완성! 처리 큐에 추가...")
+            # 정확히 3초만 추출
+            buffer_audio = np.array(list(self.audio_buffer)[:self.buffer_samples])
             
-            # sherpa-onnx로 음성 인식
-            self.stream.accept_waveform(
-                sample_rate=self.model_config["sample_rate"],
-                waveform=audio_data
+            # 버퍼 업데이트 (겹치지 않게 처리)
+            self._update_buffer()
+            
+            # 처리 큐에 추가
+            try:
+                self.audio_queue.put_nowait(buffer_audio)
+                print(f"✅ 오디오 큐에 추가됨. 큐 크기: {self.audio_queue.qsize()}")
+            except queue.Full:
+                print("⚠️ 처리 큐가 가득함 - 오디오 청크 드롭")
+                self.stats['buffer_overflow_count'] += 1
+    
+    def _update_buffer(self):
+        """
+        처리된 오디오만큼 버퍼를 업데이트합니다.
+        """
+        # 슬라이딩 윈도우 방식: 1초씩 이동
+        slide_samples = int(self.sample_rate * 1.0)  # 1초
+        
+        # 1초만큼 제거
+        for _ in range(min(slide_samples, len(self.audio_buffer))):
+            self.audio_buffer.popleft()
+        
+        self.current_buffer_size = len(self.audio_buffer)
+    
+    def _processing_worker(self):
+        """
+        오디오 처리 워커 스레드
+        """
+        print("🔄 음성 인식 처리 스레드 시작")
+        
+        while self.is_running:
+            try:
+                print(f"🔍 큐에서 오디오 데이터 대기 중... (큐 크기: {self.audio_queue.qsize()})")
+                # 큐에서 오디오 데이터 가져오기 (타임아웃 1초)
+                audio_data = self.audio_queue.get(timeout=1.0)
+                print(f"🎵 큐에서 오디오 데이터 받음: {len(audio_data)} 샘플")
+                
+                # Whisper로 음성 인식 처리
+                self._process_with_whisper(audio_data)
+                
+                self.audio_queue.task_done()
+                
+            except queue.Empty:
+                print("⏰ 큐 타임아웃 (1초) - 계속 대기")
+                continue
+            except Exception as e:
+                print(f"❌ 음성 인식 처리 중 오류: {e}")
+                import traceback
+                traceback.print_exc()
+        
+        print("🛑 음성 인식 처리 스레드 종료")
+    
+    def _process_with_whisper(self, audio_data: np.ndarray):
+        """
+        Whisper를 사용해 음성을 인식합니다.
+        
+        @param audio_data: 처리할 오디오 데이터 (3초)
+        """
+        start_time = time.time()
+        
+        try:
+            print(f"🎤 Whisper 처리 시작: {len(audio_data)} 샘플, 데이터 타입: {audio_data.dtype}")
+            print(f"🔊 오디오 레벨: min={audio_data.min():.3f}, max={audio_data.max():.3f}, rms={np.sqrt(np.mean(audio_data**2)):.3f}")
+            
+            # 3초 버퍼 오디오를 wav 파일로 저장 (디버깅용)
+            try:
+                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:-3]  # 밀리초까지
+                filename = f"debug_audio_{timestamp}.wav"
+                filepath = os.path.join(".", filename)
+                
+                # 16kHz, mono, float32 → int16 변환하여 저장
+                audio_int16 = (audio_data * 32767).astype(np.int16)
+                sf.write(filepath, audio_int16, self.sample_rate)
+                print(f"🎵 오디오 저장됨: {filename} ({len(audio_data)} 샘플, {self.sample_rate}Hz)")
+                
+            except Exception as save_error:
+                print(f"⚠️ 오디오 저장 실패: {save_error}")
+            
+            # Whisper로 음성 인식
+            segments, _ = self.model.transcribe(
+                audio_data,
+                language=self.language,
+                beam_size=1,  # 속도 우선
+                best_of=1,
+                vad_filter=True,  # VAD 필터 활성화
+                vad_parameters=dict(
+                    min_silence_duration_ms=500,
+                    speech_pad_ms=400
+                )
             )
             
-            # 인식 결과 확인
-            while self.recognizer.is_ready(self.stream):
-                self.recognizer.decode_streams([self.stream])
-                result = self.recognizer.get_result(self.stream)
+            # 인식 결과 추출 (이터레이터를 한 번만 사용)
+            segments_list = list(segments)  # 이터레이터를 리스트로 변환
+            print(f"🔍 Whisper 세그먼트 수: {len(segments_list)}")
+            
+            text_result = " ".join(segment.text.strip() for segment in segments_list)
+            
+            processing_time = time.time() - start_time
+            
+            print(f"⏱️ Whisper 처리 시간: {processing_time:.2f}초")
+            print(f"📝 인식된 텍스트: '{text_result}'")
+            
+            if text_result and text_result.strip():
+                print(f"🎯 인식 결과 ({processing_time:.2f}s): {text_result}")
                 
-                if result and self.on_result:
-                    self.on_result(result)
+                # 통계 업데이트
+                self.stats['total_processed'] += 1
+                self.stats['total_processing_time'] += processing_time
+                self.stats['last_result'] = text_result
                 
-                # 엔드포인트 감지 - 스트림 리셋하지 않음
-                if self.recognizer.is_endpoint(self.stream):
-                    # self.recognizer.reset(self.stream)  # 주석 처리
-                    self.segment += 1
-                    
+                # 콜백 호출
+                if self.on_result:
+                    self.on_result(text_result)
+                
+                # Data Channel로 결과 전송 (음성 인식 테스트를 위해 비활성화)
+                # self._send_result_via_datachannel(text_result)
+            else:
+                print(f"🔇 음성 없음 또는 빈 결과 ({processing_time:.2f}s)")
+            
         except Exception as e:
-            print(f"음성 인식 처리 중 오류: {e}")
+            print(f"❌ Whisper 처리 중 오류: {e}")
+            import traceback
+            traceback.print_exc()
+    
+    def _process_current_buffer(self):
+        """
+        현재 버퍼의 내용을 강제로 처리합니다. (종료 시 호출)
+        """
+        if self.current_buffer_size > 0:
+            buffer_audio = np.array(list(self.audio_buffer))
+            try:
+                self.audio_queue.put_nowait(buffer_audio)
+            except queue.Full:
+                pass
+    
+    def _send_result_via_datachannel(self, text: str):
+        """
+        Data Channel을 통해 인식 결과를 클라이언트에 전송합니다.
+        
+        @param text: 전송할 텍스트
+        """
+        if self.data_channel and self.data_channel.readyState == "open":
+            try:
+                import json
+                message = {
+                    "type": "speech_recognition",
+                    "text": text,
+                    "timestamp": time.time()
+                }
+                self.data_channel.send(json.dumps(message))
+                print(f"📡 Data Channel로 결과 전송: {text}")
+                
+            except Exception as e:
+                print(f"❌ Data Channel 전송 실패: {e}")
+    
+    def set_data_channel(self, data_channel):
+        """
+        Data Channel을 설정합니다.
+        
+        @param data_channel: WebRTC Data Channel
+        """
+        self.data_channel = data_channel
+        print(f"📡 STT 엔진에 Data Channel 설정됨: {data_channel.label}")
     
     def get_final_result(self) -> str:
         """
         최종 인식 결과를 반환합니다.
         
-        @returns {str} 최종 인식 결과
+        @returns: 마지막 인식 결과
         """
-        if self.recognizer is None or self.stream is None:
-            return ""
+        return self.stats.get('last_result', '')
+    
+    def get_stats(self) -> dict:
+        """
+        음성 인식 통계를 반환합니다.
         
-        try:
-            return self.recognizer.get_result(self.stream)
-        except Exception as e:
-            print(f"최종 결과 가져오기 실패: {e}")
-            return ""
+        @returns: 통계 정보
+        """
+        stats = self.stats.copy()
+        if stats['total_processed'] > 0:
+            stats['avg_processing_time'] = (
+                stats['total_processing_time'] / stats['total_processed']
+            )
+        return stats
+    
+    def reset_stats(self):
+        """
+        통계를 초기화합니다.
+        """
+        self.stats = {
+            'total_processed': 0,
+            'total_processing_time': 0.0,
+            'last_result': '',
+            'buffer_overflow_count': 0
+        }
