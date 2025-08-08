@@ -190,7 +190,7 @@ export default function StudioFooter() {
             {isLive ? '방송 종료' : '방송 시작'}
           </Button>
 
-          <Button
+          {/* <Button
             onClick={toggleRecording}
             variant="default"
             className={`px-5 py-3 sm:px-7 sm:py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
@@ -200,7 +200,7 @@ export default function StudioFooter() {
             }`}
           >
             {isRecording ? '녹화 종료' : '녹화 시작'}
-          </Button>
+          </Button> */}
         </div>
       </div>
     </footer>
