@@ -102,31 +102,44 @@ const useSettingStore = create((set) => ({
     })),
   
   // 금지어 추가
-  addBannedWord: (word) =>
-    set((state) => ({
-      audio: {
-        ...state.audio,
-        category: {
-          ...state.audio.category,
-          bannedWords: state.audio.category.bannedWords.includes(word)
-            ? state.audio.category.bannedWords
-            : [...state.audio.category.bannedWords, word],
+  addBannedWord: (word) => {
+    set((state) => {
+      const current = state.audio.category.bannedWords || [];
+      if (current.includes(word)) return state;
+  
+      const updated = [...current, word];
+      console.log('추가됨:', updated); // ✅ 확인용 로그
+  
+      return {
+        audio: {
+          ...state.audio,
+          category: {
+            ...state.audio.category,
+            bannedWords: updated,
+          },
         },
-      },
-    })),
+      };
+    });
+  },
 
   // 금지어 제거
   removeBannedWord: (word) =>
-    set((state) => ({
-      audio: {
-        ...state.audio,
-        category: {
-          ...state.audio.category,
-          bannedWords: state.audio.category.bannedWords.filter((w) => w !== word),
+    set((state) => {
+      const current = state.audio.category.bannedWords || [];
+      const updated = current.filter((w) => w !== word);
+      console.log('삭제 후 금지어 목록:', updated);
+  
+      return {
+        audio: {
+          ...state.audio,
+          category: {
+            ...state.audio.category,
+            bannedWords: updated,
+          },
         },
-      },
-    })),
-
+      };
+    }),
+  
   updateAudioAction: (key) =>
     set((state) => ({
       audio: {

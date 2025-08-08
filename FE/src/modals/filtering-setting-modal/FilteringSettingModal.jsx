@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
-import useSettingStore from '@/stores/settingStore'; // store import
 import { isEqual, cloneDeep  } from 'lodash'; // 프리셋<->사용자설정 비교용 lodash 설치
+import useSettingStore from '@/stores/settingStore'; // store import
 
 import { Button } from '@/components/ui/button';
 import XIcon from '@/assets/icons/x.svg?react';
@@ -119,18 +119,39 @@ const presets = {
 
 
 
-// 프리셋 <-> 사용자값 비교 전 금지어 제거 (얘 있으면 정확한 비교가 안되니까)
-function removeBannedWords(obj) {
-  const cleaned = JSON.parse(JSON.stringify(obj));
-  if (cleaned?.audio?.category?.bannedWords) {
-    cleaned.audio.category.bannedWords = []; // 항상 빈 배열로 만듦
+// // 프리셋 <-> 사용자값 비교 전 금지어 제거 (얘 있으면 정확한 비교가 안되니까)
+// function removeBannedWords(obj) {
+//   const cleaned = JSON.parse(JSON.stringify(obj));
+//   if (cleaned?.audio?.category?.bannedWords) {
+//     cleaned.audio.category.bannedWords = []; // 항상 빈 배열로 만듦
+//   }
+//   return cleaned;
+// }
+
+// 객체 내에서 특정 key들(경로) 제외 (현재는 금지어 제외 하나에만 씀)
+function deepOmit(obj, paths = []) {
+  const result = typeof structuredClone === 'function' 
+    ? structuredClone(obj)
+    : JSON.parse(JSON.stringify(obj));
+
+  for (const path of paths) {
+    const keys = path.split('.');
+    let temp = result; 
+    for (let i = 0; i < keys.length - 1; i++) {
+      if (!temp[keys[i]]) break;
+      temp = temp[keys[i]];
+    }
+    if (temp && typeof temp === 'object') {
+      delete temp[keys[keys.length - 1]];
+    }
   }
-  return cleaned;
+  return result;
 }
+
 
 // 프리셋 <-> 사용자값 비교
 function findMatchingPresetId(userSetting, presetsObj) {
-  const cleanedUserSetting = removeBannedWords(userSetting);
+  const cleanedUserSetting = deepOmit(userSetting, ['audio.category.bannedWords']);
 
   for (const [key, value] of Object.entries(presetsObj)) {
     if (isEqual(cleanedUserSetting, value)) {
@@ -174,13 +195,31 @@ function FilteringSettingModal({ isOpen, onClose}) {
   }, [isOpen]); // 사용자가 값을 바꿀때마다 실행시키고싶으면 배열에 [, video, audio] 추가하면 됨
 
 
-  // Preset 변경 시 store 전체 Preset 세팅값으로 덮어쓰기
+  // Preset 변경 시 store 전체 Preset 세팅값으로 덮어쓰기 (금지어 제외)
   useEffect(() => {
-    if (activePreset && presets[activePreset]) {
-      initializeSetting(presets[activePreset])
-      setIsDirty(false);
-    }
-  }, [activePreset, initializeSetting])
+    if (!activePreset || !presets[activePreset]) return;
+  
+    const currentBannedWords = audio?.category?.bannedWords || [];
+  
+    const presetWithoutBannedWords = deepOmit(presets[activePreset], [
+      'audio.category.bannedWords',
+    ]);
+  
+    const mergedSetting = {
+      ...presetWithoutBannedWords,
+      audio: {
+        ...presetWithoutBannedWords.audio,
+        category: {
+          ...presetWithoutBannedWords.audio.category,
+          bannedWords: currentBannedWords,
+        },
+      },
+    };
+  
+    initializeSetting(mergedSetting);
+    setIsDirty(false);
+  }, [activePreset]);
+  
 
 
   // video OR audio 바뀔 때마다 preset 버튼 해제
@@ -212,7 +251,7 @@ function FilteringSettingModal({ isOpen, onClose}) {
       // onClick={onClose}
     >
       {/* 실제 모달 영역 */}
-      <div className="w-[1120px] px-8 py-7 relative bg-zinc-800 rounded-3xl overflow-hidden">
+      <div className="flex flex-col h-[820px] w-[1120px] gap-4 px-8 py-7 relative bg-zinc-800 rounded-3xl overflow-hidden">
         {/* 닫기 버튼 */}
         <button
           onClick={(e) => {
@@ -225,38 +264,41 @@ function FilteringSettingModal({ isOpen, onClose}) {
         >
           <XIcon className="w-7 h-7" />
         </button>
-
-        <div className="self-stretch space-y-8">
-          <h1 className="text-xl font-bold">필터링 설정하기</h1>
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2">
-              <h2 className="text-2xl font-bold">프리셋& 커스텀 선택</h2>
-              <InfoCircle className="w-5 h-5 text-zinc-400" />
+  
+        {/* 🔽 스크롤 가능 영역으로 감싸기 */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="self-stretch space-y-6">
+            <h1 className="text-xl font-bold">필터링 설정하기</h1>
+            <div className="space-y-1.5">
+              <div className="inline-flex items-center gap-2">
+                <h2 className="text-2xl font-bold">프리셋& 커스텀 선택</h2>
+                <InfoCircle className="w-5 h-5 text-zinc-400" />
+              </div>
+              <p className="text-zinc-400 font-normal">
+                선택한 프리셋에 따라 NIMF가 최적의 필터링 세팅을 제공합니다. 모든 항목은 직접 켜고 끌 수 있으며, 완전히 사용자 맞춤 설정이 가능합니다.
+              </p>
             </div>
-            <p className="text-zinc-400 font-normal">
-              선택한 프리셋에 따라 NIMF가 최적의 필터링 세팅을 제공합니다. 모든 항목은 직접 켜고 끌 수 있으며, 완전히 사용자 맞춤 설정이 가능합니다.
-            </p>
-          </div>
-          {/* 프리셋 세팅 영역 */}
-          <div className="self-stretch flex flex-col justify-start gap-4">
-            {/* 탭 영역 */}
-            <PresetTabs
-              activePreset={activePreset}
-              onSelectPreset={setActivePreset}
-            />
-            <div className="self-stretch flex flex-wrap justify-start items-start gap-4">
-              {/* 영상 세팅 영역 */}
-              <VideoFilterSection 
-                markDirty={() => setIsDirty(true)}
+            {/* 프리셋 세팅 영역 */}
+            <div className="self-stretch items-stretch flex flex-col justify-start gap-4 ">
+              {/* 탭 영역 */}
+              <PresetTabs
+                activePreset={activePreset}
+                onSelectPreset={setActivePreset}
               />
-              {/* 음성 세팅 영역 */}
-              <AudioFilterSection
-                markDirty={() => setIsDirty(true)}
-              />
+              <div className="self-stretch flex flex-wrap justify-start items-stretch gap-4">
+                {/* 영상 세팅 영역 */}
+                <VideoFilterSection 
+                  markDirty={() => setIsDirty(true)}
+                />
+                {/* 음성 세팅 영역 */}
+                <AudioFilterSection
+                  markDirty={() => setIsDirty(true)}
+                />
+              </div>
             </div>
           </div>
         </div>
-
+  
         <Button
           variant="modalButton"
           size="modalButton"
@@ -266,7 +308,7 @@ function FilteringSettingModal({ isOpen, onClose}) {
         </Button>
       </div>
     </div>
-  )
+  )  
 }
 
 export default FilteringSettingModal

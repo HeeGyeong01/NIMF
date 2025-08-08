@@ -15,8 +15,8 @@ const actionLabels = {
 
 const categoryLabels = {
   profanity: '욕설',
-  hate_speech: '혐오발언',
-  banned_words: '금지어',
+  hateSpeech: '혐오발언',
+  bannedWords: '금지어',
 };
 
 const levelBadgeText = {

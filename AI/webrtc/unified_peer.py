@@ -68,6 +68,24 @@ def create_unified_peer_connection(websocket):
         else:
             print(f"🚨 알 수 없는 트랙 타입: {track.kind}")
 
+    @pc.on("datachannel")
+    def on_datachannel(channel):
+        """
+        Data Channel 수신 시 호출되는 이벤트 핸들러
+        """
+        print(f"📡 Data Channel 수신: {channel}")
+        print(f"📡 Data Channel 상태: {channel.readyState}")
+        print(f"📡 Data Channel 라벨: {channel.label}")
+        print(f"📡 Data Channel ID: {channel.id}")
+        channel.send("Hello from server")
+        print(pc.getSenders())
+        print(pc.getReceivers())
+        print(pc.getTransceivers())
+
+        pc.getSenders()[0].track.set_data_channel(channel)
+        pc.getSenders()[1].track.set_data_channel(channel)
+        
+
     @pc.on("icecandidate")
     async def on_icecandidate(candidate):
         """
