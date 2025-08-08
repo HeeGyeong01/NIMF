@@ -40,5 +40,37 @@ router.get('/', authMiddleware, async (req, res) => {
 });
 
 
+/**
+ * 사용자 필터링 설정 업데이트 API
+ * @route PUT /user/setting
+ */
+router.put('/setting', authMiddleware, async (req, res) => {
+    const userId = req.user.userId;
+    const { video, audio } = req.body;
+  
+    try {
+      const user = await User.findById(userId);
+      if (!user) return res.status(404).json({ success: false, message: 'User not found' });
+  
+      if (video) user.videoFilter = video;
+      if (audio) user.audioFilter = audio;
+  
+      await user.save();
+  
+      res.json({
+        success: true,
+        message: '설정이 성공적으로 저장되었습니다.',
+        setting: {
+          video: user.videoFilter,
+          audio: user.audioFilter
+        }
+      });
+    } catch (err) {
+      console.error('설정 저장 오류:', err);
+      res.status(500).json({ success: false, message: 'Internal Server Error' });
+    }
+  });
+  
+
 // --- 모듈 export ---
 module.exports = router;
