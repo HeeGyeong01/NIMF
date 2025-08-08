@@ -97,51 +97,6 @@ class StreamingServerManager:
             # 스트리밍 서버용 PeerConnection 생성
             streaming_pc = RTCPeerConnection()
             self.streaming_peers[session_id] = streaming_pc
-
-
-            # print("streaming_pc 생성함")
-            # print(f"audio 트랙 : {manager.added_tracks[session_id]['audio'].kind}")
-            # print(f"video 트랙 : {manager.added_tracks[session_id]['video'].kind}")
-            # streaming_pc.addTrack(manager.added_tracks[session_id]['audio'])
-            # streaming_pc.addTrack(manager.added_tracks[session_id]['video'])
-
-            # # 기존 트랙들을 스트리밍 서버에 추가
-            # print(f"🔍 기존 트랙 확인 중... (세션: {session_id})")
-            # senders = client_pc.getSenders()
-            # print(f"   클라이언트 senders 개수: {len(senders)}")
-            
-            # for i, sender in enumerate(senders):
-            #     if sender.track:
-            #         print(f"   Sender {i}: {sender.track.kind} (ID: {sender.track.id})")
-            #         try:
-            #             # 처리된 트랙인지 확인
-            #             if hasattr(sender.track, 'video_processor') or hasattr(sender.track, 'audio_processor'):
-            #                 streaming_pc.addTrack(sender.track)
-            #                 print(f"📡 스트리밍 서버에 처리된 트랙 추가: {sender.track.kind}")
-            #             else:
-            #                 streaming_pc.addTrack(sender.track)
-            #                 print(f"📡 스트리밍 서버에 원본 트랙 추가: {sender.track.kind}")
-            #         except Exception as e:
-            #             print(f"❌ 트랙 추가 실패: {e}")
-            #     else:
-            #         print(f"   Sender {i}: 트랙 없음")
-            
-            # # 새로운 트랙 수신 시에도 추가
-            # @client_pc.on('track')
-            # async def on_client_track(track):
-            #     print(f"🎥 새로운 클라이언트 트랙 수신: {track.kind}")
-            #     try:
-            #         streaming_pc.addTrack(track)
-            #         print(f"📡 스트리밍 서버에 새 트랙 추가: {track.kind}")
-            #     except Exception as e:
-            #         print(f"❌ 새 트랙 추가 실패: {e}")
-
-            # senders = client_pc.getSenders()
-            # for sender in senders:
-            #     if sender.track:
-            #         streaming_pc.addTrack(sender.track)
-            #         print(f"📡 스트리밍 서버에 기존 트랙 추가: {sender.track.kind}")
-
             
             # ICE Candidate 처리 (스트리밍 서버 → AI 서버)
             @streaming_pc.on('icecandidate')

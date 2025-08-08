@@ -38,6 +38,13 @@ const bindPeerEvents = (peer, sessionId, socket) => {
             track.onended = () => {
                 console.log(`❌ 비디오 트랙 종료: ${sessionId}`);
             };
+        } else if (track.kind === 'audio') {
+            console.log(`🎥 오디오 트랙 활성화: ${sessionId}, 상태: ${track.readyState}`);
+            
+            // 트랙 종료 이벤트
+            track.onended = () => {
+                console.log(`❌ 오디오 트랙 종료: ${sessionId}`);
+            };
         }
     })
 
