@@ -73,7 +73,8 @@ function Studio() {
   const [labelBarHeight, setLabelBarHeight] = useState(0);
 
   // 로그용
-  const [logs, setLogs] = useState([]);
+  const logs = useWebrtcStore((s) => s.logs);
+const lastLogKey = useWebrtcStore((s) => s.lastLogKey);
   
   // 카메라 관련 상태
   const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
@@ -235,22 +236,6 @@ function Studio() {
       });
     }
   }, [isCameraOn, localStream]);
-
-  // 테스트용 로깅 코드
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setLogs((prev) => [
-        ...prev,
-        {
-          type: 'video',
-          category: '날카로운 도구',
-          detail: '칼',
-          time: new Date().toLocaleTimeString(),
-        },
-      ]);
-    }, 3000);
-    return () => clearInterval(interval);
-  }, []);
   
   // 모바일환경인지 확인 (가로모드 특화)
   useEffect(() => {
@@ -410,7 +395,7 @@ function Studio() {
               </div>
             </div>
             <div className="w-full">
-              <StudioLogModal logs={logs} />
+              <StudioLogModal logs={logs} lastLogKey={lastLogKey}/>
             </div>
           </div>
         </div>
