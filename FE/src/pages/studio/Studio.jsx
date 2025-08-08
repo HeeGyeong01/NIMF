@@ -73,10 +73,8 @@ function Studio() {
   const [labelBarHeight, setLabelBarHeight] = useState(0);
 
   // 로그용
-  const { logs, lastLogKey } = useWebrtcStore((s) => ({
-    logs: s.logs,
-    lastLogKey: s.lastLogKey,
-  }));
+  const logs = useWebrtcStore((s) => s.logs);
+const lastLogKey = useWebrtcStore((s) => s.lastLogKey);
   
   // 카메라 관련 상태
   const isCameraOn = useBroadcastStore((state) => state.isCameraOn);

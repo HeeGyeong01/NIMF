@@ -48,7 +48,7 @@ const StudioLogModal = ({logs=[], lastLogKey}) => {
           </div>
         ) : (
           [...logs].reverse().map((log, idx) => (
-            <LogItem key={idx} {...log} highlight={JSON.stringify(log)===lastLogKey} />
+            <LogItem key={idx} {...log} highlight={idx===0} />
           ))
         )}
       </div>
