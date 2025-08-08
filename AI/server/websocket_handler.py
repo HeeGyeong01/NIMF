@@ -15,6 +15,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import json
 from webrtc.unified_peer import create_unified_peer_connection
 from aiortc import RTCSessionDescription, RTCIceCandidate
+from streaming_server_manager import StreamingServerManager
 
 async def handle_webrtc_message(data, websocket, manager):
     """
@@ -37,7 +38,7 @@ async def handle_webrtc_message(data, websocket, manager):
             manager.peer_connections[session_id] = {}
         
         # 모든 요청을 통합 피어로 처리
-        pc = create_unified_peer_connection(websocket)
+        pc = create_unified_peer_connection(websocket, manager, session_id)
         print(f"📡 통합 서버 offer 수신 (target: {target}) → answer 생성")
             
         manager.peer_connections[session_id] = pc
@@ -55,6 +56,13 @@ async def handle_webrtc_message(data, websocket, manager):
                 "sdp": pc.localDescription.sdp
             }
         }))
+
+        # 스트리밍 서버와의 WebRTC 연결 시작
+        streaming_manager = StreamingServerManager.get_instance()
+        await streaming_manager.connect_to_streaming_server(session_id, pc)
+
+
+
 
     # ICE Candidate 처리
     elif signal["type"] == "ice":
