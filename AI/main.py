@@ -12,14 +12,29 @@ import os
 # 현재 디렉토리를 Python 경로에 추가
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from fastapi import FastAPI, WebSocket, Depends
+from fastapi import FastAPI, WebSocket, Depends, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from server.dependencies import get_connection_manager
 from server.websocket_handler import handle_webrtc_message
 from ai_video.video_processor import initialize_global_yolo_model, is_global_yolo_initialized
 from config import config
 import json
+import asyncio
+import httpx
+from aiortc import RTCPeerConnection, RTCSessionDescription, RTCConfiguration, RTCIceServer
+from aiortc.contrib.media import MediaRelay
+from typing import Optional
 
 app = FastAPI(title="FastAPI Unified Media Server", version="1.0.0")
+
+# CORS (FE에서 REST 호출 허용)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.on_event("startup")
 async def startup_event():
@@ -92,6 +107,134 @@ async def websocket_endpoint(
                 manager.disconnect(websocket)
     except Exception as e:
         print(f"❌ WebSocket 종료 에러: {e}")
+
+
+@app.post("/stream/{session_id}/start")
+async def start_stream(session_id: str, body: dict, manager = Depends(get_connection_manager)):
+    """
+    특정 세션의 처리된 오디오/비디오 트랙을 스트리밍 서버로 WebRTC로 전송 시작.
+    body: { "streamKey": "..." }
+    """
+    stream_key = body.get("streamKey")
+    if not stream_key:
+        raise HTTPException(status_code=400, detail="streamKey is required")
+
+    # 소스 트랙 확인 (unified_peer에서 저장됨)
+    tracks = manager.source_tracks.get(session_id)
+    if not tracks or ("audio" not in tracks and "video" not in tracks):
+        raise HTTPException(status_code=400, detail="No media tracks for this session")
+
+    manager.stream_keys[session_id] = stream_key
+
+    # 스트리밍 서버에 FFmpeg 시작 요청 (streamKey 전달)
+    async with httpx.AsyncClient(timeout=10) as client:
+        try:
+            start_resp = await client.post(f"{config.STREAMING_SERVER_URL}/stream/webrtc/init", json={"streamKey": stream_key, "sessionId": session_id})
+            start_resp.raise_for_status()
+        except Exception as e:
+            raise HTTPException(status_code=502, detail=f"Streaming server init failed: {e}")
+
+    # 스트리밍 서버에서 SDP offer 수신 → 여기서 answer 생성해서 전송
+    offer = start_resp.json().get("offer")
+    if not offer:
+        raise HTTPException(status_code=502, detail="Streaming server did not return offer")
+
+    # WebRTC 클라이언트 생성 (AI 서버 -> Streaming 서버)
+    ice_servers = [RTCIceServer(urls=["stun:stun.l.google.com:19302"])]
+    pc = RTCPeerConnection(RTCConfiguration(iceServers=ice_servers))
+
+    # Streaming 서버와의 WebRTC 상태 로깅
+    def _log_streaming_webrtc(prefix: str) -> None:
+        print(f"{prefix} connection: {pc.connectionState} | ICE: {pc.iceConnectionState} | Gathering: {pc.iceGatheringState}")
+
+    @pc.on("connectionstatechange")
+    def _on_connection_state_change():
+        _log_streaming_webrtc(f"📡 [streaming-webrtc][{session_id}]")
+
+    @pc.on("icegatheringstatechange")
+    def _on_ice_gathering_change():
+        print(f"🧊 [streaming-webrtc][{session_id}] ICE gathering: {pc.iceGatheringState}")
+
+    @pc.on("iceconnectionstatechange")
+    def _on_ice_conn_change():
+        print(f"🧊 [streaming-webrtc][{session_id}] ICE connection: {pc.iceConnectionState}")
+
+    @pc.on("icecandidate")
+    async def _on_ice_candidate(candidate):
+        print(f"🧊 [streaming-webrtc][{session_id}] ICE candidate: {'present' if candidate else 'null (end)'}")
+
+    # 처리된 트랙을 addTrack (VideoEchoTrack, AudioEchoTrack 자체가 MediaStreamTrack)
+    relay = MediaRelay()
+    if "video" in tracks and tracks["video"] is not None:
+        pc.addTrack(relay.subscribe(tracks["video"]))
+    if "audio" in tracks and tracks["audio"] is not None:
+        pc.addTrack(relay.subscribe(tracks["audio"]))
+
+    await pc.setRemoteDescription(RTCSessionDescription(sdp=offer["sdp"], type=offer["type"]))
+    answer = await pc.createAnswer()
+    await pc.setLocalDescription(answer)
+
+    # ICE gathering complete 대기 (no-trickle 방식)
+    async def wait_ice_complete(connection: RTCPeerConnection, timeout: float = 5.0):
+        elapsed = 0.0
+        while connection.iceGatheringState != 'complete' and elapsed < timeout:
+            await asyncio.sleep(0.05)
+            elapsed += 0.05
+    await wait_ice_complete(pc)
+
+    # 스트리밍 서버로 answer 전송
+    async with httpx.AsyncClient(timeout=10) as client:
+        try:
+            res = await client.post(f"{config.STREAMING_SERVER_URL}/stream/webrtc/answer", json={
+                "sessionId": session_id,
+                "answer": {"type": pc.localDescription.type, "sdp": pc.localDescription.sdp}
+            })
+            res.raise_for_status()
+        except Exception as e:
+            await pc.close()
+            raise HTTPException(status_code=502, detail=f"Streaming server answer failed: {e}")
+
+    manager.streaming_peer_connections[session_id] = pc
+
+    # 연결 상태 감시 및 자동 재시도 (AI -> Streaming 서버)
+    async def _streaming_watchdog():
+        try:
+            while True:
+                await asyncio.sleep(3.0)
+                state = pc.connectionState
+                if state in ("failed", "closed"):
+                    print(f"♻️ [streaming-webrtc][{session_id}] 상태 {state} → 재연결 시도")
+                    try:
+                        async with httpx.AsyncClient(timeout=10) as client:
+                            await client.post(
+                                f"http://127.0.0.1:{config.PORT}/stream/{session_id}/start",
+                                json={"streamKey": stream_key},
+                            )
+                    except Exception as e:
+                        print(f"❌ [streaming-webrtc][{session_id}] 재연결 실패: {e}")
+                    break
+        except Exception as e:
+            print(f"⚠️ [streaming-webrtc][{session_id}] watchdog error: {e}")
+
+    asyncio.create_task(_streaming_watchdog())
+
+    return {"status": "started"}
+
+
+@app.post("/stream/{session_id}/stop")
+async def stop_stream(session_id: str, manager = Depends(get_connection_manager)):
+    pc: Optional[RTCPeerConnection] = manager.streaming_peer_connections.get(session_id)
+    if pc:
+        await pc.close()
+        manager.streaming_peer_connections.pop(session_id, None)
+
+    # 스트리밍 서버 FFmpeg 종료
+    async with httpx.AsyncClient(timeout=10) as client:
+        try:
+            await client.post(f"{config.STREAMING_SERVER_URL}/stream/stop", json={"sessionId": session_id})
+        except Exception:
+            pass
+    return {"status": "stopped"}
 
 if __name__ == "__main__":
     """

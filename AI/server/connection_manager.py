@@ -26,7 +26,10 @@ class ConnectionManager:
         if cls._instance is None:
             cls._instance = super(ConnectionManager, cls).__new__(cls)
             cls._instance.active_connections: List[WebSocket] = []
-            cls._instance.peer_connections = {}  # sessionId -> RTCPeerConnection
+            cls._instance.peer_connections = {}  # sessionId -> { target: RTCPeerConnection }
+            cls._instance.streaming_peer_connections = {}  # sessionId -> RTCPeerConnection (to streaming server)
+            cls._instance.stream_keys = {}  # sessionId -> YouTube stream key
+            cls._instance.source_tracks = {}  # sessionId -> {'audio': original_track, 'video': original_track}
         return cls._instance
     
     def __init__(self):

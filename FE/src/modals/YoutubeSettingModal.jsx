@@ -6,7 +6,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 
-const YouTubeSettingModal = ({ isOpen, onClose, streamList = [] }) => {
+const YouTubeSettingModal = ({ isOpen, onClose, streamList = [], onConfirm }) => {
   if (!isOpen) return null;
 
   const stopPropagation = (e) => e.stopPropagation();
@@ -113,6 +113,7 @@ const YouTubeSettingModal = ({ isOpen, onClose, streamList = [] }) => {
           </button>
           <button
             onClick={() => {
+              if (onConfirm) onConfirm();
               onClose();
             }}
             className="px-4 py-2 rounded-md bg-emerald-400 hover:bg-emerald-500 text-zinc-900 text-sm font-bold"
