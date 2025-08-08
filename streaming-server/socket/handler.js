@@ -2,11 +2,13 @@
 const SimplePeer = require('simple-peer');
 const wrtc = require('wrtc');
 const { bindPeerEvents } = require('./bind-peer-events');
+const { createDummyAudioTrack, createDummyVideoTrack } = require('./dummy-track')
 
 
 // ice servers
 const iceServers = [
-    { urls: 'stun:stun.l.google.com:19302' }
+    { urls: 'stun:stun.l.google.com:19302' },
+    { urls: 'stun:stun1.l.google.com:19302' }
 ]
 
 // 세션별로 PeerConnection 관리하기
@@ -26,14 +28,15 @@ const handleSocketConnection = async (socket) => {
 
         // 새로운 세션에 대한 Peer 생성
         console.log(`WebRTC Peer 생성 시작: ${sessionId}`);
+        const audioTrack = createDummyAudioTrack();
+        const videoTrack = createDummyVideoTrack();
+
         const peer = new SimplePeer({
             initiator: true,
-            trickle: false,
             wrtc: wrtc,
-            config: {
-                iceServers: iceServers
-            }
-        })
+            streams: [new wrtc.MediaStream([audioTrack, videoTrack])],
+            config: { iceServers }
+          });
         console.log(`WebRTC Peer 생성 완료: ${sessionId}`);
 
         // 세션별 Peer 저장

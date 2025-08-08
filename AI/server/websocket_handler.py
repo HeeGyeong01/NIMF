@@ -36,6 +36,7 @@ async def handle_webrtc_message(data, websocket, manager):
     if signal["type"] == "offer":
         if session_id not in manager.peer_connections:
             manager.peer_connections[session_id] = {}
+            manager.added_tracks[session_id] = {}
         
         # 모든 요청을 통합 피어로 처리
         pc = create_unified_peer_connection(websocket, manager, session_id)
@@ -58,8 +59,12 @@ async def handle_webrtc_message(data, websocket, manager):
         }))
 
         # 스트리밍 서버와의 WebRTC 연결 시작
-        streaming_manager = StreamingServerManager.get_instance()
-        await streaming_manager.connect_to_streaming_server(session_id, pc)
+        try:
+            streaming_manager = StreamingServerManager.get_instance(manager)
+            await streaming_manager.connect_to_streaming_server(manager, session_id, pc)
+        except Exception as e:
+            print(f"❌ 스트리밍 서버 연결 실패: {e}")
+            # 스트리밍 서버 연결 실패해도 클라이언트 연결은 유지
 
 
 

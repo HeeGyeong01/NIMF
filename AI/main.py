@@ -86,6 +86,7 @@ async def websocket_endpoint(
                 if data['type'] == 'session_id':
                     session_id = data['sessionId']
                     manager.peer_connections[session_id] = {}
+                    manager.added_tracks[session_id] = {}
                     print(f"📝 세션 ID 설정: {session_id}")
                     continue
 
@@ -95,6 +96,13 @@ async def websocket_endpoint(
 
             except Exception as e:
                 print(f"❌ 내부 처리 에러: {e}")
+                print(f"   세션 ID: {session_id}")
+                print(f"   메시지 타입: {data.get('type', 'unknown')}")
+                print(f"   시그널 타입: {data.get('signal', {}).get('type', 'unknown')}")
+                print(f"   에러 타입: {type(e).__name__}")
+                import traceback
+                print(f"   스택 트레이스:")
+                traceback.print_exc()
                 manager.disconnect(websocket)
     except Exception as e:
         print(f"❌ WebSocket 종료 에러: {e}")
