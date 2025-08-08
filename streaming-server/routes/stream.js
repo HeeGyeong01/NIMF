@@ -6,18 +6,16 @@
 // TODO(Junghyun Park, 2025-08-08): webRTC로 받은 영상 송출 start router 필요
 
 const express = require('express');
-const {spawn} = require('child_process');
+const { spawn } = require('child_process');
 const os = require('os');
 const router = express.Router();
 const path = require('path');
 
 const isWindows = os.platform() === 'win32';
 
-const ffmpegPath = isWindows
-  ? path.resolve(__dirname, '../bin/ffmpeg.exe')
-  : 'ffmpeg'; // ffmpeg를 서버에 다운받지 않아도 exe로 굴러감, linux의 경우 달라져야함
+const ffmpegPath = isWindows ? path.resolve(__dirname, '../bin/ffmpeg.exe') : 'ffmpeg'; // ffmpeg를 서버에 다운받지 않아도 exe로 굴러감, linux의 경우 달라져야함
 
-  // const ffmpegProcess = spawn(ffmpegPath, [...]);
+// const ffmpegProcess = spawn(ffmpegPath, [...]);
 let ffmpegProcess = null;
 
 // --- test용 POST / start ---
@@ -36,66 +34,87 @@ let ffmpegProcess = null;
 router.post('/start', async (req, res) => {
   const { streamKey } = req.body;
 
-  
   if (!streamKey) {
     return res.status(400).send('❌ streamKey is missing');
   }
   const rtmpUrl = `rtmp://a.rtmp.youtube.com/live2/${streamKey}`;
-  
+
   console.log('✅ POST /stream/start 요청 받음');
   console.log('📦 streamKey:', streamKey);
   console.log(`OS: ${os.platform()}`);
 
-  if (isWindows){
-
+  if (isWindows) {
     const { getDefaultDevices } = require('../lib/getDefaultDevices');
     // getDefaultDevices().then(console.log)
     try {
       const { video, audio } = await getDefaultDevices();
-  
+
       if (!video || !audio) {
         return res.status(500).send('❌ 장치를 찾을 수 없습니다.');
       }
-  
+
       const inputDevice = `video=${video}:audio=${audio}`;
       console.log('✅ 선택된 디바이스:', inputDevice);
-  
+
       ffmpegProcess = spawn(ffmpegPath, [
-        '-f', 'dshow',
-        '-i', inputDevice,
-        '-c:v', 'libx264',
-        '-preset', 'veryfast',
-        '-maxrate', '3000k',
-        '-bufsize', '6000k',
-        '-pix_fmt', 'yuv420p',
-        '-g', '50',
-        '-c:a', 'aac',
-        '-b:a', '128k',
-        '-ar', '44100',
-        '-f', 'flv',
+        '-f',
+        'dshow',
+        '-i',
+        inputDevice,
+        '-c:v',
+        'libx264',
+        '-preset',
+        'veryfast',
+        '-maxrate',
+        '3000k',
+        '-bufsize',
+        '6000k',
+        '-pix_fmt',
+        'yuv420p',
+        '-g',
+        '50',
+        '-c:a',
+        'aac',
+        '-b:a',
+        '128k',
+        '-ar',
+        '44100',
+        '-f',
+        'flv',
         rtmpUrl,
       ]);
-
-    }  catch (err) {
+    } catch (err) {
       console.error('디바이스 확인 중 오류: ', err);
       return res.status(500).send('장치 검색 실패');
     }
-  } else{
+  } else {
     // --- ✅ Linux (EC2): 샘플 영상 송출 또는 WebRTC pipe 예정 ---
     ffmpegProcess = spawn('ffmpeg', [
       '-re',
-      '-stream_loop', '-1',
-      '-i', './sample.mp4', // EC2 테스트용 파일
-      '-c:v', 'libx264',
-      '-preset', 'veryfast',
-      '-maxrate', '3000k',
-      '-bufsize', '6000k',
-      '-pix_fmt', 'yuv420p',
-      '-g', '50',
-      '-c:a', 'aac',
-      '-b:a', '128k',
-      '-ar', '44100',
-      '-f', 'flv',
+      '-stream_loop',
+      '-1',
+      '-i',
+      './sample.mp4', // EC2 테스트용 파일
+      '-c:v',
+      'libx264',
+      '-preset',
+      'veryfast',
+      '-maxrate',
+      '3000k',
+      '-bufsize',
+      '6000k',
+      '-pix_fmt',
+      'yuv420p',
+      '-g',
+      '50',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '128k',
+      '-ar',
+      '44100',
+      '-f',
+      'flv',
       rtmpUrl,
     ]);
   }
@@ -113,7 +132,6 @@ router.post('/start', async (req, res) => {
   });
 
   return res.send('🔴 송출 시작!');
-
 });
 
 // --- 아마도 최종 버전과 가장 가까울 버전 ---
@@ -141,7 +159,6 @@ router.post('/start', async (req, res) => {
 //   });
 //   res.send('🔴 송출 시작');
 // });
-
 
 // --- test용 POST / stop ---
 // router.post('/stop', (req, res)=>{
