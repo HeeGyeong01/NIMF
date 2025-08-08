@@ -96,7 +96,7 @@ function Studio() {
   const user = useAuthStore((s) => s.user);
 
   // Preset 모달
-  const [isPresetOpen, setIsPresetOpen] = useState(true);
+  const [isPresetOpen, setIsPresetOpen] = useState(false);
   const handlePresetClose = () => setIsPresetOpen(false);
 
   // FilteringSetting 모달
@@ -109,7 +109,7 @@ function Studio() {
   const [isStreamingConfirmOpen, setIsStreamingConfirmOpen] = useState(false); // 두 번째 확인 모달
 
   // 로컬 저장 confirm 모달
-  const [saveConfirmModalOpen, setSaveConfirmModalOpen] = useState(true)
+  const [saveConfirmModalOpen, setSaveConfirmModalOpen] = useState(false)
   const [saveConfirmModalProps, setSaveConfirmModalProps] = useState({
     title: '원본 영상 저장',
     body: '방송이 종료된 후 원본 영상을 저장할까요?',
