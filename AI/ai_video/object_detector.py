@@ -29,6 +29,7 @@ class DetectionResult:
     class_id: int
     class_name: str
     center: Tuple[int, int]  # 중심점 (x, y)
+    track_id: Optional[int] = None  # ByteTrack 추적 ID
 
 
 class BaseObjectDetector:
@@ -66,7 +67,7 @@ class BaseObjectDetector:
 class YOLODetector(BaseObjectDetector):
     """YOLO 기반 물체 감지기"""
     
-    def __init__(self, model_path: str = "yolov8n.pt", confidence_threshold: float = 0.5):
+    def __init__(self, model_path, confidence_threshold):
         """
         YOLO 감지기 초기화
         
@@ -112,8 +113,8 @@ class YOLODetector(BaseObjectDetector):
         start_time = time()
         
         try:
-            # YOLO 추론 실행
-            results = self.model(image, conf=self.confidence_threshold, verbose=False)
+            # YOLO 추론 실행 (ByteTrack 적용)
+            results = self.model.track(image, conf=self.confidence_threshold, tracker="bytetrack.yaml", verbose=False)
             
             detections = []
             
@@ -128,6 +129,11 @@ class YOLODetector(BaseObjectDetector):
                         confidence = float(box.conf[0].cpu().numpy())
                         class_id = int(box.cls[0].cpu().numpy())
                         
+                        # ByteTrack ID (track_id가 있는 경우)
+                        track_id = None
+                        if hasattr(box, 'id') and box.id is not None:
+                            track_id = int(box.id[0].cpu().numpy())
+                        
                         # 클래스 이름
                         class_name = self.class_names.get(class_id, f"class_{class_id}")
                         
@@ -140,7 +146,8 @@ class YOLODetector(BaseObjectDetector):
                             confidence=confidence,
                             class_id=class_id,
                             class_name=class_name,
-                            center=(center_x, center_y)
+                            center=(center_x, center_y),
+                            track_id=track_id
                         )
                         detections.append(detection)
             
@@ -274,10 +281,11 @@ class DetectionVisualizer:
         self.font_scale = 0.6
         self.thickness = 2
         
-        # 블러 설정
-        self.enable_blur = False
+        # 블러 설정 (기본적으로 활성화)
+        self.enable_blur = True
         self.blur_strength = 15  # 블러 강도 (홀수)
-        self.blur_classes = set()  # 블러 적용할 클래스 ID들
+        self.blur_classes = set()  # 블러 적용할 클래스 ID들 (빈 집합 = 모든 클래스)
+        print("🔒 블러 기능이 기본적으로 활성화되었습니다.")
     
     def _generate_colors(self) -> Dict[int, Tuple[int, int, int]]:
         """클래스별 색상을 생성합니다."""
@@ -311,11 +319,15 @@ class DetectionVisualizer:
         @returns {np.ndarray} 블러가 적용된 이미지
         """
         if not self.enable_blur:
+            print("⚠️ 블러가 비활성화되어 있습니다.")
             return image
         
         # 블러 적용할 클래스인지 확인
         if self.blur_classes and detection.class_id not in self.blur_classes:
+            print(f"⚠️ 클래스 {detection.class_id} ({detection.class_name})는 블러 대상이 아닙니다.")
             return image
+        
+        print(f"🔒 블러 적용 중: {detection.class_name} (클래스 {detection.class_id})")
         
         x1, y1, x2, y2 = detection.bbox
         
@@ -340,6 +352,8 @@ class DetectionVisualizer:
             # 블러된 영역을 원본 이미지에 복사
             image[y1:y2, x1:x2] = blurred_roi
             
+            print(f"✅ 블러 적용 완료: {detection.class_name} ({x1},{y1})~({x2},{y2})")
+            
         except Exception as e:
             print(f"블러 적용 중 오류: {e}")
         
@@ -357,8 +371,11 @@ class DetectionVisualizer:
         
         # 먼저 블러 적용
         if self.enable_blur:
+            print(f"🔒 {len(detections)}개 감지 결과에 블러 적용 시작...")
             for detection in detections:
                 result_image = self._apply_blur_to_detection(result_image, detection)
+        else:
+            print("⚠️ 블러 기능이 비활성화되어 있습니다.")
         
         # 그 다음 바운딩 박스와 라벨 그리기
         for detection in detections:
@@ -370,8 +387,11 @@ class DetectionVisualizer:
             # 바운딩 박스 그리기
             cv2.rectangle(result_image, (x1, y1), (x2, y2), color, self.thickness)
             
-            # 라벨 텍스트
-            label = f"{detection.class_name}: {detection.confidence:.2f}"
+            # 라벨 텍스트 (track_id 포함)
+            if detection.track_id is not None:
+                label = f"{detection.class_name} ID:{detection.track_id}: {detection.confidence:.2f}"
+            else:
+                label = f"{detection.class_name}: {detection.confidence:.2f}"
             
             # 텍스트 크기 계산
             (text_width, text_height), baseline = cv2.getTextSize(

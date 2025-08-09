@@ -65,7 +65,8 @@ async function connect() {
             video: { 
                 width: { ideal: 1280 },
                 height: { ideal: 720 },
-                frameRate: { ideal: 30 }
+                frameRate: { ideal: 30 },
+                mimeType: 'video/H264;codecs=avc1'
             }, 
             audio: true 
         }).then(stream => {
@@ -203,6 +204,21 @@ function createPeer(target, stream) {
         peer.on('error', (error) => {
             log(`❌ ${target} peer 에러: ${error.message}`, 'error');
             console.error(`${target} peer 에러:`, error);
+        });
+
+        // Data channel 이벤트 처리
+        peer.on('data', (data) => {
+            
+            // Uint8Array인 경우 문자열로 디코딩
+            if (data instanceof Uint8Array) {
+                try {
+                    const decoder = new TextDecoder('utf-8');
+                    const decodedString = decoder.decode(data);
+                    console.log('📨 Data Channel 수신 데이터: ', decodedString);
+                } catch (error) {
+                    console.log('📨 디코딩 실패:', error);
+                }
+            }
         });
         
     } catch (error) {

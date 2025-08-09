@@ -27,6 +27,7 @@ class ConnectionManager:
             cls._instance = super(ConnectionManager, cls).__new__(cls)
             cls._instance.active_connections: List[WebSocket] = []
             cls._instance.peer_connections = {}  # sessionId -> RTCPeerConnection
+            cls._instance.added_tracks = {}     # sessionId -> { videoTrack, audioTrack }
         return cls._instance
     
     def __init__(self):

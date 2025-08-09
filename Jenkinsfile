@@ -46,6 +46,7 @@ pipeline {
 
         // 기타 환경변수
         JWT_SECRET = credentials('jwt-secret')
+        VITE_TEST_KEY = credentials('VITE_TEST_KEY')
     }
     
     stages {       
@@ -151,6 +152,7 @@ pipeline {
                             --restart unless-stopped \\
                             -p ${FE_PORT}:80 \\
                             -e VITE_API_BASE_URL="\$VITE_API_BASE_URL" \\
+                            -e VITE_TEST_KEY="\$VITE_TEST_KEY" \\
                             ${FE_IMAGE}:${DOCKER_TAG}
 
                         # AI 컨테이너 시작
@@ -185,6 +187,7 @@ pipeline {
             }
         }
     }
+    
     post {
         always {
             // 워크스페이스 정리 (디스크 공간 절약)
