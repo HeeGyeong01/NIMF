@@ -1,4 +1,4 @@
-const wrtc = require('@roamhq/wrtc');
+const wrtc = require('wrtc');
 
 /**
  * 더미 오디오 트랙 생성

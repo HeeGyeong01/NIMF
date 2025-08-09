@@ -1,5 +1,5 @@
-const wrtc = require('@roamhq/wrtc');
-const { nonstandard : {RTCVideoSink, RTCAudioSink} } = require('@roamhq/wrtc');
+const wrtc = require('wrtc');
+const { nonstandard : {RTCVideoSink, RTCAudioSink} } = require('wrtc');
 const {spawn} = require('child_process');
 const { sessionToPeers, sessionToStream } = require('./handler');
 

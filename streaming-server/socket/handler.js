@@ -1,5 +1,5 @@
 
-const wrtc = require('@roamhq/wrtc');
+const wrtc = require('wrtc');
 const { bindPeerEvents } = require('./bind-peer-events');
 
 
