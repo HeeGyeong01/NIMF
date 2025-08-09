@@ -99,8 +99,8 @@ pipeline {
         stage('Build streaming-server'){
             steps{
                 dir('streaming-server'){
-                    // STREAMING 서버 Docker 이미지 빌드
-                    sh "docker build -t ${STREAMING_IMAGE}:${DOCKER_TAG} ."
+                    // STREAMING 서버 Docker 이미지 빌드 (캐시 없이 강제 리빌드)
+                    sh "docker build --no-cache -t ${STREAMING_IMAGE}:${DOCKER_TAG} ."
                     sh "docker tag ${STREAMING_IMAGE}:${DOCKER_TAG} ${STREAMING_IMAGE}:latest"
                     
                     // 이미지 크기 확인
