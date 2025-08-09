@@ -1,18 +1,18 @@
-# Node.js 18 Alpine 이미지 사용 (가벼운 버전)
-FROM node:18-alpine
+# Node.js 18 Ubuntu 베이스 이미지 사용 (wrtc 호환성)
+FROM node:18-bullseye-slim
 
 # 작업 디렉토리 설정
 WORKDIR /app
 
-# 빌드 도구 및 FFmpeg 설치 (wrtc 네이티브 바이너리 빌드에 필요)
-RUN apk add --no-cache \
+# 시스템 패키지 업데이트 및 필요한 도구 설치
+RUN apt-get update && apt-get install -y \
     ffmpeg \
     python3 \
     make \
     g++ \
     gcc \
-    musl-dev \
-    linux-headers
+    build-essential \
+    && rm -rf /var/lib/apt/lists/*
 
 # package.json과 package-lock.json 복사
 COPY package*.json ./
