@@ -77,22 +77,22 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
         '-tune', 'zerolatency',
         '-profile:v', 'main',       // 더 나은 압축률
         '-level', '3.1',
-        '-b:v', '1200k',            // 더 낮은 비트레이트
-        '-maxrate', '1500k',
-        '-bufsize', '2000k',
+        '-b:v', '600k',             // 훨씬 낮은 비트레이트
+        '-maxrate', '800k',
+        '-bufsize', '1200k',
         '-pix_fmt', 'yuv420p',
-        '-g', '30',                 // 더 짧은 GOP
-        '-keyint_min', '30',
+        '-g', '15',                 // 매우 짧은 GOP (부하 분산)
+        '-keyint_min', '15',
         '-sc_threshold', '0',       // 씬 변경 감지 비활성화
         '-refs', '1',               // 참조 프레임 최소화
         '-me_method', 'dia',        // 빠른 모션 추정
-        '-subq', '1',               // 빠른 서브픽셀 모션 추정
+        '-subq', '0',               // 서브픽셀 모션 추정 비활성화 (극한 최적화)
         '-trellis', '0',            // Trellis 최적화 비활성화
         '-flags', '+global_header', // 글로벌 헤더
         
         // 오디오 인코딩 - 최소 지연
         '-c:a', 'aac',
-        '-b:a', '96k',              // 더 낮은 오디오 비트레이트
+        '-b:a', '64k',              // 최소 오디오 비트레이트
         '-ar', '44100',             // 표준 샘플레이트
 
         // 출력 최적화 - 실시간 스트리밍
@@ -157,25 +157,40 @@ function handleTracks(ffmpegProcess, videoTrack, audioTrack, width, height) {
     ffmpegProcess.stdio[3].on('error', (err) => handlePipeError(err, '비디오'));
     ffmpegProcess.stdio[4].on('error', (err) => handlePipeError(err, '오디오'));
 
-    // 비디오 프레임 처리 - 안전한 파이프 쓰기
+    // 비디오 프레임 처리 - 성능 저하 방지 프레임 드롭
     let frameCount = 0;
+    let processedFrames = 0;
+    let lastFrameTime = Date.now();
+    
     videoSink.onframe = ({frame}) => {
         frameCount++;
         
-        // 처음 5프레임 정보 로깅
-        if (frameCount <= 5) {
-            console.log(`📹 프레임 #${frameCount}:`, {
+        // 프레임 드롭 로직 (성능 저하 시 프레임 건너뛰기)
+        const now = Date.now();
+        const timeDiff = now - lastFrameTime;
+        
+        // 25ms(40fps) 미만이면 프레임 스킵하여 부하 감소
+        if (timeDiff < 25) {
+            return;
+        }
+        lastFrameTime = now;
+        processedFrames++;
+        
+        // 처음 3프레임만 정보 로깅 (성능 개선)
+        if (processedFrames <= 3) {
+            console.log(`📹 프레임 #${processedFrames}:`, {
                 width: frame.width,
                 height: frame.height,
                 format: frame.format,
                 dataLength: frame.data ? frame.data.length : 'N/A',
-                expectedDataLength: frame.width * frame.height * 1.5 // YUV420P 기준
+                expectedDataLength: frame.width * frame.height * 1.5,
+                dropRate: `${((frameCount - processedFrames) / frameCount * 100).toFixed(1)}%`
             });
         }
         
-        // 프레임 카운터 로깅 (10초마다)
-        if (frameCount % 300 === 0) {
-            console.log(`📊 프레임 전송 상태: ${frameCount}프레임 전송됨`);
+        // 프레임 카운터 로깅 (15초마다로 빈도 감소)
+        if (processedFrames % 450 === 0) {
+            console.log(`📊 프레임 상태: 수신=${frameCount}, 처리=${processedFrames}, 드롭률=${((frameCount - processedFrames) / frameCount * 100).toFixed(1)}%`);
         }
         
         // FFmpeg 프로세스와 파이프가 살아있는지 확인
