@@ -10,7 +10,7 @@ const { spawn } = require('child_process');
 const os = require('os');
 const router = express.Router();
 const path = require('path');
-const { RTCPeerConnection, nonstandard: { RTCAudioSink, RTCVideoSink } } = require('wrtc');
+const { RTCPeerConnection, nonstandard: { RTCAudioSink, RTCVideoSink } } = require('@roamhq/wrtc');
 
 const { handleStream } = require('../socket/stream-handler');
 
