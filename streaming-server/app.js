@@ -18,7 +18,9 @@ const server = createServer(app); // http 서버 생성
 // Socket.IO 서버 설정
 const io = new Server(server, {
   cors:{
-    origin: process.env.AI_BASE_URL || '*'
+    origin: [
+      process.env.AI_ORIGIN,
+    ]
   }
 })
 

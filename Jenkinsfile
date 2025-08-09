@@ -39,6 +39,7 @@ pipeline {
         SERVER_BASE_URL = credentials('SERVER_BASE_URL')	
         CLIENT_BASE_URL = credentials('CLIENT_BASE_URL')
         VITE_API_BASE_URL = credentials('VITE_API_BASE_URL')
+        VITE_AI_BASE_URL = credentials('VITE_AI_BASE_URL')
 
         // Twilio 환경변수
         ACCOUNT_SID = credentials('ACCOUNT_SID')
@@ -152,6 +153,7 @@ pipeline {
                             --restart unless-stopped \\
                             -p ${FE_PORT}:80 \\
                             -e VITE_API_BASE_URL="\$VITE_API_BASE_URL" \\
+                            -e VITE_AI_BASE_URL="\$VITE_AI_BASE_URL" \\
                             -e VITE_TEST_KEY="\$VITE_TEST_KEY" \\
                             ${FE_IMAGE}:${DOCKER_TAG}
 
@@ -171,6 +173,7 @@ pipeline {
                             -p ${STREAMING_PORT}:${STREAMING_PORT} \\
                             -e PORT=${STREAMING_PORT} \\
                             -e NODE_ENV=production \\
+                            -e AI_ORIGIN="http://ai-server:8000" \\
                             ${STREAMING_IMAGE}:${DOCKER_TAG}
 
                         # 네트워크 상태 확인
