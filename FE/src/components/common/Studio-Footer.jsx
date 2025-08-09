@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBroadcastStore } from '@/stores/broadcastStore';
+import { useWebrtcStore } from '@/stores/webrtcStore';
 import axios from 'axios';
 
 import cameraOnIcon from '@/assets/icons/camera-on.svg';
@@ -22,6 +23,8 @@ export default function StudioFooter() {
     toggleRecording,
   } = useBroadcastStore();
 
+  const { sessionId } = useWebrtcStore();
+
   // 방송 시간 측정
   const liveTime = useRef(0);
   const intervalRef = useRef(null);
@@ -33,6 +36,8 @@ export default function StudioFooter() {
     try {
       const res = await axios.post('http://localhost:5002/stream/start', {
         streamKey,
+        sessionId,
+        platform: 'google',
       });
       console.log(res.data);
     } catch (err) {
