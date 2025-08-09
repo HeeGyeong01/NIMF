@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+// import axios from 'axios';
+import axios from '@/lib/axios'; 
 import { isEqual, cloneDeep  } from 'lodash'; // 프리셋<->사용자설정 비교용 lodash 설치
 import useSettingStore from '@/stores/settingStore'; // store import
 
@@ -117,17 +118,6 @@ const presets = {
   }
 }
 
-
-
-// // 프리셋 <-> 사용자값 비교 전 금지어 제거 (얘 있으면 정확한 비교가 안되니까)
-// function removeBannedWords(obj) {
-//   const cleaned = JSON.parse(JSON.stringify(obj));
-//   if (cleaned?.audio?.category?.bannedWords) {
-//     cleaned.audio.category.bannedWords = []; // 항상 빈 배열로 만듦
-//   }
-//   return cleaned;
-// }
-
 // 객체 내에서 특정 key들(경로) 제외 (현재는 금지어 제외 하나에만 씀)
 function deepOmit(obj, paths = []) {
   const result = typeof structuredClone === 'function' 
@@ -151,15 +141,23 @@ function deepOmit(obj, paths = []) {
 
 // 프리셋 <-> 사용자값 비교
 function findMatchingPresetId(userSetting, presetsObj) {
-  const cleanedUserSetting = deepOmit(userSetting, ['audio.category.bannedWords']);
+  const omitPaths = ['audio.category.bannedWords']
 
-  for (const [key, value] of Object.entries(presetsObj)) {
-    if (isEqual(cleanedUserSetting, value)) {
-      return key;
+  // 사용자 설정에서 bannedWords만 제거
+  const cleanedUser = deepOmit(userSetting, omitPaths)
+
+  // 각 프리셋(value)에 대해 반복
+  for (const [key, preset] of Object.entries(presetsObj)) {
+    // 이 preset 객체 내부에서만 bannedWords를 제거
+    const cleanedPreset = deepOmit(preset, omitPaths)
+
+    // 비교
+    if (isEqual(cleanedUser, cleanedPreset)) {
+      return key
     }
   }
 
-  return null;
+  return null
 }
 
 
@@ -233,12 +231,13 @@ function FilteringSettingModal({ isOpen, onClose}) {
 
   // 최종 설정값 DB에 반영 (PUT요청)
   const handleSave = async (data) => {
+    console.log('✅ handleSave 실행됨:', data);
     try {
-      await axios.put(`http://i13a309.p.ssafy.io:3000/broadcast/setting`, data);
-      console.log(`필터링 setting 저장 성공`);
+      await axios.put('/user/setting', data);  // baseURL과 쿠키는 이미 적용됨!
+      console.log('✅ 필터링 setting 저장 성공');
       onClose();
     } catch (error) {
-      console.error(`필터링 setting 저장 실패`, error);
+      console.error('❌ 필터링 setting 저장 실패:', error);
     }
   };
 

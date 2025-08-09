@@ -38,7 +38,11 @@ export default function StudioFooter() {
         console.warn('세션 ID가 아직 없습니다. WebRTC 연결을 먼저 수립하세요.');
         return;
       }
-      const res = await axios.post(`${AI_BASE}/stream/${sessionId}/start`, { streamKey });
+      const res = await axios.post(`${AI_BASE_URL}/stream/${sessionId}/start`, { 
+        streamKey,
+        sessionId,
+        platform: 'google', 
+      });
       console.log(res.data);
     } catch (err) {
       console.error('송출 시작 실패:', err.response?.data || err.message);
