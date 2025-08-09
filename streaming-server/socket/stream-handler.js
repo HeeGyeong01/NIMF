@@ -1,4 +1,5 @@
 const wrtc = require('@roamhq/wrtc');
+const { nonstandard : {RTCVideoSink, RTCAudioSink} } = require('@roamhq/wrtc');
 const {spawn} = require('child_process');
 const { sessionToPeers, sessionToStream } = require('./handler');
 
@@ -22,13 +23,13 @@ const handleStream = (sessionId, streamKey, platform) => {
         return { success: false, message: '이미 스트리밍 중입니다' };
     }
     
-    // FFmpeg 스트리밍 시작
+    // FFmpeg 스트리밍 시작 (실제 프레임 크기 사용)
     console.log(`🚀 FFmpeg 스트리밍 시작: ${sessionId}`);
-    const ffmpegProcess = startFFmpegStreaming(sessionId, streamKey, 1280, 720);
+    const ffmpegProcess = startFFmpegStreaming(sessionId, streamKey, 640, 360);
     
     if (ffmpegProcess) {
         // 저장된 트랙을 사용하여 FFmpeg와 연결
-        handleTracks(ffmpegProcess, streamInfo.videoTrack, streamInfo.audioTrack, 1280, 720);
+        handleTracks(ffmpegProcess, streamInfo.videoTrack, streamInfo.audioTrack, 640, 360);
         
         // 스트림 정보 업데이트
         streamInfo.streamKey = streamKey;
@@ -49,11 +50,15 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
     const rtmpUrl = `rtmp://a.rtmp.youtube.com/live2/${streamKey}`;
 
     const ffmpegProcess = spawn('ffmpeg', [
-        // 비디오 입력
+        // 전역 옵션
+        '-loglevel', 'verbose',
+        
+        // 비디오 입력 (더 유연한 설정)
         '-f', 'rawvideo',
-        '-pix_fmt', 'yuv420p',
-        '-s', `${width}x${height}`, // 해상도 맞추기
+        '-pix_fmt', 'yuv420p',  // 일반적인 포맷으로 변경
+        '-s', `${width}x${height}`,
         '-r', '30',
+        '-fflags', '+genpts',    // 타임스탬프 생성
         '-i', 'pipe:3',
 
         // 오디오 입력
@@ -62,27 +67,35 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
         '-ac', '2',
         '-i', 'pipe:4',
 
-        // 인코딩 옵션
+        // 비디오 인코딩 옵션 (더 안정적인 설정)
         '-c:v', 'libx264',
-        '-preset', 'ultrafast',
+        '-preset', 'veryfast',    // 더 빠른 인코딩
         '-tune', 'zerolatency',
+        '-b:v', '1500k',          // 더 낮은 비트레이트
+        '-maxrate', '2000k',
+        '-bufsize', '3000k',
+        '-pix_fmt', 'yuv420p',
+        '-g', '60',               // GOP 크기
+        '-keyint_min', '60',      // 최소 키프레임 간격
+        
+        // 오디오 인코딩 옵션
         '-c:a', 'aac',
         '-b:a', '128k',
 
-        // 출력
+        // 출력 옵션
         '-f', 'flv',
+        '-flvflags', 'no_duration_filesize',
         rtmpUrl
     ], {
-        stdio: ['ignore', 'inherit', 'inherit', 'pipe', 'pipe']
+        stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe']
     });
 
     return ffmpegProcess;
 }
 
 function handleTracks(ffmpegProcess, videoTrack, audioTrack, width, height) {
-    console.log(`⚠️  WebRTC → FFmpeg 직접 연결은 @roamhq/wrtc에서 지원하지 않음`);
-    console.log(`📝 대안 방법 필요: Canvas, MediaRecorder, 또는 GStreamer 사용`);
-    console.log(`🔧 현재는 FFmpeg 프로세스만 실행 상태`);
+    const videoSink = new RTCVideoSink(videoTrack);
+    const audioSink = new RTCAudioSink(audioTrack);
     
     // 임시로 FFmpeg 프로세스 상태 확인
     ffmpegProcess.stderr.on('data', (data) => {
@@ -96,20 +109,49 @@ function handleTracks(ffmpegProcess, videoTrack, audioTrack, width, height) {
     ffmpegProcess.on('error', (err) => {
         console.error(`FFmpeg 에러:`, err);
     });
+
+    // 비디오 프레임 처리
+    let frameCount = 0;
+    videoSink.onframe = ({frame}) => {
+        frameCount++;
+        
+        // 처음 5프레임 정보 로깅
+        if (frameCount <= 5) {
+            console.log(`📹 프레임 #${frameCount}:`, {
+                width: frame.width,
+                height: frame.height,
+                format: frame.format,
+                dataLength: frame.data ? frame.data.length : 'N/A',
+                expectedDataLength: frame.width * frame.height * 1.5 // YUV420P 기준
+            });
+        }
+        
+        // 프레임 카운터 로깅 (10초마다)
+        if (frameCount % 300 === 0) {
+            console.log(`📊 프레임 전송 상태: ${frameCount}프레임 전송됨`);
+        }
+        
+        // frame.data가 Buffer가 아니면 변환
+        const videoBuffer = Buffer.isBuffer(frame.data) ? frame.data : Buffer.from(frame.data);
+        ffmpegProcess.stdio[3].write(videoBuffer);
+    }
+
+    // 오디오 데이터 처리
+    audioSink.ondata = (data) => {
+        // Int16Array를 Buffer로 변환
+        const audioBuffer = Buffer.from(data.samples.buffer, data.samples.byteOffset, data.samples.byteLength);
+        ffmpegProcess.stdio[4].write(audioBuffer);
+    }
     
     // 트랙 종료 이벤트
     videoTrack.onended = () => {
-        console.log(`비디오 트랙 종료`);
-        if (ffmpegProcess && !ffmpegProcess.killed) {
-            ffmpegProcess.kill('SIGINT');
-        }
+        videoSink.stop();
+        if (ffmpegProcess) ffmpegProcess.stdio[3].end();
     };
     
     audioTrack.onended = () => {
-        console.log(`오디오 트랙 종료`);
-        if (ffmpegProcess && !ffmpegProcess.killed) {
-            ffmpegProcess.kill('SIGINT');
-        }
+        audioSink.stop();
+        if (ffmpegProcess) ffmpegProcess.stdio[4].end();
     };
 }
 

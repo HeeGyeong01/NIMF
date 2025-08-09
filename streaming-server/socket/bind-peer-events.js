@@ -1,4 +1,5 @@
 
+
 const bindPeerEvents = (peer, sessionId, socket) => {
     // handler.js에서 sessionToStream을 동적으로 가져오기 (순환 참조 해결)
     const { sessionToStream } = require('./handler');
@@ -48,6 +49,7 @@ const bindPeerEvents = (peer, sessionId, socket) => {
         
         if (track.kind === 'video') {
             console.log(`🎥 비디오 트랙 활성화: ${sessionId}, 상태: ${track.readyState}`);
+            // receivedTracks.video = new RTCVideoSink(track);
             receivedTracks.video = track;
             
             // 트랙 종료 이벤트
@@ -56,6 +58,7 @@ const bindPeerEvents = (peer, sessionId, socket) => {
             };
         } else if (track.kind === 'audio') {
             console.log(`🎥 오디오 트랙 활성화: ${sessionId}, 상태: ${track.readyState}`);
+            // receivedTracks.audio = new RTCAudioSink(track);
             receivedTracks.audio = track;
             
             // 트랙 종료 이벤트
@@ -68,13 +71,13 @@ const bindPeerEvents = (peer, sessionId, socket) => {
         if (receivedTracks.video && receivedTracks.audio) {
             console.log(`🎬 모든 트랙 수신 완료 - 송출 준비됨: ${sessionId}`);
             
-            // 세션에 트랙 정보 저장 (나중에 API 호출 시 사용)
-            sessionToStream.set(sessionId, {
-                isStreamReady: true,
-                videoTrack: receivedTracks.video,
-                audioTrack: receivedTracks.audio,
-                mediaStream: stream,
-            });
+            // 세션에 트랙 정보 저장 (기존 정보 병합)
+            const streamInfo = sessionToStream.get(sessionId) || {};
+            streamInfo.isStreamReady = true;
+            streamInfo.videoTrack = receivedTracks.video;
+            streamInfo.audioTrack = receivedTracks.audio;
+            streamInfo.mediaStream = stream;
+            sessionToStream.set(sessionId, streamInfo);
             console.log(`📦 스트림 정보 저장 완료: ${sessionId}`);
         }
     };
