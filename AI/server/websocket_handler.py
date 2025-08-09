@@ -15,6 +15,7 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import json
 from webrtc.unified_peer import create_unified_peer_connection
 from aiortc import RTCSessionDescription, RTCIceCandidate
+from streaming_server_manager import StreamingServerManager
 
 async def handle_webrtc_message(data, websocket, manager):
     """
@@ -29,16 +30,19 @@ async def handle_webrtc_message(data, websocket, manager):
     target = data.get('target', 'unified')  # target 정보 추출 (하위 호환성)
     signal = data['signal']
 
+    # breakpoint()
+
     # WebRTC Offer 처리
     if signal["type"] == "offer":
         if session_id not in manager.peer_connections:
             manager.peer_connections[session_id] = {}
+            manager.added_tracks[session_id] = {}
         
         # 모든 요청을 통합 피어로 처리
-        pc = create_unified_peer_connection(websocket)
+        pc = create_unified_peer_connection(websocket, manager, session_id)
         print(f"📡 통합 서버 offer 수신 (target: {target}) → answer 생성")
             
-        manager.peer_connections[session_id][target] = pc
+        manager.peer_connections[session_id] = pc
 
         desc = RTCSessionDescription(sdp=signal["sdp"], type=signal["type"])
         await pc.setRemoteDescription(desc)
@@ -53,6 +57,17 @@ async def handle_webrtc_message(data, websocket, manager):
                 "sdp": pc.localDescription.sdp
             }
         }))
+
+        # 스트리밍 서버와의 WebRTC 연결 시작
+        try:
+            streaming_manager = StreamingServerManager.get_instance(manager)
+            await streaming_manager.connect_to_streaming_server(manager, session_id, pc)
+        except Exception as e:
+            print(f"❌ 스트리밍 서버 연결 실패: {e}")
+            # 스트리밍 서버 연결 실패해도 클라이언트 연결은 유지
+
+
+
 
     # ICE Candidate 처리
     elif signal["type"] == "ice":

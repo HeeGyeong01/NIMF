@@ -16,7 +16,7 @@ from aiortc import RTCPeerConnection, RTCIceServer, RTCConfiguration
 from unified_track import AudioEchoTrack, VideoEchoTrack, UnifiedMediaTrack
 import json
 
-def create_unified_peer_connection(websocket):
+def create_unified_peer_connection(websocket, manager, session_id):
     """
     비디오와 오디오를 함께 처리하는 통합 WebRTC 피어 연결을 생성하고 설정합니다.
     
@@ -55,7 +55,10 @@ def create_unified_peer_connection(websocket):
             print("🎧 오디오 트랙 수신: ", track)
             echo_track = AudioEchoTrack(track)
             pc.addTrack(echo_track)
-            
+
+            # 같은 트랙 저장 -> 스트리밍 서버에도 추가하기
+            manager.added_tracks[session_id]['audio'] = echo_track
+
             # 음성 인식 시작
             echo_track.start_speech_recognition()
             
@@ -64,9 +67,30 @@ def create_unified_peer_connection(websocket):
             print("📹 비디오 트랙 수신: ", track)
             echo_track = VideoEchoTrack(track)
             pc.addTrack(echo_track)
+
+            # 같은 트랙 저장 -> 스트리밍 서버에도 추가하기
+            manager.added_tracks[session_id]['video'] = echo_track
             
         else:
             print(f"🚨 알 수 없는 트랙 타입: {track.kind}")
+
+    @pc.on("datachannel")
+    def on_datachannel(channel):
+        """
+        Data Channel 수신 시 호출되는 이벤트 핸들러
+        """
+        print(f"📡 Data Channel 수신: {channel}")
+        print(f"📡 Data Channel 상태: {channel.readyState}")
+        print(f"📡 Data Channel 라벨: {channel.label}")
+        print(f"📡 Data Channel ID: {channel.id}")
+        channel.send("Hello from server")
+        print(pc.getSenders())
+        print(pc.getReceivers())
+        print(pc.getTransceivers())
+
+        pc.getSenders()[0].track.set_data_channel(channel)
+        pc.getSenders()[1].track.set_data_channel(channel)
+        
 
     @pc.on("icecandidate")
     async def on_icecandidate(candidate):

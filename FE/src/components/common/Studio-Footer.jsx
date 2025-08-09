@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBroadcastStore } from '@/stores/broadcastStore';
+import axios from 'axios';
+
 import cameraOnIcon from '@/assets/icons/camera-on.svg';
 import cameraOffIcon from '@/assets/icons/camera-off.svg';
 import micOnIcon from '@/assets/icons/mic-on.svg';
@@ -24,6 +26,45 @@ export default function StudioFooter() {
   const liveTime = useRef(0);
   const intervalRef = useRef(null);
   const [, forceUpdate] = useState(0); // 시간 업데이트용 리렌더
+  const testKey = import.meta.env.VITE_TEST_KEY; // test용 stream key
+
+  // 송출 axios
+  const startStreaming = async (streamKey)=>{
+    try {
+      const res = await axios.post('http://localhost:5002/stream/start', {
+        streamKey,
+      });
+      console.log(res.data);
+    } catch (err) {
+      console.error('송출 시작 실패:', err.response?.data || err.message);
+    }
+  };
+  
+  const handleStreamStart = () => {
+    startStreaming(testKey);
+  }
+
+  const stopStreaming = async () => {
+    try {
+      const res = await axios.post('http://localhost:5002/stream/stop');
+      console.log(res.data);  // 🛑 송출 종료됨
+    } catch (err) {
+      console.error('송출 종료 실패:', err.response?.data || err.message);
+    }
+  };
+
+  const handleLiveToggle = () => {
+    if (!isLive) {
+      // 방송 시작
+      startStreaming(testKey);
+    } else {
+      // 방송 종료
+      stopStreaming();
+    }
+
+    toggleLive();
+  };
+
 
   useEffect(() => {
     if (isLive) {
@@ -138,7 +179,7 @@ export default function StudioFooter() {
         {/* 방송 / 녹화 버튼 */}
         <div className="flex items-center gap-2 flex-wrap">
           <Button
-            onClick={toggleLive}
+            onClick={handleLiveToggle}
             variant="default"
             className={`px-5 py-3 sm:px-7 sm:py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
               isLive
@@ -149,7 +190,7 @@ export default function StudioFooter() {
             {isLive ? '방송 종료' : '방송 시작'}
           </Button>
 
-          <Button
+          {/* <Button
             onClick={toggleRecording}
             variant="default"
             className={`px-5 py-3 sm:px-7 sm:py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
@@ -159,7 +200,7 @@ export default function StudioFooter() {
             }`}
           >
             {isRecording ? '녹화 종료' : '녹화 시작'}
-          </Button>
+          </Button> */}
         </div>
       </div>
     </footer>

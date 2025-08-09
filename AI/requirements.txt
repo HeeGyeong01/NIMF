@@ -8,6 +8,7 @@ sherpa-onnx==1.12.6
 numpy==1.24.3
 soundfile==0.12.1
 opencv-python==4.8.1.78
-ultralytics==8.0.196
+ultralytics
 torch==2.0.1
 torchvision==0.15.2
+lap>=0.5.12

@@ -6,7 +6,7 @@
 @description 비디오와 오디오를 통합 처리하는 MediaStreamTrack 구현체입니다.
 """
 
-from webrtc.video_processor import VideoEchoTrack
+from ai_video.video_processor import VideoEchoTrack
 from webrtc.audio_processor import AudioEchoTrack
 
 class UnifiedMediaTrack:
@@ -33,22 +33,16 @@ class UnifiedMediaTrack:
         self.audio_track = AudioEchoTrack(track)
         print("🎧 오디오 트랙이 통합 처리기에 추가되었습니다.")
         
-    def add_video_track(self, track, enable_object_detection: bool = False, yolo_model_path: str = "yolov8n.pt"):
+    def add_video_track(self, track):
         """
         비디오 트랙을 추가합니다.
         
         @param {MediaStreamTrack} track - 비디오 트랙
-        @param {bool} enable_object_detection - 물체 감지 기능 활성화 여부
-        @param {str} yolo_model_path - YOLO 모델 경로
         """
-        self.video_track = VideoEchoTrack(
-            track, 
-            enable_object_detection=enable_object_detection,
-            yolo_model_path=yolo_model_path
-        )
+        self.video_track = VideoEchoTrack(track)
+        
         print("📹 비디오 트랙이 통합 처리기에 추가되었습니다.")
-        if enable_object_detection:
-            print("🔍 물체 감지 기능이 활성화되었습니다.")
+        print("🔍 물체 감지 기능이 활성화되었습니다.")
         
     def get_audio_track(self):
         """

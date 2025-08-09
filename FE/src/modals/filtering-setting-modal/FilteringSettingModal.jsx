@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
+// import axios from 'axios';
+import axios from '@/lib/axios'; 
 import { isEqual, cloneDeep  } from 'lodash'; // 프리셋<->사용자설정 비교용 lodash 설치
 import useSettingStore from '@/stores/settingStore'; // store import
 
@@ -117,28 +118,46 @@ const presets = {
   }
 }
 
+// 객체 내에서 특정 key들(경로) 제외 (현재는 금지어 제외 하나에만 씀)
+function deepOmit(obj, paths = []) {
+  const result = typeof structuredClone === 'function' 
+    ? structuredClone(obj)
+    : JSON.parse(JSON.stringify(obj));
 
-
-// 프리셋 <-> 사용자값 비교 전 금지어 제거 (얘 있으면 정확한 비교가 안되니까)
-function removeBannedWords(obj) {
-  const cleaned = JSON.parse(JSON.stringify(obj));
-  if (cleaned?.audio?.category?.bannedWords) {
-    cleaned.audio.category.bannedWords = []; // 항상 빈 배열로 만듦
+  for (const path of paths) {
+    const keys = path.split('.');
+    let temp = result; 
+    for (let i = 0; i < keys.length - 1; i++) {
+      if (!temp[keys[i]]) break;
+      temp = temp[keys[i]];
+    }
+    if (temp && typeof temp === 'object') {
+      delete temp[keys[keys.length - 1]];
+    }
   }
-  return cleaned;
+  return result;
 }
+
 
 // 프리셋 <-> 사용자값 비교
 function findMatchingPresetId(userSetting, presetsObj) {
-  const cleanedUserSetting = removeBannedWords(userSetting);
+  const omitPaths = ['audio.category.bannedWords']
 
-  for (const [key, value] of Object.entries(presetsObj)) {
-    if (isEqual(cleanedUserSetting, value)) {
-      return key;
+  // 사용자 설정에서 bannedWords만 제거
+  const cleanedUser = deepOmit(userSetting, omitPaths)
+
+  // 각 프리셋(value)에 대해 반복
+  for (const [key, preset] of Object.entries(presetsObj)) {
+    // 이 preset 객체 내부에서만 bannedWords를 제거
+    const cleanedPreset = deepOmit(preset, omitPaths)
+
+    // 비교
+    if (isEqual(cleanedUser, cleanedPreset)) {
+      return key
     }
   }
 
-  return null;
+  return null
 }
 
 
@@ -174,13 +193,31 @@ function FilteringSettingModal({ isOpen, onClose}) {
   }, [isOpen]); // 사용자가 값을 바꿀때마다 실행시키고싶으면 배열에 [, video, audio] 추가하면 됨
 
 
-  // Preset 변경 시 store 전체 Preset 세팅값으로 덮어쓰기
+  // Preset 변경 시 store 전체 Preset 세팅값으로 덮어쓰기 (금지어 제외)
   useEffect(() => {
-    if (activePreset && presets[activePreset]) {
-      initializeSetting(presets[activePreset])
-      setIsDirty(false);
-    }
-  }, [activePreset, initializeSetting])
+    if (!activePreset || !presets[activePreset]) return;
+  
+    const currentBannedWords = audio?.category?.bannedWords || [];
+  
+    const presetWithoutBannedWords = deepOmit(presets[activePreset], [
+      'audio.category.bannedWords',
+    ]);
+  
+    const mergedSetting = {
+      ...presetWithoutBannedWords,
+      audio: {
+        ...presetWithoutBannedWords.audio,
+        category: {
+          ...presetWithoutBannedWords.audio.category,
+          bannedWords: currentBannedWords,
+        },
+      },
+    };
+  
+    initializeSetting(mergedSetting);
+    setIsDirty(false);
+  }, [activePreset]);
+  
 
 
   // video OR audio 바뀔 때마다 preset 버튼 해제
@@ -194,12 +231,13 @@ function FilteringSettingModal({ isOpen, onClose}) {
 
   // 최종 설정값 DB에 반영 (PUT요청)
   const handleSave = async (data) => {
+    console.log('✅ handleSave 실행됨:', data);
     try {
-      await axios.put(`http://i13a309.p.ssafy.io:3000/broadcast/setting`, data);
-      console.log(`필터링 setting 저장 성공`);
+      await axios.put('/user/setting', data);  // baseURL과 쿠키는 이미 적용됨!
+      console.log('✅ 필터링 setting 저장 성공');
       onClose();
     } catch (error) {
-      console.error(`필터링 setting 저장 실패`, error);
+      console.error('❌ 필터링 setting 저장 실패:', error);
     }
   };
 
@@ -212,7 +250,7 @@ function FilteringSettingModal({ isOpen, onClose}) {
       // onClick={onClose}
     >
       {/* 실제 모달 영역 */}
-      <div className="w-[1120px] px-8 py-7 relative bg-zinc-800 rounded-3xl overflow-hidden">
+      <div className="flex flex-col h-[820px] w-[1120px] gap-4 px-8 py-7 relative bg-zinc-800 rounded-3xl overflow-hidden">
         {/* 닫기 버튼 */}
         <button
           onClick={(e) => {
@@ -227,8 +265,8 @@ function FilteringSettingModal({ isOpen, onClose}) {
         </button>
   
         {/* 🔽 스크롤 가능 영역으로 감싸기 */}
-        <div className="max-h-[90vh] overflow-y-auto">
-          <div className="self-stretch space-y-8">
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          <div className="self-stretch space-y-6">
             <h1 className="text-xl font-bold">필터링 설정하기</h1>
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-2">
@@ -240,7 +278,7 @@ function FilteringSettingModal({ isOpen, onClose}) {
               </p>
             </div>
             {/* 프리셋 세팅 영역 */}
-            <div className="self-stretch items-stretch flex flex-col justify-start gap-4">
+            <div className="self-stretch items-stretch flex flex-col justify-start gap-4 ">
               {/* 탭 영역 */}
               <PresetTabs
                 activePreset={activePreset}

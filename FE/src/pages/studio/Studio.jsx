@@ -73,7 +73,8 @@ function Studio() {
   const [labelBarHeight, setLabelBarHeight] = useState(0);
 
   // 로그용
-  const [logs, setLogs] = useState([]);
+  const logs = useWebrtcStore((s) => s.logs);
+const lastLogKey = useWebrtcStore((s) => s.lastLogKey);
   
   // 카메라 관련 상태
   const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
@@ -96,7 +97,7 @@ function Studio() {
   const user = useAuthStore((s) => s.user);
 
   // Preset 모달
-  const [isPresetOpen, setIsPresetOpen] = useState(true);
+  const [isPresetOpen, setIsPresetOpen] = useState(false);
   const handlePresetClose = () => setIsPresetOpen(false);
 
   // FilteringSetting 모달
@@ -109,7 +110,7 @@ function Studio() {
   const [isStreamingConfirmOpen, setIsStreamingConfirmOpen] = useState(false); // 두 번째 확인 모달
 
   // 로컬 저장 confirm 모달
-  const [saveConfirmModalOpen, setSaveConfirmModalOpen] = useState(true)
+  const [saveConfirmModalOpen, setSaveConfirmModalOpen] = useState(false)
   const [saveConfirmModalProps, setSaveConfirmModalProps] = useState({
     title: '원본 영상 저장',
     body: '방송이 종료된 후 원본 영상을 저장할까요?',
@@ -235,21 +236,6 @@ function Studio() {
       });
     }
   }, [isCameraOn, localStream]);
-
-  // 테스트용 로깅 코드
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setLogs((prev) => [
-        ...prev,
-        {
-          type: '영상',
-          message: '날카로운 도구 (칼) 이 감지되었습니다.',
-          time: new Date().toLocaleTimeString(),
-        },
-      ]);
-    }, 3000);
-    return () => clearInterval(interval);
-  }, []);
   
   // 모바일환경인지 확인 (가로모드 특화)
   useEffect(() => {
@@ -409,7 +395,7 @@ function Studio() {
               </div>
             </div>
             <div className="w-full">
-              <StudioLogModal logs={logs} />
+              <StudioLogModal logs={logs} lastLogKey={lastLogKey}/>
             </div>
           </div>
         </div>
