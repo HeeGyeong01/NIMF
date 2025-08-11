@@ -20,18 +20,6 @@ const ffmpegPath = isWindows
   // const ffmpegProcess = spawn(ffmpegPath, [...]);
 let ffmpegProcess = null;
 
-// --- test용 POST / start ---
-// router.post('/start', (req, res)=>{
-//   const {streamKey} = req.body;
-//   console.log('받았음!!!! 송출시작!!!!!!!!!');
-//   console.log('✅ POST /stream/start 요청 받음');
-//   console.log(' streamKey: ', streamKey);
-//   if(!streamKey){
-//     return res.status(400).send('streamKey is missing');
-//   }
-//   res.send('🔴 송출 시작 streamKey: ', streamKey);
-// })
-
 // --- 로컬을 사용해 송출하는 버전 ---
 router.post('/start', async (req, res) => {
   const { streamKey } = req.body;
@@ -115,39 +103,6 @@ router.post('/start', async (req, res) => {
   return res.send('🔴 송출 시작!');
 
 });
-
-// --- 아마도 최종 버전과 가장 가까울 버전 ---
-// router.post('/start', (req, res)=>{
-//   const { streamKey } = req.body;
-//   if (!streamKey) return res.status(400).send('streamKey is required');
-//   const rtmpUrl = `rtmp://a.rtmp.youtube.com/live2/${streamKey}`;
-//   // 예시 FFmpeg 명령 (로컬 webcam + audio → RTMP)
-//   ffmpegProcess = spawn('ffmpeg', [
-//     '-re',
-//     '-i', 'pipe:0',
-//     '-c:v', 'copy',
-//     '-c:a', 'aac',
-//     '-f', 'flv',
-//     rtmpUrl,
-//   ]);
-//   ffmpegProcess.stdout.on('data', (data) => {
-//     console.log(`stdout: ${data}`);
-//   });
-//   ffmpegProcess.stderr.on('data', (data) => {
-//     console.error(`stderr: ${data}`);
-//   });
-//   ffmpegProcess.on('close', (code) => {
-//     console.log(`FFmpeg exited with code ${code}`);
-//   });
-//   res.send('🔴 송출 시작');
-// });
-
-
-// --- test용 POST / stop ---
-// router.post('/stop', (req, res)=>{
-//     console.log('✅ POST /stream/stop 요청 받음');
-//   res.send('🛑 (테스트용) 송출 종료 요청 잘 받았음');
-// })
 
 // --- POST / stop ---
 router.post('/stop', (req, res) => {

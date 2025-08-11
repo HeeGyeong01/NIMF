@@ -13,7 +13,7 @@ const useSettingStore = create((set) => ({
     },
     action: {
       filtering: false,
-      alert: false,
+      alert: true,
       logging: false,
     },
   },
