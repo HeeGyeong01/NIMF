@@ -28,7 +28,7 @@ export default function StudioFooter() {
   const intervalRef = useRef(null);
   const [, forceUpdate] = useState(0); // 시간 업데이트용 리렌더
   const testKey = import.meta.env.VITE_TEST_KEY; // test용 stream key
-  const AI_BASE = import.meta.env.VITE_AI_BASE_URL || 'http://localhost:8000';
+  const AI_BASE = import.meta.env.VITE_AI_BASE_URL;
   const sessionId = useWebrtcStore((s) => s.sessionId);
 
   // 송출 axios
