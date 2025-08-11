@@ -160,17 +160,38 @@ function handleTracks(ffmpegProcess, videoTrack, audioTrack) {
     // 비디오 프레임 - 버퍼 시스템 적용 코드
     videoSink.onframe = ({frame}) => {
         try {
+            // 프레임 정보 상세 로깅
+            if (frameCount % 30 === 0) {
+                console.log(`🔍 [Frame Debug] 정보:`, {
+                    width: frame.width,
+                    height: frame.height,
+                    hasData: !!frame.data,
+                    dataLength: frame.data ? frame.data.length : 0,
+                    hasY: !!frame.y,
+                    hasU: !!frame.u, 
+                    hasV: !!frame.v,
+                    strideY: frame.strideY,
+                    strideU: frame.strideU,
+                    strideV: frame.strideV,
+                    timestamp: frame.timestamp,
+                    type: frame.constructor.name
+                });
+            }
+
             let processedFrame;
             
             // 프레임 처리
             if (frame && frame.data) {
                 processedFrame = FrameProcessor.processSimpleFrame(frame);
+                console.log(`📊 [Simple] 처리된 프레임 크기: ${processedFrame.length} bytes`);
             } else {
                 processedFrame = FrameProcessor.processYUVFrame(frame);
+                console.log(`📊 [YUV] 처리된 프레임 크기: ${processedFrame.length} bytes, 해상도: ${frame.width}x${frame.height}`);
             }
             
             // 버퍼에 추가 (FFmpeg로 즉시 전송하지 않음!)
             frameBuffer.addFrame(processedFrame);
+            frameCount++;
             
         } catch (e) {
             console.error(`프레임 처리 에러:`, e);
