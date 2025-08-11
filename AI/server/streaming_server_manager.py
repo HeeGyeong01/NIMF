@@ -1,6 +1,7 @@
 
 import socketio
 import asyncio
+import os
 from aiortc import RTCPeerConnection, RTCSessionDescription, RTCIceCandidate
 
 class StreamingServerManager:
@@ -88,8 +89,11 @@ class StreamingServerManager:
         """스트리밍 서버와 WebRTC 연결 설정"""
         print(f"스트리밍 서버와 연결 시도: {session_id}")
         try:
+            # 환경변수에서 스트리밍 서버 URL 가져오기
+            streaming_server_url = os.getenv('STREAMING_SERVER_URL', 'http://localhost:5002')
+
             # Socket.io 연결
-            await self.sio.connect('http://localhost:5002')
+            await self.sio.connect(streaming_server_url)
             
             # 세션 설정
             await self.sio.emit('set-session', {'sessionId': session_id})

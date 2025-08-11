@@ -162,6 +162,7 @@ pipeline {
                             --network app-network \\
                             --restart unless-stopped \\
                             -p ${AI_PORT}:${AI_PORT} \\
+                            -e STREAMING_SERVER_URL="http://streaming-server:5002" \\
                             ${AI_IMAGE}:${DOCKER_TAG}
 
                         # STREAMING 컨테이너 시작
