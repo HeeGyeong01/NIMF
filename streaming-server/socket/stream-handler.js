@@ -78,7 +78,7 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
         '-maxrate', '2500k',     // 최대 비트레이트 제한
         '-b:v', '2000k',         // 비디오 비트레이트 고정
         '-r:v', '30',            // ✅ 추가: 출력도 강제로 30fps
-        '-vsync', 'cfr',         // Constant Frame Rate 강제
+        '-vsync', 'vfr',         // Variable Frame Rate 강제
         '-c:a', 'aac', '-b:a', '128k', '-ar', '48000',
         '-f', 'flv', rtmpUrl
         ]
