@@ -12,6 +12,7 @@ class FrameBuffer {
       this.outputTimer = null;
       this.ffmpegExited = false;
       this.lastLoggedFps = null;      // 로그 중복 방지용
+      this.lastFrame = null;          // 프레임 복제용
       
       // 통계
       this.stats = {
@@ -58,12 +59,22 @@ class FrameBuffer {
         
         if (this.frames.length > 0) {
             const frame = this.frames.shift();
+            this.lastFrame = frame;  // 마지막 프레임 저장
             this._writeFrame(frame);
         } else {
-            console.warn(`[FrameBuffer] Underrun - waiting for frames (buffer: ${this.frames.length})`);
+            // Underrun: 마지막 프레임 복제
+            if (this.lastFrame) {
+                this._writeFrame(this.lastFrame);
+                console.warn(`[FrameBuffer] Duplicating last frame (underrun)`);
+            } else {
+                console.warn(`[FrameBuffer] Underrun - no frames available`);
+            }
         }
         
-        this._checkDrift(expectedTime);
+        // 드리프트 체크 및 필요시 리셋
+        if (this._checkDrift(expectedTime)) {
+            expectedTime = Date.now();  // 큰 드리프트 발생시 타이머 리셋
+        }
         
         // 다음 실행 예약 (동적 간격)
         if (this.isOutputting) {
@@ -101,12 +112,16 @@ class FrameBuffer {
       }
   }
   
-  // 드리프트 체크
+  // 드리프트 체크 및 리셋
   _checkDrift(expectedTime) {
       const drift = Date.now() - expectedTime;
-      if (Math.abs(drift) > 10) {
+      if (Math.abs(drift) > 50) {
+          console.warn(`[FrameBuffer] Large drift detected: ${drift.toFixed(1)}ms - RESETTING timer`);
+          return true;  // 리셋 신호
+      } else if (Math.abs(drift) > 10) {
           console.warn(`[FrameBuffer] Drift: ${drift.toFixed(1)}ms`);
       }
+      return false;  // 정상
   }
   
   // 상태 조회
