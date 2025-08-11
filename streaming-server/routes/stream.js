@@ -299,6 +299,9 @@ router.post('/stop', (req, res) => {
     console.log(`✅ FFmpeg 종료 완료: ${sessionId} (코드: ${code}, 시그널: ${signal})`);
     clearTimeout(forceKillTimer);  // 타이머 정리
     streamInfo.ffmpegProcess = null;
+    streamInfo.streamKey = null;
+    streamInfo.platform = null;
+    streamInfo.isStreaming = false;
   });
   
   return res.send('🛑 송출 종료 중...');
