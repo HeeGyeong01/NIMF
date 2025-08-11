@@ -4,12 +4,21 @@
 // Date: 2025-07-25
 
 import React, { useEffect } from 'react';
+import useSettingStore, { PRESETS } from '@/stores/settingStore';
+
 import ChildIcon from '@/assets/icons/child.svg';
 import Human1Icon from '@/assets/icons/human1.svg';
 import Human2Icon from '@/assets/icons/human2.svg';
 
 const PresetModal = ({ isOpen, onClose, name }) => {
   const stopPropagation = (e) => e.stopPropagation();
+
+  // settingStore에서 필요한거 가져오기
+  const video = useSettingStore(s => s.video)
+  const audio = useSettingStore(s => s.audio)
+  const saveSetting = useSettingStore(s => s.saveSetting)
+  const applyPresetSetting = useSettingStore(s => s.applyPresetSetting)
+  
   useEffect(()=>{
     const handleKeyDown = (e) => {
       if (e.key === 'Escape'){
@@ -25,6 +34,24 @@ const PresetModal = ({ isOpen, onClose, name }) => {
       window.removeEventListener('keydown', handleKeyDown);
     };
   }, [isOpen, onClose]);
+
+
+
+  const handlePresetSave = async (presetName) => {
+    // 1) 프리셋 적용
+    applyPresetSetting(presetName);
+
+    // 2) 적용 직후 최신 상태를 스토어에서 직접 읽기 (hook 변수 말고!)
+    const { video: v, audio: a } = useSettingStore.getState();
+
+    // 3) 저장 완료까지 대기
+    await saveSetting({ video: v, audio: a });
+
+    // 4) 모달 닫기
+    onClose();
+  };
+
+
   if (!isOpen) return null;
 
   return (
@@ -46,7 +73,10 @@ const PresetModal = ({ isOpen, onClose, name }) => {
           {/* 카테고리 카드 3개 */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* 카드 1 */}
-            <button className="bg-zinc-700 shadow-sm hover:bg-zinc-600 rounded-xl px-6 py-10 flex flex-col items-center justify-center gap-5 text-center">
+            <button 
+              onClick={() => handlePresetSave("kids")}
+              className="bg-zinc-700 shadow-sm hover:bg-zinc-600 rounded-xl px-6 py-10 flex flex-col items-center justify-center gap-5 text-center"
+            >
               <div className="w-20 h-20 rounded-full bg-zinc-800 flex items-center justify-center mx-auto">
                 <img src={ChildIcon} alt="키즈/청정 방송 아이콘" className="w-16 h-16" />
               </div>
@@ -59,7 +89,10 @@ const PresetModal = ({ isOpen, onClose, name }) => {
             </button>
 
             {/* 카드 2 */}
-            <button className="bg-zinc-700 shadow-sm hover:bg-zinc-600 rounded-xl px-6 py-10 flex flex-col items-center justify-center gap-5 text-center">
+            <button 
+              onClick={() => handlePresetSave("mild")}
+              className="bg-zinc-700 shadow-sm hover:bg-zinc-600 rounded-xl px-6 py-10 flex flex-col items-center justify-center gap-5 text-center"
+            >
               <div className="w-20 h-20 rounded-full bg-zinc-800 flex items-center justify-center mx-auto">
                 <img src={Human1Icon} alt="순한 맛 방송 아이콘" className="w-16 h-16" />
               </div>
@@ -72,7 +105,10 @@ const PresetModal = ({ isOpen, onClose, name }) => {
             </button>
 
             {/* 카드 3 */}
-            <button className="bg-zinc-700 shadow-sm hover:bg-zinc-600 rounded-xl px-6 py-10 flex flex-col items-center justify-center gap-5 text-center">
+            <button 
+              onClick={() => handlePresetSave("spicy")}
+              className="bg-zinc-700 shadow-sm hover:bg-zinc-600 rounded-xl px-6 py-10 flex flex-col items-center justify-center gap-5 text-center"
+            >
               <div className="w-20 h-20 rounded-full bg-zinc-800 flex items-center justify-center mx-auto">
                 <img src={Human2Icon} alt="매운 맛 방송 아이콘" className="w-16 h-16" />
               </div>
