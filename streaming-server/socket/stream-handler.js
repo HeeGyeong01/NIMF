@@ -1,7 +1,10 @@
 const wrtc = require('wrtc');
 const { nonstandard : {RTCVideoSink, RTCAudioSink} } = require('wrtc');
 const {spawn} = require('child_process');
+
 const { sessionToPeers, sessionToStream } = require('./handler');
+const FrameBuffer = require('./frame-buffer');
+const FrameProcessor = require('./frame-processor');
 
 const handleStream = (sessionId, streamKey, platform) => {
     console.log(`📡 스트리밍 요청 수신: ${sessionId} → ${platform}`);
@@ -76,7 +79,7 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
         '-vsync', 'cfr',         // Constant Frame Rate 강제
         '-c:a', 'aac', '-b:a', '128k', '-ar', '48000',
         '-f', 'flv', rtmpUrl
-      ]
+        ]
     , {
         stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe']
     });
@@ -87,6 +90,17 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
 function handleTracks(ffmpegProcess, videoTrack, audioTrack) {
     const videoSink = new RTCVideoSink(videoTrack);
     const audioSink = new RTCAudioSink(audioTrack);
+
+    // 프레임 버퍼 인스턴스 생성
+    const frameBuffer = new FrameBuffer(ffmpegProcess, {
+        maxSize: 8,
+        minFrames: 3
+    });
+
+    // 모니터링 설정
+    const monitoringInterval = setInterval(() => {
+        console.log(`📊 [Buffer] Status:`, frameBuffer.getStatus());
+    }, 10000);
     
     // FFmpeg 프로세스 상태 및 에러 모니터링
     let logCount = 0;
@@ -108,6 +122,8 @@ function handleTracks(ffmpegProcess, videoTrack, audioTrack) {
     });
     
     ffmpegProcess.on('close', (code, signal) => {
+        frameBuffer.notifyFFmpegExit();
+        clearInterval(monitoringInterval);
         ffmpegExited = true;
         console.log(`🛑 FFmpeg 종료: 코드 ${code}, 시그널: ${signal}`);
         if (code !== 0 && code !== null) {
@@ -131,57 +147,26 @@ function handleTracks(ffmpegProcess, videoTrack, audioTrack) {
     
     ffmpegProcess.stdio[3].on('error', (err) => handlePipeError(err, '비디오'));
     ffmpegProcess.stdio[4].on('error', (err) => handlePipeError(err, '오디오'));
-
-    // 비디오 프레임 처리 - 안정적인 30fps 유지
-    let frameCount = 0;
-    let processedFrames = 0;
-    let lastFrameTime = Date.now();
-    const targetFrameInterval = 33; // 30fps = 33.33ms
     
+    // 비디오 프레임 - 버퍼 시스템 적용 코드
     videoSink.onframe = ({frame}) => {
-        frameCount++;
-        
-        // 적응적 프레임 드롭 로직
-        const now = Date.now();
-        const timeDiff = now - lastFrameTime;
-        
-        // 너무 빠른 프레임은 스킵 (30fps 이상 방지)
-        if (timeDiff < targetFrameInterval) {
-            return;
-        }
-        
-        lastFrameTime = now;
-        processedFrames++;
-        
-        // 처음 3프레임만 정보 로깅 (성능 개선)
-        if (processedFrames <= 3) {
-            console.log(`📹 프레임 #${processedFrames}:`, {
-                width: frame.width,
-                height: frame.height,
-                format: frame.format,
-                dataLength: frame.data ? frame.data.length : 'N/A',
-                expectedDataLength: frame.width * frame.height * 1.5,
-                dropRate: `${((frameCount - processedFrames) / frameCount * 100).toFixed(1)}%`
-            });
-        }
-        
-        // 프레임 카운터 로깅 (15초마다로 빈도 감소)
-        if (processedFrames % 450 === 0) {
-            console.log(`📊 프레임 상태: 수신=${frameCount}, 처리=${processedFrames}, 드롭률=${((frameCount - processedFrames) / frameCount * 100).toFixed(1)}%`);
-        }
-        
-        // FFmpeg 프로세스와 파이프가 살아있는지 확인
-        if (!ffmpegExited && ffmpegProcess.stdio[3] && !ffmpegProcess.stdio[3].destroyed) {
-            try {
-                const videoBuffer = Buffer.isBuffer(frame.data) ? frame.data : Buffer.from(frame.data);
-                ffmpegProcess.stdio[3].write(videoBuffer);
-            } catch (err) {
-                if (err.code !== 'EPIPE') {
-                    console.error(`❌ 비디오 프레임 쓰기 에러:`, err);
-                }
+        try {
+            let processedFrame;
+            
+            // 프레임 처리
+            if (frame && frame.data) {
+                processedFrame = FrameProcessor.processSimpleFrame(frame);
+            } else {
+                processedFrame = FrameProcessor.processYUVFrame(frame);
             }
+            
+            // 버퍼에 추가 (FFmpeg로 즉시 전송하지 않음!)
+            frameBuffer.addFrame(processedFrame);
+            
+        } catch (e) {
+            console.error(`프레임 처리 에러:`, e);
         }
-    }
+    };
 
     // 오디오 데이터 처리 - 안전한 파이프 쓰기
     audioSink.ondata = (data) => {
@@ -200,6 +185,7 @@ function handleTracks(ffmpegProcess, videoTrack, audioTrack) {
     
     // 트랙 종료 이벤트
     videoTrack.onended = () => {
+        frameBuffer.cleanup();
         videoSink.stop();
         if (ffmpegProcess) ffmpegProcess.stdio[3].end();
     };
