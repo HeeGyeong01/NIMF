@@ -59,6 +59,7 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
         '-pix_fmt', 'yuv420p',
         '-s', '1280x720',
         '-r', '30',
+        '-fflags', '+igndts',    // ✅ 추가: 입력 타임스탬프 무시
         '-i', 'pipe:3',
         // 오디오 입력 (s16le)
         '-f', 's16le',
@@ -68,7 +69,7 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
         // 저지연 인코딩 옵션
         '-c:v', 'libx264', 
         '-preset', 'ultrafast',  // veryfast -> ultrafast로 변경
-        '-tune', 'zerolatency',   // 지연 최소화
+        '-tune', 'zerolatency',  // 지연 최소화
         '-pix_fmt', 'yuv420p', 
         '-g', '30',              // GOP 크기 줄임 (60 -> 30)
         '-keyint_min', '30',     // 최소 키프레임 간격
@@ -76,6 +77,7 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
         '-bufsize', '512k',      // 버퍼 크기 최소화
         '-maxrate', '2500k',     // 최대 비트레이트 제한
         '-b:v', '2000k',         // 비디오 비트레이트 고정
+        '-r:v', '30',            // ✅ 추가: 출력도 강제로 30fps
         '-vsync', 'cfr',         // Constant Frame Rate 강제
         '-c:a', 'aac', '-b:a', '128k', '-ar', '48000',
         '-f', 'flv', rtmpUrl

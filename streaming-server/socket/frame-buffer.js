@@ -40,35 +40,7 @@ class FrameBuffer {
 
   // ✅ 버퍼 레벨에 따른 출력 간격 계산
   getAdaptiveInterval() {
-    const bufferLevel = this.frames.length;
-    const utilization = bufferLevel / this.maxSize;
-    
-    let targetFps;
-    let description;
-    
-    if (utilization <= 0.25) {          // 25% 이하 (긴급!)
-        targetFps = 20;                 // 20fps (매우 느리게)
-        description = "SLOW";
-    } else if (utilization <= 0.5) {    // 50% 이하 (부족)
-        targetFps = 25;                 // 25fps (느리게)  
-        description = "REDUCED";
-    } else if (utilization <= 0.75) {   // 75% 이하 (정상)
-        targetFps = 30;                 // 30fps (정상)
-        description = "NORMAL";
-    } else {                            // 75% 초과 (넘침)
-        targetFps = 35;                 // 35fps (빠르게)
-        description = "FAST";
-    }
-    
-    const interval = 1000 / targetFps;
-    
-    // 상태 변화 로깅 (너무 자주 로그 찍지 않도록)
-    if (!this.lastLoggedFps || this.lastLoggedFps !== targetFps) {
-        console.log(`[FrameBuffer] Adaptive FPS: ${targetFps} (${description}) - Buffer: ${bufferLevel}/${this.maxSize}`);
-        this.lastLoggedFps = targetFps;
-    }
-    
-    return interval;
+    return 33.333;  // 항상 30fps로 고정
   }
   
   // 30fps 출력 시작
