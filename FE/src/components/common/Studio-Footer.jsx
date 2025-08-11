@@ -8,33 +8,23 @@ import cameraOnIcon from '@/assets/icons/camera-on.svg';
 import cameraOffIcon from '@/assets/icons/camera-off.svg';
 import micOnIcon from '@/assets/icons/mic-on.svg';
 import micOffIcon from '@/assets/icons/mic-off.svg';
-
 import { Button } from '@/components/ui/button';
 
 export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen, setYoutubeConfig }) {
-  const {
-    isCameraOn,
-    isMicOn,
-    isLive,
-    isRecording,
-    toggleCamera,
-    toggleMic,
-    toggleLive,
-    toggleRecording,
-  } = useBroadcastStore();
+  const { isCameraOn, isMicOn, isLive, toggleCamera, toggleMic, toggleLive, toggleRecording } =
+    useBroadcastStore();
 
   const sessionId = useWebrtcStore((s) => s.sessionId);
 
-  const liveTime = useRef(0);
-  const intervalRef = useRef(null);
   const [, forceUpdate] = useState(0);
-
+  const liveTime = useRef(0);
+  const [isStarting, setIsStarting] = useState(false);
   const [pendingStart, setPendingStart] = useState(false);
-  const isStartingRef = useRef(false);
+  const intervalRef = useRef(null);
 
   const API_BASE = import.meta.env.VITE_AI_BASE_URL || 'http://localhost:5002';
-  const USE_WEBRTC_BRIDGE = true; // 서버가 /stream/webrtc/init/answer 쓰면 true, 옛날 /stream/start면 false
 
+  // 선택된 항목에서 streamKey 추출
   const extractStreamKey = (cfg) => {
     const list = cfg?.streamList;
     const selectedId = cfg?.selectedStreamId;
@@ -43,57 +33,30 @@ export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen, s
     return selected?.cdn?.ingestionInfo?.streamName ?? null;
   };
 
+  // 송출 시작
   const startStreaming = async (streamKey) => {
-    if (!sessionId) {
+    if (!sessionId || isStarting) {
       alert('세션이 아직 없습니다. (WebRTC 연결 먼저)');
-      return;
+      return false;
     }
     try {
-      isStartingRef.current = true;
-
-      if (USE_WEBRTC_BRIDGE) {
-        // --- WebRTC → 서버(offer) → 브리지 FFmpeg → RTMP ---
-        const {
-          data: { offer },
-        } = await axios.post(`${API_BASE}/stream/webrtc/init`, {
-          sessionId,
-          streamKey,
-        });
-
-        // 브라우저 RTCPeerConnection 가져오기
-        const pc = useWebrtcStore.getState().getPeerConnection?.() || window.__nimfPc; // 임시 fallback
-
-        if (!pc) {
-          alert('PeerConnection을 찾을 수 없습니다. webrtcService에서 pc를 store에 보관하세요.');
-          return;
-        }
-
-        await pc.setRemoteDescription(offer);
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-
-        await axios.post(`${API_BASE}/stream/webrtc/answer`, {
-          sessionId,
-          answer: { type: answer.type, sdp: answer.sdp },
-        });
-
-        console.log('✅ WebRTC→RTMP 송출 시작');
-      } else {
-        // --- 과거 방식: 단순 /stream/start ---
-        const res = await axios.post(`${API_BASE}/stream/start`, {
-          sessionId,
-          streamKey,
-          platform: 'youtube',
-        });
-        console.log(res.data);
-      }
+      setIsStarting(true);
+      const { data } = await axios.post(`${API_BASE}/stream/start`, {
+        sessionId,
+        streamKey,
+        platform: 'youtube', // 서버가 쓰는 값으로 맞춰두기
+      });
+      console.log(' 송출 시작 응답:', data);
+      return true;
     } catch (err) {
       console.error('송출 시작 실패:', err.response?.data || err.message);
+      return false;
     } finally {
-      isStartingRef.current = false;
+      setIsStarting(false);
     }
   };
 
+  // 송출 종료
   const stopStreaming = async () => {
     try {
       await axios.post(`${API_BASE}/stream/stop`, { sessionId });
@@ -103,54 +66,77 @@ export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen, s
     }
   };
 
+  // 시작/종료 버튼
   const handleLiveToggle = () => {
+    if (isStarting) return;
     if (!isLive) {
-      // 목록이 없으면 로그인/조회 유도
       const list = youtubeConfig?.streamList; // null | [] | [...]
       if (list == null) {
         alert('YouTube 스트림 목록을 불러오지 않았습니다. 먼저 로그인/조회하세요.');
         setPendingStart(false);
         return;
       }
-      // 매번 다시 선택하게: 이전 선택 초기화 → 모달 오픈
+      // 항상 다시 선택하게 하기 위해 기존 선택 초기화
       setYoutubeConfig((prev) => ({ ...prev, selectedStreamId: null }));
       setIsYouTubeSettingOpen(true);
       setPendingStart(true);
     } else {
-      // 방송 종료
       stopStreaming();
       toggleLive();
       setIsYouTubeSettingOpen(false);
     }
   };
 
-  // 모달에서 선택 완료되면 자동 시작
+  // 모달 확인 후 자동 시작
   useEffect(() => {
-    if (!pendingStart || isLive || isStartingRef.current) return;
-    const key = extractStreamKey(youtubeConfig);
-    if (!key) return; // 아직 선택 전
-    startStreaming(key);
-    toggleLive();
-    setPendingStart(false);
-    setIsYouTubeSettingOpen(false);
+    const run = async () => {
+      if (!pendingStart || isLive || isStarting) return;
+      const key = extractStreamKey(youtubeConfig);
+      if (!key) return; // 아직 선택 전
+
+      const ok = await startStreaming(key);
+      if (ok) {
+        toggleLive();
+        setPendingStart(false);
+        setIsYouTubeSettingOpen(false);
+      }
+    };
+    run();
   }, [pendingStart, youtubeConfig, isLive, toggleLive, setIsYouTubeSettingOpen]);
 
   // 타이머
   useEffect(() => {
     if (isLive) {
+      // 혹시 남아있던 인터벌 있으면 먼저 정리
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+
       intervalRef.current = setInterval(() => {
         liveTime.current += 1;
         forceUpdate((n) => n + 1);
       }, 1000);
     } else {
-      clearInterval(intervalRef.current);
+      // 방송 종료 → 인터벌 정리 + 시간 리셋
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
       liveTime.current = 0;
       forceUpdate((n) => n + 1);
     }
-    return () => clearInterval(intervalRef.current);
+
+    // 언마운트/의존성 변경 시 정리
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+    };
   }, [isLive]);
 
-  // 마이크 권한 체크(송출용 아님)
+  // 마이크 권한 체크(순수 UI용)
   useEffect(() => {
     let audioStream;
     if (isMicOn) {
@@ -229,6 +215,7 @@ export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen, s
 
         <div className="flex items-center gap-2 flex-wrap">
           <Button
+            disabled={!sessionId || isStarting}
             onClick={handleLiveToggle}
             variant="default"
             className={`px-7 py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
@@ -239,8 +226,6 @@ export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen, s
           >
             {isLive ? '방송 종료' : '방송 시작'}
           </Button>
-
-          {/* 녹화 버튼 필요시 복구 */}
         </div>
       </div>
     </footer>

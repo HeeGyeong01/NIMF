@@ -163,15 +163,27 @@ function Studio() {
   }, []);
 
   useEffect(() => {
-    const initWebRTC = async () => {
+    // 1) sessionId 변경 로깅 (subscribeWithSelector 없이 수동 비교)
+    let prevSid = useWebrtcStore.getState().sessionId;
+    const unsub = useWebrtcStore.subscribe((state) => {
+      if (state.sessionId !== prevSid) {
+        prevSid = state.sessionId;
+        console.log('🪪 sessionId 업데이트:', state.sessionId);
+      }
+    });
+
+    // 2) WebRTC 연결 시작
+    (async () => {
       try {
         await connect();
       } catch (error) {
         console.error('WebRTC 연결 실패:', error);
       }
-    };
-    initWebRTC();
+    })();
+
+    // 3) 정리
     return () => {
+      unsub();
       disconnect();
       clearStreams();
       resetWebrtc();
