@@ -26,7 +26,7 @@ export default function StudioHeader({ onOpenSettingModal }) {
     const top = window.screenY + (window.outerHeight - height) / 2;
 
     const popup = window.open(
-      'http://localhost:3000/auth/youtube',
+      `${import.meta.env.VITE_API_BASE_URL}/auth/youtube`,
       'YouTubeLogin',
       `width=${width},height=${height},left=${left},top=${top}`,
     );
