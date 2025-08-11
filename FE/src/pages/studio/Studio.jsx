@@ -132,8 +132,6 @@ function Studio() {
     isMadeForKids: false,
     accessToken: '',
   });
-  const [isYoutubeModalOpen, setIsYoutubeModalOpen] = useState(false);
-  const [isStreamingConfirmOpen, setIsStreamingConfirmOpen] = useState(false);
 
   // Preset 모달 열기
   useEffect(() => {
@@ -207,6 +205,22 @@ function Studio() {
       });
     }
   }, [isCameraOn, localStream]);
+
+  // // 테스트용 로깅 코드
+  // useEffect(() => {
+  //   const interval = setInterval(() => {
+  //     setLogs((prev) => [
+  //       ...prev,
+  //       {
+  //         type: 'video',
+  //         category: '날카로운 도구',
+  //         detail: '칼',
+  //         time: new Date().toLocaleTimeString(),
+  //       },
+  //     ]);
+  //   }, 3000);
+  //   return () => clearInterval(interval);
+  // }, []);
 
   // 모바일환경인지 확인 (가로모드 특화)
   useEffect(() => {
