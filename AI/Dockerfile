@@ -29,6 +29,10 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # 애플리케이션 소스 코드 복사
 COPY . .
 
+# YOLO 설정 디렉토리 생성 (권한 문제 해결)
+RUN mkdir -p /tmp/ultralytics && chmod 777 /tmp/ultralytics
+ENV YOLO_CONFIG_DIR=/tmp/ultralytics
+
 # 포트 노출 (FastAPI 서버 포트)
 EXPOSE 8000
 

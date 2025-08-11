@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBroadcastStore } from '@/stores/broadcastStore';
+import { useWebrtcStore } from '@/stores/webrtcStore';
 import axios from 'axios';
 
 import cameraOnIcon from '@/assets/icons/camera-on.svg';
@@ -23,16 +24,33 @@ export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen, s
 
   const liveTime = useRef(0);
   const intervalRef = useRef(null);
-  const [, forceUpdate] = useState(0);
-
-  // ✅ 모달에서 선택 완료되면 자동으로 시작하기 위한 상태
+  const [, forceUpdate] = useState(0); // 시간 업데이트용 리렌더
+  const testKey = import.meta.env.VITE_TEST_KEY; // test용 stream key
+  const AI_BASE = import.meta.env.VITE_AI_BASE_URL;
+  const sessionId = useWebrtcStore((s) => s.sessionId);
   const [pendingStart, setPendingStart] = useState(false);
   const isStartingRef = useRef(false); // 중복 방지
 
+  // 디버깅: 환경변수 값 확인
+  console.log('🔍 환경변수 확인:', {
+    VITE_AI_BASE_URL: import.meta.env.VITE_AI_BASE_URL,
+    AI_BASE: AI_BASE,
+    VITE_TEST_KEY: import.meta.env.VITE_TEST_KEY,
+  });
+
+  // 송출 axios
   const startStreaming = async (streamKey) => {
     try {
       isStartingRef.current = true;
-      const res = await axios.post('http://localhost:5002/stream/start', { streamKey });
+      if (!sessionId) {
+        console.warn('세션 ID가 아직 없습니다. WebRTC 연결을 먼저 수립하세요.');
+        return;
+      }
+      const res = await axios.post(`${import.meta.env.VITE_AI_BASE_URL}/stream/start`, {
+        streamKey,
+        sessionId,
+        platform: 'google',
+      });
       console.log(res.data);
     } catch (err) {
       console.error('송출 시작 실패:', err.response?.data || err.message);
@@ -43,8 +61,9 @@ export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen, s
 
   const stopStreaming = async () => {
     try {
-      const res = await axios.post('http://localhost:5002/stream/stop');
-      console.log(res.data);
+      if (!sessionId) return;
+      const res = await axios.post(`${import.meta.env.VITE_AI_BASE_URL}/stream/stop`);
+      console.log(res.data); // 🛑 송출 종료됨
     } catch (err) {
       console.error('송출 종료 실패:', err.response?.data || err.message);
     }

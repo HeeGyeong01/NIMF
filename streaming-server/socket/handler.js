@@ -1,8 +1,6 @@
 
-const SimplePeer = require('simple-peer');
 const wrtc = require('wrtc');
 const { bindPeerEvents } = require('./bind-peer-events');
-const { createDummyAudioTrack, createDummyVideoTrack } = require('./dummy-track')
 
 
 // ice servers
@@ -26,24 +24,54 @@ const handleSocketConnection = async (socket) => {
         const { sessionId } = data;
         socketToSession.set(socket.id, sessionId);
 
-        // 새로운 세션에 대한 Peer 생성
-        console.log(`WebRTC Peer 생성 시작: ${sessionId}`);
-        const audioTrack = createDummyAudioTrack();
-        const videoTrack = createDummyVideoTrack();
-
-        const peer = new SimplePeer({
-            initiator: true,
-            wrtc: wrtc,
-            streams: [new wrtc.MediaStream([audioTrack, videoTrack])],
-            config: { iceServers }
-          });
-        console.log(`WebRTC Peer 생성 완료: ${sessionId}`);
+        // 새로운 세션에 대한 WebRTC PeerConnection 생성
+        console.log(`WebRTC PeerConnection 생성 시작: ${sessionId}`);
+        
+        const peer = new wrtc.RTCPeerConnection({
+            iceServers: iceServers
+        });
+        
+        console.log(`WebRTC PeerConnection 생성 완료: ${sessionId}`);
 
         // 세션별 Peer 저장
         sessionToPeers.set(sessionId, peer);
+        
+        // 세션 스트림 정보 초기화
+        sessionToStream.set(sessionId, {
+            ffmpegProcess: null,
+            isStreaming: false,
+            isStreamReady: false,
+            videoTrack: null,
+            audioTrack: null,
+            mediaStream: null,
+            streamKey: null,
+            platform: null
+        });
 
         // peer 이벤트 바인딩
         bindPeerEvents(peer, sessionId, socket);
+        
+        // 비디오/오디오 트랜시버 추가 (AI 서버에서 스트림을 받기 위해)
+        console.log(`트랜시버 추가: ${sessionId}`);
+        peer.addTransceiver('video', { direction: 'recvonly' });
+        peer.addTransceiver('audio', { direction: 'recvonly' });
+        
+        // Offer 생성 및 전송 (비디오/오디오 포함)
+        peer.createOffer().then(offer => {
+            peer.setLocalDescription(offer);
+            console.log(`Offer 생성 및 전송 (video/audio 포함): ${sessionId}`);
+            console.log(`SDP: ${offer.sdp.substring(0, 200)}...`);
+            
+            socket.emit('webrtc-signal', {
+                sessionId,
+                signal: {
+                    type: 'offer',
+                    sdp: offer.sdp
+                }
+            });
+        }).catch(err => {
+            console.error(`Offer 생성 실패: ${sessionId}:`, err);
+        });
     })
 
     // WebRTC 시그널링 처리
@@ -64,10 +92,16 @@ const handleSocketConnection = async (socket) => {
             return;
         }
 
-        // 시그널 데이터 처리
+        // 시그널 데이터 처리 (WebRTC Native)
         console.log(`시그널 데이터 처리 중: ${sessionId}, 타입: ${data.signal?.type}`);
-        peer.signal(data.signal);
-
+        
+        if (data.signal.type === 'answer') {
+            const desc = new wrtc.RTCSessionDescription(data.signal);
+            peer.setRemoteDescription(desc);
+        } else if (data.signal.type === 'ice') {
+            const candidate = new wrtc.RTCIceCandidate(data.signal.candidate);
+            peer.addIceCandidate(candidate);
+        }
     })
 
     // 연결 해제 처리
@@ -76,10 +110,21 @@ const handleSocketConnection = async (socket) => {
         const sessionId = socketToSession.get(socket.id);
         if(sessionId){
             const peer = sessionToPeers.get(sessionId);
+            const streamInfo = sessionToStream.get(sessionId);
+            
+            // FFmpeg 프로세스 종료
+            if(streamInfo && streamInfo.ffmpegProcess){
+                streamInfo.ffmpegProcess.kill('SIGINT');
+            }
+            
+            // Peer 연결 종료
             if(peer){
-                peer.destroy();
+                peer.close();
                 sessionToPeers.delete(sessionId);
             }
+            
+            // 세션 정보 정리
+            sessionToStream.delete(sessionId);
             socketToSession.delete(socket.id);
             console.log(`세션 연결 종료: ${sessionId}`);
         }
@@ -87,4 +132,8 @@ const handleSocketConnection = async (socket) => {
     })
 }
 
-module.exports = {handleSocketConnection};
+module.exports = {
+    handleSocketConnection,
+    sessionToPeers,
+    sessionToStream,
+};

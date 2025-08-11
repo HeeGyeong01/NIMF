@@ -420,6 +420,12 @@ class VideoProcessor:
             else:
                 print("📭 물체 감지 결과 없음")
         
+        # 표준 해상도(1280x720)로 리사이즈하여 스트리밍 서버 raw 파이프 규격에 맞춤
+        try:
+            processed_img = cv2.resize(processed_img, (1280, 720))
+        except Exception as e:
+            print(f"리사이즈 중 오류: {e}")
+        
         # 여기에 추가적인 비디오 처리 로직을 추가할 수 있습니다
         # 예: 리사이즈, 필터링, 효과 적용 등
         
@@ -492,21 +498,64 @@ class VideoEchoTrack(MediaStreamTrack):
         super().__init__()
         self.track = track
         self.video_processor = VideoProcessor()
+        # 최신 프레임만 유지하는 버퍼 (지연 누적 방지)
+        self._processed_frame_queue: asyncio.Queue = asyncio.Queue(maxsize=1)
+        self._processing_task: Optional[asyncio.Task] = None
+        self._closed: bool = False
+        # 백그라운드 처리 루프 시작
+        loop = asyncio.get_event_loop()
+        self._processing_task = loop.create_task(self._processing_loop())
     
     async def recv(self):
         """
-        비디오 프레임을 수신하고 처리합니다.
-        
-        @returns {VideoFrame} 처리된 비디오 프레임
+        처리된 최신 비디오 프레임을 반환합니다. (큐 크기 1 유지)
         """
-        frame = await self.track.recv()
-        
-        # 비디오 프레임 처리
-        print(f"📹 비디오 프레임 수신 및 처리 중... (timestamp: {frame.pts})")
-        processed_frame = self.video_processor.process_frame(frame)
-        print(f"✅ 비디오 프레임 처리 완료")
-        
-        return processed_frame
+        if self._closed:
+            # 원본에서 직접 프레임 받아 즉시 반환 (최후 수단)
+            return await self.track.recv()
+        processed = await self._processed_frame_queue.get()
+        return processed
+
+    async def _processing_loop(self) -> None:
+        """원본 트랙에서 프레임을 지속적으로 읽어 최신 프레임만 처리/보관."""
+        try:
+            while not self._closed:
+                frame = await self.track.recv()
+                try:
+                    processed_frame = self.video_processor.process_frame(frame)
+                except Exception as e:
+                    print(f"⚠️ 비디오 프레임 처리 오류: {e}")
+                    processed_frame = frame
+
+                # 큐를 크기 1로 유지: 기존 항목 제거 후 최신만 넣음
+                try:
+                    while True:
+                        self._processed_frame_queue.get_nowait()
+                except Exception:
+                    pass
+                await self._processed_frame_queue.put(processed_frame)
+        except asyncio.CancelledError:
+            # 정상적인 취소 흐름
+            return
+        except Exception as loop_error:
+            if not self._closed:
+                print(f"⚠️ 비디오 처리 루프 오류: {loop_error}")
+
+    def stop(self) -> None:
+        """트랙 중지 시 백그라운드 태스크 종료 및 자원 정리."""
+        if self._closed:
+            return
+        self._closed = True
+        try:
+            if self._processing_task:
+                self._processing_task.cancel()
+                self._processing_task = None
+        except Exception:
+            pass
+        try:
+            super().stop()
+        except Exception:
+            pass
     
     def get_processing_stats(self) -> dict:
         """

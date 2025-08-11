@@ -15,11 +15,12 @@ class Config:
     """
     
     # YOLO 모델 설정
-    YOLO_MODEL_PATH: str = os.getenv("YOLO_MODEL_PATH", "yolov8n.pt")
+    YOLO_MODEL_PATH: str = os.getenv("YOLO_MODEL_PATH", "best.pt")
     
     # 서버 설정
     HOST: str = os.getenv("HOST", "0.0.0.0")
     PORT: int = int(os.getenv("PORT", "8000"))
+    STREAMING_SERVER_URL: str = os.getenv("STREAMING_SERVER_URL", "http://localhost:5002")
     
     # WebRTC 설정
     ICE_SERVERS = [
@@ -61,6 +62,7 @@ class Config:
         print("📋 AI 서버 설정:")
         print(f"   YOLO 모델: {cls.YOLO_MODEL_PATH}")
         print(f"   서버 주소: {cls.HOST}:{cls.PORT}")
+        print(f"   스트리밍 서버: {cls.STREAMING_SERVER_URL}")
         print(f"   물체 감지: {'활성화' if cls.OBJECT_DETECTION_ENABLED else '비활성화'}")
         print(f"   음성 인식: {'활성화' if cls.AUDIO_RECOGNITION_ENABLED else '비활성화'}")
         print(f"   감지 신뢰도: {cls.OBJECT_DETECTION_CONFIDENCE}")
