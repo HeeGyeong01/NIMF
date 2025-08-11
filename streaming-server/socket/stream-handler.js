@@ -54,33 +54,40 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
 
     const ffmpegProcess = spawn('ffmpeg', [
         '-y',
-        // 비디오 입력 (raw I420)
+        // 비디오 입력
         '-f', 'rawvideo',
         '-pix_fmt', 'yuv420p',
         '-s', '1280x720',
         '-r', '30',
-        '-fflags', '+igndts',    // ✅ 추가: 입력 타임스탬프 무시
+        '-re',                    // ✅ 추가: 실시간 읽기 강제
         '-i', 'pipe:3',
-        // 오디오 입력 (s16le)
+        
+        // 오디오 입력  
         '-f', 's16le',
         '-ar', '48000',
         '-ac', '1',
         '-i', 'pipe:4',
-        // 저지연 인코딩 옵션
-        '-c:v', 'libx264', 
-        '-preset', 'ultrafast',  // veryfast -> ultrafast로 변경
-        '-tune', 'zerolatency',  // 지연 최소화
-        '-pix_fmt', 'yuv420p', 
-        '-g', '30',              // GOP 크기 줄임 (60 -> 30)
-        '-keyint_min', '30',     // 최소 키프레임 간격
-        '-sc_threshold', '0',    // 장면 변화 감지 비활성화
-        '-bufsize', '512k',      // 버퍼 크기 최소화
-        '-maxrate', '2500k',     // 최대 비트레이트 제한
-        '-b:v', '2000k',         // 비디오 비트레이트 고정
-        '-r:v', '30',            // ✅ 추가: 출력도 강제로 30fps
-        '-vsync', 'vfr',         // Variable Frame Rate 강제
-        '-c:a', 'aac', '-b:a', '128k', '-ar', '48000',
-        '-f', 'flv', rtmpUrl
+        
+        // 인코딩 옵션
+        '-c:v', 'libx264',
+        '-preset', 'ultrafast',
+        '-tune', 'zerolatency',
+        '-pix_fmt', 'yuv420p',
+        '-g', '60',               // GOP 크기를 다시 늘려보세요
+        '-keyint_min', '1',       // 최소 키프레임 간격 줄임
+        '-sc_threshold', '0',
+        '-bufsize', '1000k',      // 버퍼 크기 조금 늘림
+        '-maxrate', '2500k',
+        '-b:v', '2000k',
+        '-vsync', 'cfr',          // ✅ 변경: Constant Frame Rate 사용
+        
+        // 오디오
+        '-c:a', 'aac', 
+        '-b:a', '128k', 
+        '-ar', '48000',
+        
+        '-f', 'flv', 
+        rtmpUrl
         ]
     , {
         stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe']
@@ -95,8 +102,8 @@ function handleTracks(ffmpegProcess, videoTrack, audioTrack) {
 
     // 프레임 버퍼 인스턴스 생성
     const frameBuffer = new FrameBuffer(ffmpegProcess, {
-        maxSize: 12,
-        minFrames: 6
+        maxSize: 20,
+        minFrames: 10,
     });
 
     // 모니터링 설정
