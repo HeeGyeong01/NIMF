@@ -45,7 +45,7 @@ export default function StudioFooter() {
         console.warn('세션 ID가 아직 없습니다. WebRTC 연결을 먼저 수립하세요.');
         return;
       }
-      const res = await axios.post(`${AI_BASE}/stream/start`, { 
+      const res = await axios.post(`${import.meta.env.VITE_AI_BASE_URL}/stream/start`, { 
         streamKey,
         sessionId,
         platform: 'google', 
@@ -63,7 +63,7 @@ export default function StudioFooter() {
   const stopStreaming = async () => {
     try {
       if (!sessionId) return;
-      const res = await axios.post(`${AI_BASE}/stream/${sessionId}/stop`);
+      const res = await axios.post(`${import.meta.env.VITE_AI_BASE_URL}/stream/stop`);
       console.log(res.data);  // 🛑 송출 종료됨
     } catch (err) {
       console.error('송출 종료 실패:', err.response?.data || err.message);
