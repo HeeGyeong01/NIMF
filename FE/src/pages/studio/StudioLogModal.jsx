@@ -24,13 +24,8 @@ const formatMessage = (type, category, detail) => {
   }
 };
 
-const StudioLogModal = ({logs=[]}) => {
+const StudioLogModal = ({logs=[], lastLogKey}) => {
   const containerRef = useRef(null);
-  // const logs = [
-  //   { type: 'video', category: '날카로운 도구', detail: '칼', time: '00:00:24' },
-  //   { type: 'voice', category: '욕설', detail: null, time: '00:15:24' },
-  //   { type: 'video', category: '흡연', detail: null, time: '00:30:00' },
-  // ];
 
   // 로그가 추가될 때마다 스크롤 맨 아래로 이동
   useEffect(
@@ -47,9 +42,15 @@ const StudioLogModal = ({logs=[]}) => {
   return (
     <div className="bg-zinc-800 rounded-xl p-3 h-[135px] relative flex-1 overflow-hidden">
       <div ref={containerRef} className="overflow-y-auto h-full pr-2">
-        {[...logs].reverse().map((log, idx) => (
-          <LogItem key={idx} {...log} highlight={idx === 0} />
-        ))}
+        {logs?.length === 0 ? (
+          <div className="w-full h-full flex items-center justify-center">
+            <p className="text-zinc-400 text-md font-medium">여기에 알림이 표시됩니다.</p>
+          </div>
+        ) : (
+          [...logs].reverse().map((log, idx) => (
+            <LogItem key={idx} {...log} highlight={idx===0} />
+          ))
+        )}
       </div>
     </div>
   );
@@ -62,7 +63,9 @@ const LogItem = ({ type, category, detail, time, highlight }) => {
   return (
     <div
       className={`rounded-lg px-5 min-h-[40px] ${
-        highlight ? 'py-2.5 mb-1 bg-zinc-900 border border-emerald-400' : 'bg-transparent'
+        highlight 
+        ? 'py-2.5 mb-1 bg-zinc-900 border border-emerald-400 animate-fadeInUp' 
+        : 'bg-transparent'
       } flex flex-row justify-between items-center w-full`}
     >
       <div className="flex flex-row items-center gap-2 overflow-hidden w-full">

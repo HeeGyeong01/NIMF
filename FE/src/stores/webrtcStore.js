@@ -13,6 +13,9 @@ export const useWebrtcStore = create((set) => ({
   peers: {},
   iceServers: [], // ICE 서버 정보 추가
 
+  // log 관련 상태
+  logs:[],
+
   // WebRTC 관련 액션들
   setSessionId: (sessionId) => set({ sessionId }),
   
@@ -28,6 +31,20 @@ export const useWebrtcStore = create((set) => ({
 
   setIceServers: (iceServers) => set({ iceServers }), // ICE 서버 설정 액션 추가
   
+  // log 관련 액션
+  addLog: (log) =>
+    set((state) => {
+      const newLogs = [...state.logs, log];
+      return {
+        logs: newLogs,
+        lastLogKey: JSON.stringify(log),
+      };
+    }),
+  setLogs: (logs) =>
+    set(() => ({ logs })),
+  clearLogs: () =>
+    set(()=>({logs:[]})),
+
   // 스트림 정리
   clearStreams: () => set({
     localStream: null,
@@ -40,9 +57,10 @@ export const useWebrtcStore = create((set) => ({
     sessionId: null,
     localStream: null,
     remoteStream: null,
-    remoteAudioStream: null, // 오디오 스트림도 초기화
+    remoteAudioStream: null,
     socket: null,
     peers: {},
     iceServers: [],
+    logs: [],
   }),
 }));

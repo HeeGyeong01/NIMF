@@ -197,7 +197,7 @@ export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen, s
           <Button
             onClick={handleLiveToggle}
             variant="default"
-            className={`px-5 py-3 sm:px-7 sm:py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
+            className={`px-7 py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
               isLive
                 ? 'bg-rose-500 text-white hover:bg-rose-600'
                 : 'bg-emerald-300 text-zinc-900 hover:bg-emerald-400'
@@ -206,7 +206,7 @@ export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen, s
             {isLive ? '방송 종료' : '방송 시작'}
           </Button>
 
-          <Button
+          {/* <Button
             onClick={toggleRecording}
             variant="default"
             className={`px-5 py-3 sm:px-7 sm:py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
@@ -216,7 +216,7 @@ export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen, s
             }`}
           >
             {isRecording ? '녹화 종료' : '녹화 시작'}
-          </Button>
+          </Button> */}
         </div>
       </div>
     </footer>

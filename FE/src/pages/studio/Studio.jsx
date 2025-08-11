@@ -18,6 +18,7 @@ import PresetModal from '@/modals/PresetModal';
 import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
 import ConfirmModal from '@/modals/ConfirmModal';
 import YouTubeSettingModal from '@/modals/YoutubeSettingModal';
+import useSettingStore from '@/stores/settingStore';
 
 function useScrollDirection(throttleDelay = 200) {
   const [showHeader, setShowHeader] = useState(true);
@@ -48,8 +49,15 @@ function useScrollDirection(throttleDelay = 200) {
 }
 
 function Studio() {
-  const localVideoRef = useRef(null);
-  const remoteVideoRef = useRef(null);
+  //알림(로그) (on/off) 플래그
+  const videoAlert = useSettingStore((s) => s.video?.action?.alert ?? false);
+  const audioAlert = useSettingStore((s) => s.audio?.action?.alert ?? false);
+  const shouldShowLog = videoAlert || audioAlert;
+
+  const localVideoRef = useRef(null); // 원본 화면
+  const remoteVideoRef = useRef(null); // 미리보기 화면 (서버 통신으로 받은 화면)
+
+  // 원본 영상 로컬 저장용 변수
   const mediaRecorderRef = useRef(null);
   const recordedChunksRef = useRef([]);
 
@@ -69,7 +77,8 @@ function Studio() {
   const [logSectionHeight, setLogSectionHeight] = useState(0);
   const [labelBarHeight, setLabelBarHeight] = useState(0);
 
-  const [logs, setLogs] = useState([]);
+  const logs = useWebrtcStore((s) => s.logs);
+  const lastLogKey = useWebrtcStore((s) => s.lastLogKey);
   const showHeader = useScrollDirection();
   const [isMobileLandscape, setIsMobileLandscape] = useState(false);
 
@@ -77,9 +86,21 @@ function Studio() {
   const setIsNewUser = useAuthStore((s) => s.setIsNewUser);
   const user = useAuthStore((s) => s.user);
 
-  const [isPresetOpen, setIsPresetOpen] = useState(true);
+  // Preset 모달
+  const [isPresetOpen, setIsPresetOpen] = useState(false);
+  const handlePresetClose = () => setIsPresetOpen(false);
+
+  // FilteringSetting 모달
   const [isSettingOpen, setIsSettingOpen] = useState(false);
-  const [saveConfirmModalOpen, setSaveConfirmModalOpen] = useState(true);
+  const handleSettingClose = () => setIsSettingOpen(false);
+
+  // YoutubeSetting 모달
+  const [isYoutubeModalOpen, setIsYoutubeModalOpen] = useState(false);
+  const [isReadyToStream, setIsReadyToStream] = useState(false); // 조건 분기 예시
+  const [isStreamingConfirmOpen, setIsStreamingConfirmOpen] = useState(false); // 두 번째 확인 모달
+
+  // 로컬 저장 confirm 모달
+  const [saveConfirmModalOpen, setSaveConfirmModalOpen] = useState(false);
   const [saveConfirmModalProps, setSaveConfirmModalProps] = useState({
     title: '원본 영상 저장',
     body: '방송이 종료된 후 원본 영상을 저장할까요?',
@@ -187,30 +208,29 @@ function Studio() {
     }
   }, [isCameraOn, localStream]);
 
+  // 모바일환경인지 확인 (가로모드 특화)
   useEffect(() => {
-    const interval = setInterval(() => {
-      setLogs((prev) => [
-        ...prev,
-        {
-          type: 'video',
-          category: '날카로운 도구',
-          detail: '칼',
-          time: new Date().toLocaleTimeString(),
-        },
-      ]);
-    }, 3000);
-    return () => clearInterval(interval);
-  }, []);
+    const MOBILE_MAX_WIDTH = 1024; // 모바일로 간주할 최대 폭
+    const LANDSCAPE_MAX_HEIGHT = 520; // 가로모드에서의 최대 높이 (필요시 조정)
 
-  useEffect(() => {
     const checkOrientation = () => {
-      const isLandscape = window.innerWidth > window.innerHeight;
-      const isMobile = window.innerWidth <= 1024;
-      setIsMobileLandscape(isLandscape && isMobile);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      const isLandscape = w > h;
+      const isMobileWidth = w <= MOBILE_MAX_WIDTH;
+      const isShortHeight = h <= LANDSCAPE_MAX_HEIGHT;
+
+      setIsMobileLandscape(isLandscape && isMobileWidth && isShortHeight);
     };
+
     checkOrientation();
     window.addEventListener('resize', checkOrientation);
-    return () => window.removeEventListener('resize', checkOrientation);
+    window.addEventListener('orientationchange', checkOrientation);
+    return () => {
+      window.removeEventListener('resize', checkOrientation);
+      window.removeEventListener('orientationchange', checkOrientation);
+    };
   }, []);
 
   useEffect(() => {
@@ -326,9 +346,11 @@ function Studio() {
                 <StudioVoiceSettingModal />
               </div>
             </div>
-            <div className="w-full">
-              <StudioLogModal logs={logs} />
-            </div>
+            {shouldShowLog && (
+              <div className="w-full">
+                <StudioLogModal logs={logs} lastLogKey={lastLogKey} />
+              </div>
+            )}
           </div>
         </div>
       </div>
