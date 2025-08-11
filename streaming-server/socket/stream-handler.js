@@ -62,8 +62,18 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
         '-ar', '48000',
         '-ac', '1',
         '-i', 'pipe:4',
-        // 인코딩 옵션
-        '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-g', '60',
+        // 저지연 인코딩 옵션
+        '-c:v', 'libx264', 
+        '-preset', 'ultrafast',  // veryfast -> ultrafast로 변경
+        '-tune', 'zerolatency',   // 지연 최소화
+        '-pix_fmt', 'yuv420p', 
+        '-g', '30',              // GOP 크기 줄임 (60 -> 30)
+        '-keyint_min', '30',     // 최소 키프레임 간격
+        '-sc_threshold', '0',    // 장면 변화 감지 비활성화
+        '-bufsize', '512k',      // 버퍼 크기 최소화
+        '-maxrate', '2500k',     // 최대 비트레이트 제한
+        '-b:v', '2000k',         // 비디오 비트레이트 고정
+        '-vsync', 'cfr',         // Constant Frame Rate 강제
         '-c:a', 'aac', '-b:a', '128k', '-ar', '48000',
         '-f', 'flv', rtmpUrl
       ]
@@ -122,22 +132,24 @@ function handleTracks(ffmpegProcess, videoTrack, audioTrack) {
     ffmpegProcess.stdio[3].on('error', (err) => handlePipeError(err, '비디오'));
     ffmpegProcess.stdio[4].on('error', (err) => handlePipeError(err, '오디오'));
 
-    // 비디오 프레임 처리 - 성능 저하 방지 프레임 드롭
+    // 비디오 프레임 처리 - 안정적인 30fps 유지
     let frameCount = 0;
     let processedFrames = 0;
     let lastFrameTime = Date.now();
+    const targetFrameInterval = 33; // 30fps = 33.33ms
     
     videoSink.onframe = ({frame}) => {
         frameCount++;
         
-        // 프레임 드롭 로직 (성능 저하 시 프레임 건너뛰기)
+        // 적응적 프레임 드롭 로직
         const now = Date.now();
         const timeDiff = now - lastFrameTime;
         
-        // 25ms(40fps) 미만이면 프레임 스킵하여 부하 감소
-        if (timeDiff < 25) {
+        // 너무 빠른 프레임은 스킵 (30fps 이상 방지)
+        if (timeDiff < targetFrameInterval) {
             return;
         }
+        
         lastFrameTime = now;
         processedFrames++;
         

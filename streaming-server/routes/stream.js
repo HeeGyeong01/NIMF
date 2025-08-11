@@ -76,8 +76,18 @@ router.post('/webrtc/init', async (req, res) => {
     '-ar', '48000',
     '-ac', '1',
     '-i', 'pipe:4',
-    // 인코딩 옵션
-    '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-g', '60',
+    // 저지연 인코딩 옵션
+    '-c:v', 'libx264', 
+    '-preset', 'ultrafast',  // veryfast -> ultrafast로 변경
+    '-tune', 'zerolatency',   // 지연 최소화
+    '-pix_fmt', 'yuv420p', 
+    '-g', '30',              // GOP 크기 줄임 (60 -> 30)
+    '-keyint_min', '30',     // 최소 키프레임 간격
+    '-sc_threshold', '0',    // 장면 변화 감지 비활성화
+    '-bufsize', '512k',      // 버퍼 크기 최소화
+    '-maxrate', '2500k',     // 최대 비트레이트 제한
+    '-b:v', '2000k',         // 비디오 비트레이트 고정
+    '-vsync', 'cfr',         // Constant Frame Rate 강제
     '-c:a', 'aac', '-b:a', '128k', '-ar', '48000',
     '-f', 'flv', rtmpUrl
   ];
@@ -137,8 +147,11 @@ router.post('/webrtc/init', async (req, res) => {
 
     if (kind === 'video') {
       videoSink = new RTCVideoSink(event.track);
-      const targetFps = 20;
-      const intervalMs = Math.max(1, Math.floor(1000 / targetFps));
+      const targetFps = 30;  // FFmpeg와 동일하게 30fps로 설정
+      const intervalMs = Math.floor(1000 / targetFps);  // 33.33ms
+      
+      let frameCounter = 0;
+      let lastWriteTime = Date.now();
 
       // 프레임 복제용 티커: 최신 버퍼가 있으면 매 tick마다 송출
       const ensureTicker = () => {
