@@ -80,7 +80,11 @@ const defaultState = {
       firearms: false,
       exposure: false,
     },
-    action: { filtering: false, alert: false, logging: false },
+    action: {
+      filtering: false,
+      alert: true,
+      logging: false,
+    },
   },
   audio: {
     category: { profanity: null, hateSpeech: false, bannedWords: [] },

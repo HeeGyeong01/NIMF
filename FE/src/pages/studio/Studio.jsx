@@ -206,7 +206,7 @@ function Studio() {
       resetWebrtc();
     };
   }, []);
-
+  
   // 카메라 상태 변경
   useEffect(() => {
     console.log('isCameraOn:', isCameraOn);
