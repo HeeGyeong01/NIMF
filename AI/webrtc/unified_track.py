@@ -7,8 +7,8 @@
 """
 
 # 음성 테스트를 위해 비디오 프로세서 import 비활성화
-# from ai_video.video_processor import VideoEchoTrack
-from ai_audio.audio_processor import AudioEchoTrack
+from ai_video.video_processor import VideoEchoTrack
+from ai_audio.audio_processor import AudioProcessor
 
 class UnifiedMediaTrack:
     """
@@ -31,7 +31,7 @@ class UnifiedMediaTrack:
         
         @param {MediaStreamTrack} track - 오디오 트랙
         """
-        self.audio_track = AudioEchoTrack(track)
+        self.audio_track = AudioProcessor(track)
         print("🎧 오디오 트랙이 통합 처리기에 추가되었습니다.")
         
     def add_video_track(self, track):

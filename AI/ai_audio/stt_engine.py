@@ -60,18 +60,18 @@ class StreamingSpeechRecognizer:
         self.sample_rate = sample_rate
         self.on_result = on_result
         
-        # 오디오 버퍼링
-        self.audio_buffer = deque()
-        self.buffer_samples = int(buffer_duration * sample_rate)
-        self.current_buffer_size = 0
+        # 오디오 버퍼링 (외부에서 준비된 버퍼를 받으므로 비활성화)
+        # self.audio_buffer = deque()
+        # self.buffer_samples = int(buffer_duration * sample_rate)
+        # self.current_buffer_size = 0
         
         # 처리 상태
         self.is_running = False
         self.processing_thread = None
-        self.audio_queue = queue.Queue(maxsize=10)
+        self.audio_queue = queue.Queue(maxsize=30)  # 큐 사이즈 증가 (10 → 30)
         
         # Data Channel (WebRTC 통신용)
-        self.data_channel = None
+        # self.data_channel = None
         
         # 통계
         self.stats = {
@@ -89,15 +89,14 @@ class StreamingSpeechRecognizer:
         Whisper 모델을 초기화합니다.
         """
         try:
-            print(f"🤖 Whisper {self.model_size} 모델을 로딩 중...")
-            
+
+            # CPU 사용
             self.model = WhisperModel(
                 self.model_size,
                 device="cpu",
                 compute_type="int8",  # CPU 최적화
-                download_root="./models"  # 모델 저장 경로
-            )
-            
+                download_root="./models"
+            )                
             print(f"✅ Whisper {self.model_size} 모델 로딩 완료!")
             
         except Exception as e:
@@ -130,9 +129,9 @@ class StreamingSpeechRecognizer:
         
         self.is_running = False
         
-        # 마지막 버퍼 처리
-        if self.current_buffer_size > 0:
-            self._process_current_buffer()
+        # 마지막 버퍼 처리 (외부 버퍼 사용으로 비활성화)
+        # if self.current_buffer_size > 0:
+        #     self._process_current_buffer()
         
         if self.processing_thread:
             self.processing_thread.join(timeout=2.0)
@@ -141,51 +140,43 @@ class StreamingSpeechRecognizer:
     
     def process_audio_chunk(self, audio_data: np.ndarray):
         """
-        오디오 청크를 처리합니다.
+        미리 채워진 오디오 청크를 바로 처리합니다.
         
-        @param audio_data: float32 형태의 오디오 데이터 (-1.0 ~ 1.0)
+        @param audio_data: float32 형태의 오디오 데이터 (-1.0 ~ 1.0), 이미 5초 버퍼로 준비됨
         """
         if not self.is_running:
             print("⚠️ STT 엔진이 실행 중이 아님")
             return
         
-        print(f"📥 STT 엔진 수신: {len(audio_data)} 샘플, 현재 버퍼: {self.current_buffer_size}")
+        print(f"📥 STT 엔진 수신: {len(audio_data)} 샘플 (5초 버퍼 완성됨)")
         
-        # 버퍼에 오디오 데이터 추가
-        self.audio_buffer.extend(audio_data)
-        self.current_buffer_size += len(audio_data)
-        
-        print(f"📊 버퍼 상태: {self.current_buffer_size}/{self.buffer_samples}")
-        
-        # 3초 버퍼가 찼는지 확인
-        if self.current_buffer_size >= self.buffer_samples:
-            print(f"🎯 3초 버퍼 완성! 처리 큐에 추가...")
-            # 정확히 3초만 추출
-            buffer_audio = np.array(list(self.audio_buffer)[:self.buffer_samples])
-            
-            # 버퍼 업데이트 (겹치지 않게 처리)
-            self._update_buffer()
-            
-            # 처리 큐에 추가
+        # 5초 버퍼를 바로 처리 큐에 추가 (내부 버퍼링 생략)
+        try:
+            self.audio_queue.put_nowait(audio_data)
+            print(f"✅ 5초 오디오 큐에 바로 추가됨. 큐 크기: {self.audio_queue.qsize()}")
+        except queue.Full:
+            # 큐가 가득 찬 경우, 가장 오래된 아이템을 제거하고 새 아이템 추가
             try:
-                self.audio_queue.put_nowait(buffer_audio)
-                print(f"✅ 오디오 큐에 추가됨. 큐 크기: {self.audio_queue.qsize()}")
-            except queue.Full:
-                print("⚠️ 처리 큐가 가득함 - 오디오 청크 드롭")
+                old_data = self.audio_queue.get_nowait()
+                self.audio_queue.put_nowait(audio_data)
+                print(f"⚠️ 큐 가득참 - 오래된 청크 제거 후 새 청크 추가. 큐 크기: {self.audio_queue.qsize()}")
+                self.stats['buffer_overflow_count'] += 1
+            except (queue.Empty, queue.Full):
+                print("⚠️ 처리 큐가 가득함 - 5초 오디오 청크 드롭")
                 self.stats['buffer_overflow_count'] += 1
     
-    def _update_buffer(self):
-        """
-        처리된 오디오만큼 버퍼를 업데이트합니다.
-        """
-        # 슬라이딩 윈도우 방식: 1초씩 이동
-        slide_samples = int(self.sample_rate * 1.0)  # 1초
-        
-        # 1초만큼 제거
-        for _ in range(min(slide_samples, len(self.audio_buffer))):
-            self.audio_buffer.popleft()
-        
-        self.current_buffer_size = len(self.audio_buffer)
+    # def _update_buffer(self):
+    #     """
+    #     처리된 오디오만큼 버퍼를 업데이트합니다.
+    #     """
+    #     # 슬라이딩 윈도우 방식: 1초씩 이동
+    #     slide_samples = int(self.sample_rate * 1.0)  # 1초
+    #     
+    #     # 1초만큼 제거
+    #     for _ in range(min(slide_samples, len(self.audio_buffer))):
+    #         self.audio_buffer.popleft()
+    #     
+    #     self.current_buffer_size = len(self.audio_buffer)
     
     def _processing_worker(self):
         """
@@ -235,28 +226,29 @@ class StreamingSpeechRecognizer:
                 
                 # 16kHz, mono, float32 → int16 변환하여 저장
                 audio_int16 = (audio_data * 32767).astype(np.int16)
-                sf.write(filepath, audio_int16, self.sample_rate)
-                print(f"🎵 오디오 저장됨: {filename} ({len(audio_data)} 샘플, {self.sample_rate}Hz)")
+                # sf.write(filepath, audio_int16, self.sample_rate)
+                # print(f"🎵 오디오 저장됨: {filename} ({len(audio_data)} 샘플, {self.sample_rate}Hz)")
                 
             except Exception as save_error:
                 print(f"⚠️ 오디오 저장 실패: {save_error}")
             
-            # Whisper로 음성 인식
+            # Whisper로 음성 인식 (세그먼트 분할 비활성화)
             segments, _ = self.model.transcribe(
                 audio_data,
                 language=self.language,
                 beam_size=1,  # 속도 우선
                 best_of=1,
-                vad_filter=True,  # VAD 필터 활성화
-                vad_parameters=dict(
-                    min_silence_duration_ms=500,
-                    speech_pad_ms=400
-                )
+                vad_filter=False,  # VAD 필터 비활성화 → 세그먼트 분할 최소화
+                word_timestamps=False,  # 단어별 타임스탬프 비활성화
+                # vad_parameters=dict(
+                #     min_silence_duration_ms=500,
+                #     speech_pad_ms=400
+                # )
             )
             
             # 인식 결과 추출 (이터레이터를 한 번만 사용)
             segments_list = list(segments)  # 이터레이터를 리스트로 변환
-            print(f"🔍 Whisper 세그먼트 수: {len(segments_list)}")
+            # print(f"🔍 Whisper 세그먼트 수: {len(segments_list)}")
             
             text_result = " ".join(segment.text.strip() for segment in segments_list)
             
@@ -298,34 +290,34 @@ class StreamingSpeechRecognizer:
             except queue.Full:
                 pass
     
-    def _send_result_via_datachannel(self, text: str):
-        """
-        Data Channel을 통해 인식 결과를 클라이언트에 전송합니다.
+    # def _send_result_via_datachannel(self, text: str):
+    #     """
+    #     Data Channel을 통해 인식 결과를 클라이언트에 전송합니다.
         
-        @param text: 전송할 텍스트
-        """
-        if self.data_channel and self.data_channel.readyState == "open":
-            try:
-                import json
-                message = {
-                    "type": "speech_recognition",
-                    "text": text,
-                    "timestamp": time.time()
-                }
-                self.data_channel.send(json.dumps(message))
-                print(f"📡 Data Channel로 결과 전송: {text}")
+    #     @param text: 전송할 텍스트
+    #     """
+    #     if self.data_channel and self.data_channel.readyState == "open":
+    #         try:
+    #             import json
+    #             message = {
+    #                 "type": "speech_recognition",
+    #                 "text": text,
+    #                 "timestamp": time.time()
+    #             }
+    #             self.data_channel.send(json.dumps(message))
+    #             print(f"📡 Data Channel로 결과 전송: {text}")
                 
-            except Exception as e:
-                print(f"❌ Data Channel 전송 실패: {e}")
+    #         except Exception as e:
+    #             print(f"❌ Data Channel 전송 실패: {e}")
     
-    def set_data_channel(self, data_channel):
-        """
-        Data Channel을 설정합니다.
+    # def set_data_channel(self, data_channel):
+    #     """
+    #     Data Channel을 설정합니다.
         
-        @param data_channel: WebRTC Data Channel
-        """
-        self.data_channel = data_channel
-        print(f"📡 STT 엔진에 Data Channel 설정됨: {data_channel.label}")
+    #     @param data_channel: WebRTC Data Channel
+    #     """
+    #     self.data_channel = data_channel
+    #     print(f"📡 STT 엔진에 Data Channel 설정됨: {data_channel.label}")
     
     def get_final_result(self) -> str:
         """

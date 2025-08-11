@@ -14,8 +14,9 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from aiortc import RTCPeerConnection, RTCIceServer, RTCConfiguration
 # 음성 테스트를 위해 비디오 관련 import 비활성화
-from unified_track import AudioEchoTrack, UnifiedMediaTrack
-# from unified_track import VideoEchoTrack
+from unified_track import UnifiedMediaTrack
+from ai_audio.audio_processor import AudioProcessor
+from unified_track import VideoEchoTrack
 import json
 
 def create_unified_peer_connection(websocket):
@@ -54,18 +55,19 @@ def create_unified_peer_connection(websocket):
         
         if track.kind == "audio":
             # 오디오 트랙을 통합 처리기에 추가
-            print("🎧 오디오 트랙 수신: ", track)
-            echo_track = AudioEchoTrack(track)
-            pc.addTrack(echo_track)
+            # print("🎧 오디오 트랙 수신: ", track)
+            echo_track = AudioProcessor(track)
             
             # 음성 인식 시작
             echo_track.start_speech_recognition()
+
+            pc.addTrack(echo_track)
             
-        # elif track.kind == "video":
+        elif track.kind == "video":
             # 비디오 트랙을 통합 처리기에 추가
-            # print("📹 비디오 트랙 수신: ", track)
-            # echo_track = VideoEchoTrack(track)
-            # pc.addTrack(echo_track)
+            print("📹 비디오 트랙 수신: ", track)
+            echo_track = VideoEchoTrack(track)
+            pc.addTrack(echo_track)
             
         else:
             print(f"🚨 알 수 없는 트랙 타입: {track.kind}")
@@ -80,12 +82,12 @@ def create_unified_peer_connection(websocket):
         print(f"📡 Data Channel 라벨: {channel.label}")
         print(f"📡 Data Channel ID: {channel.id}")
         # channel.send("Hello from server")
-        # print(pc.getSenders())
-        # print(pc.getReceivers())
-        # print(pc.getTransceivers())
+        print(pc.getSenders())
+        print(pc.getReceivers())
+        print(pc.getTransceivers())
 
-        # pc.getSenders()[0].track.set_data_channel(channel)
-        # pc.getSenders()[1].track.set_data_channel(channel)
+        pc.getSenders()[0].track.set_data_channel(channel)
+        pc.getSenders()[1].track.set_data_channel(channel)
         
 
     @pc.on("icecandidate")
