@@ -28,6 +28,8 @@ class ConnectionManager:
             cls._instance.active_connections: List[WebSocket] = []
             cls._instance.peer_connections = {}  # sessionId -> RTCPeerConnection
             cls._instance.added_tracks = {}     # sessionId -> { videoTrack, audioTrack }
+            cls._instance.source_tracks = {}    # sessionId -> { videoTrack, audioTrack } 원본 트랙 저장
+            cls._instance.stream_keys = {}      # sessionId -> streamKey 매핑
         return cls._instance
     
     def __init__(self):
