@@ -181,7 +181,7 @@ export default function StudioFooter() {
           <Button
             onClick={handleLiveToggle}
             variant="default"
-            className={`px-5 py-3 sm:px-7 sm:py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
+            className={`px-7 py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
               isLive
                 ? 'bg-rose-500 text-white hover:bg-rose-600'
                 : 'bg-emerald-300 text-zinc-900 hover:bg-emerald-400'

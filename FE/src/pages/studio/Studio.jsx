@@ -18,6 +18,7 @@ import PresetModal from '@/modals/PresetModal';
 import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
 import ConfirmModal from '@/modals/ConfirmModal';
 import YouTubeSettingModal from '@/modals/YoutubeSettingModal';
+import useSettingStore from '@/stores/settingStore';
 
 function useScrollDirection(throttleDelay = 200) {
   const [showHeader, setShowHeader] = useState(true);
@@ -52,6 +53,12 @@ function useScrollDirection(throttleDelay = 200) {
 }
 
 function Studio() {
+
+  //알림(로그) (on/off) 플래그
+  const videoAlert = useSettingStore((s)=>s.video?.action?.alert ?? false);
+  const audioAlert = useSettingStore((s)=>s.audio?.action?.alert ?? false);
+  const shouldShowLog = videoAlert || audioAlert;
+
   const localVideoRef = useRef(null); // 원본 화면
   const remoteVideoRef = useRef(null); // 미리보기 화면 (서버 통신으로 받은 화면)
 
@@ -74,7 +81,7 @@ function Studio() {
 
   // 로그용
   const logs = useWebrtcStore((s) => s.logs);
-const lastLogKey = useWebrtcStore((s) => s.lastLogKey);
+  const lastLogKey = useWebrtcStore((s) => s.lastLogKey);
   
   // 카메라 관련 상태
   const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
@@ -406,9 +413,10 @@ const lastLogKey = useWebrtcStore((s) => s.lastLogKey);
                 <StudioVoiceSettingModal />
               </div>
             </div>
-            <div className="w-full">
+            {shouldShowLog && (<div className="w-full">
               <StudioLogModal logs={logs} lastLogKey={lastLogKey}/>
             </div>
+            )}
           </div>
         </div>
       </div>
