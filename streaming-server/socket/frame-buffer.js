@@ -11,6 +11,7 @@ class FrameBuffer {
       this.isOutputting = false;
       this.outputTimer = null;
       this.ffmpegExited = false;
+      this.lastLoggedFps = null;      // 로그 중복 방지용
       
       // 통계
       this.stats = {
@@ -36,38 +37,79 @@ class FrameBuffer {
           this.startOutput();
       }
   }
+
+  // ✅ 버퍼 레벨에 따른 출력 간격 계산
+  getAdaptiveInterval() {
+    const bufferLevel = this.frames.length;
+    const utilization = bufferLevel / this.maxSize;
+    
+    let targetFps;
+    let description;
+    
+    if (utilization <= 0.25) {          // 25% 이하 (긴급!)
+        targetFps = 20;                 // 20fps (매우 느리게)
+        description = "SLOW";
+    } else if (utilization <= 0.5) {    // 50% 이하 (부족)
+        targetFps = 25;                 // 25fps (느리게)  
+        description = "REDUCED";
+    } else if (utilization <= 0.75) {   // 75% 이하 (정상)
+        targetFps = 30;                 // 30fps (정상)
+        description = "NORMAL";
+    } else {                            // 75% 초과 (넘침)
+        targetFps = 35;                 // 35fps (빠르게)
+        description = "FAST";
+    }
+    
+    const interval = 1000 / targetFps;
+    
+    // 상태 변화 로깅 (너무 자주 로그 찍지 않도록)
+    if (!this.lastLoggedFps || this.lastLoggedFps !== targetFps) {
+        console.log(`[FrameBuffer] Adaptive FPS: ${targetFps} (${description}) - Buffer: ${bufferLevel}/${this.maxSize}`);
+        this.lastLoggedFps = targetFps;
+    }
+    
+    return interval;
+  }
   
   // 30fps 출력 시작
   startOutput() {
       if (this.isOutputting) return;
       
       this.isOutputting = true;
-      console.log(`🎬 [FrameBuffer] Starting 30fps output`);
+      console.log(`🎬 [FrameBuffer] Starting adaptive fps output`);
       
       let expectedTime = Date.now();
-      const frameInterval = 33.333;
-      
-      this.outputTimer = setInterval(() => {
-          expectedTime += frameInterval;
-          
-          if (this.frames.length > 0) {
-              const frame = this.frames.shift();
-              this._writeFrame(frame);
-          } else {
-              console.warn(`[FrameBuffer] Underrun - waiting for frames`);
-          }
-          
-          this._checkDrift(expectedTime);
-      }, frameInterval);
+
+      // ✅ 적응적 출력 함수
+      const adaptiveOutput = () => {
+        expectedTime += this.getAdaptiveInterval();
+        
+        if (this.frames.length > 0) {
+            const frame = this.frames.shift();
+            this._writeFrame(frame);
+        } else {
+            console.warn(`[FrameBuffer] Underrun - waiting for frames (buffer: ${this.frames.length})`);
+        }
+        
+        this._checkDrift(expectedTime);
+        
+        // 다음 실행 예약 (동적 간격)
+        if (this.isOutputting) {
+            this.outputTimer = setTimeout(adaptiveOutput, this.getAdaptiveInterval());
+        }
+      };
+
+      this.outputTimer = setTimeout(adaptiveOutput, this.getAdaptiveInterval());
   }
   
   // 출력 중지
   stopOutput() {
       if (this.outputTimer) {
-          clearInterval(this.outputTimer);
-          this.outputTimer = null;
-          this.isOutputting = false;
-          console.log(`🛑 [FrameBuffer] Output stopped`);
+        clearTimeout(this.outputTimer);
+        this.outputTimer = null;
+        this.isOutputting = false;
+        this.lastLoggedFps = null;
+        console.log(`🛑 [FrameBuffer] Output stopped`);
       }
   }
   

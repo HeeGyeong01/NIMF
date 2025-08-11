@@ -93,8 +93,8 @@ function handleTracks(ffmpegProcess, videoTrack, audioTrack) {
 
     // 프레임 버퍼 인스턴스 생성
     const frameBuffer = new FrameBuffer(ffmpegProcess, {
-        maxSize: 8,
-        minFrames: 3
+        maxSize: 12,
+        minFrames: 6
     });
 
     // 모니터링 설정
