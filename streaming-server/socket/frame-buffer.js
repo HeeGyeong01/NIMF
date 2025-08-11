@@ -38,9 +38,9 @@ class FrameBuffer {
       }
   }
 
-  // ✅ 버퍼 레벨에 따른 출력 간격 계산
+  // ✅ 고정 25fps 출력 간격 계산
   getAdaptiveInterval() {
-    return 33.333;  // 항상 30fps로 고정
+    return 40;  // 25fps 고정 (40ms 간격)
   }
   
   // 30fps 출력 시작
@@ -48,7 +48,7 @@ class FrameBuffer {
       if (this.isOutputting) return;
       
       this.isOutputting = true;
-      console.log(`🎬 [FrameBuffer] Starting adaptive fps output`);
+      console.log(`🎬 [FrameBuffer] Starting 25fps output`);
       
       let expectedTime = Date.now();
 
