@@ -158,6 +158,7 @@ function handleTracks(ffmpegProcess, videoTrack, audioTrack) {
     ffmpegProcess.stdio[4].on('error', (err) => handlePipeError(err, '오디오'));
     
     // 비디오 프레임 - 버퍼 시스템 적용 코드
+    let frameCount = 0;  // 프레임 카운터 초기화
     videoSink.onframe = ({frame}) => {
         try {
             // 프레임 정보 상세 로깅
