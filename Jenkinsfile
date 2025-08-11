@@ -71,7 +71,7 @@ pipeline {
                     // .env.production 파일 생성
                     sh """
                         echo "VITE_API_BASE_URL=${VITE_API_BASE_URL}" > .env.production
-                        echo "VITE_AI_BASE_URL=http://streaming-server:5002" >> .env.production
+                        echo "VITE_AI_BASE_URL=https://www.nimf.shop" >> .env.production
                         echo "VITE_TEST_KEY=${VITE_TEST_KEY}" >> .env.production
                     """
                     
