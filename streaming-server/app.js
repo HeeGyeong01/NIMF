@@ -16,11 +16,17 @@ const app = express();
 const server = createServer(app); // http 서버 생성
 
 // Socket.IO 서버 설정
+// const io = new Server(server, {
+//   cors:{
+//     origin: [
+//       process.env.AI_ORIGIN,
+//     ]
+//   }
+// })
 const io = new Server(server, {
   cors:{
-    origin: [
-      process.env.AI_ORIGIN,
-    ]
+    origin: "*",  // 임시로 모든 origin 허용
+    methods: ["GET", "POST"]
   }
 })
 

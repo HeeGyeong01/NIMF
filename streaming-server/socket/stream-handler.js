@@ -99,7 +99,6 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
         '-f', 'flv',
         '-flvflags', 'no_duration_filesize',
         '-flush_packets', '1',      // 패킷 즉시 플러시
-        '-fpsmax', '30',            // 최대 fps 제한
         '-avoid_negative_ts', 'make_zero',
         rtmpUrl
     ], {
