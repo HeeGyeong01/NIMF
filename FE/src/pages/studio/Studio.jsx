@@ -239,15 +239,27 @@ const lastLogKey = useWebrtcStore((s) => s.lastLogKey);
   
   // 모바일환경인지 확인 (가로모드 특화)
   useEffect(() => {
+    const MOBILE_MAX_WIDTH = 1024;        // 모바일로 간주할 최대 폭
+    const LANDSCAPE_MAX_HEIGHT = 520;     // 가로모드에서의 최대 높이 (필요시 조정)
+
     const checkOrientation = () => {
-      const isLandscape = window.innerWidth > window.innerHeight;
-      const isMobile = window.innerWidth <= 1024; // 필요시 조건 조정
-      setIsMobileLandscape(isLandscape && isMobile);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      const isLandscape = w > h;
+      const isMobileWidth = w <= MOBILE_MAX_WIDTH;
+      const isShortHeight = h <= LANDSCAPE_MAX_HEIGHT;
+
+      setIsMobileLandscape(isLandscape && isMobileWidth && isShortHeight);
     };
 
-    checkOrientation(); // 초기 실행
+    checkOrientation();
     window.addEventListener('resize', checkOrientation);
-    return () => window.removeEventListener('resize', checkOrientation);
+    window.addEventListener('orientationchange', checkOrientation);
+    return () => {
+      window.removeEventListener('resize', checkOrientation);
+      window.removeEventListener('orientationchange', checkOrientation);
+    };
   }, []);
 
   useEffect(() => {
