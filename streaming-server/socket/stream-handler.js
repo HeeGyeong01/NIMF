@@ -50,58 +50,24 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
     const rtmpUrl = `rtmp://a.rtmp.youtube.com/live2/${streamKey}`;
 
     const ffmpegProcess = spawn('ffmpeg', [
-        // 전역 옵션 - 안정성과 성능 균형
-        '-loglevel', 'info',        // 성능 정보 포함
-        '-threads', '0',            // 모든 CPU 코어 활용
-        '-thread_type', 'frame',    // 프레임 단위 멀티스레딩
-        '-y',                       // 출력 파일 덮어쓰기 확인
-        
-        // 비디오 입력 - 실시간 처리 최적화
+        '-y',
+        // 비디오 입력 (raw I420)
         '-f', 'rawvideo',
         '-pix_fmt', 'yuv420p',
-        '-s', `${width}x${height}`,
+        '-s', '1280x720',
         '-r', '30',
-        '-fflags', '+genpts+flush_packets',
-        '-use_wallclock_as_timestamps', '1',
         '-i', 'pipe:3',
-
-        // 오디오 입력 - 샘플레이트 일치
+        // 오디오 입력 (s16le)
         '-f', 's16le',
-        '-ar', '44100',
-        '-ac', '2',
+        '-ar', '48000',
+        '-ac', '1',
         '-i', 'pipe:4',
-
-        // 비디오 인코딩 - 안정성 우선 설정
-        '-c:v', 'libx264',
-        '-preset', 'ultrafast',     // 최고 속도 우선
-        '-tune', 'zerolatency',
-        '-profile:v', 'main',       // 더 나은 압축률
-        '-level', '3.1',
-        '-b:v', '600k',             // 훨씬 낮은 비트레이트
-        '-maxrate', '800k',
-        '-bufsize', '1200k',
-        '-pix_fmt', 'yuv420p',
-        '-g', '15',                 // 매우 짧은 GOP (부하 분산)
-        '-keyint_min', '15',
-        '-sc_threshold', '0',       // 씬 변경 감지 비활성화
-        '-refs', '1',               // 참조 프레임 최소화
-        '-me_method', 'dia',        // 빠른 모션 추정
-        '-subq', '0',               // 서브픽셀 모션 추정 비활성화 (극한 최적화)
-        '-trellis', '0',            // Trellis 최적화 비활성화
-        '-flags', '+global_header', // 글로벌 헤더
-        
-        // 오디오 인코딩 - 최소 지연
-        '-c:a', 'aac',
-        '-b:a', '64k',              // 최소 오디오 비트레이트
-        '-ar', '44100',             // 표준 샘플레이트
-
-        // 출력 최적화 - 실시간 스트리밍
-        '-f', 'flv',
-        '-flvflags', 'no_duration_filesize',
-        '-flush_packets', '1',      // 패킷 즉시 플러시
-        '-avoid_negative_ts', 'make_zero',
-        rtmpUrl
-    ], {
+        // 인코딩 옵션
+        '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', '-g', '60',
+        '-c:a', 'aac', '-b:a', '128k', '-ar', '48000',
+        '-f', 'flv', rtmpUrl
+      ]
+    , {
         stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe']
     });
 
