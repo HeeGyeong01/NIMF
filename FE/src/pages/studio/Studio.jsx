@@ -338,7 +338,7 @@ function Studio() {
         <StudioFooter
           youtubeConfig={youtubeConfig}
           setYoutubeConfig={setYoutubeConfig}
-          setIsYouTubeSettingOpen={() => setIsYoutubeModalOpen(true)} // ✅ 이 이름으로!
+          setIsYouTubeSettingOpen={setIsYoutubeModalOpen}
         />
       </div>
 

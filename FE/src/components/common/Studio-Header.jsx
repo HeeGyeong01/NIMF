@@ -7,12 +7,7 @@ import TwitchLogo from '@/assets/logos/Twitch_logo.svg';
 import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
 import nimfIcon from '@/assets/icons/nimf.svg';
 
-export default function StudioHeader({
-  onOpenSettingModal,
-  youtubeConfig,
-  setYoutubeConfig,
-  setIsYouTubeSettingOpen,
-}) {
+export default function StudioHeader({ onOpenSettingModal, youtubeConfig, setYoutubeConfig }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const { user } = useAuthStore();
@@ -43,7 +38,7 @@ export default function StudioHeader({
       if (type === 'YOUTUBE_STREAM_LIST') {
         setYoutubeConfig((prev) => ({
           ...prev,
-          streamList: data,
+          streamList: Array.isArray(data) ? data : [], // ✅ null→[] 또는 목록
         }));
         console.log('받은 스트림 리스트:', data);
         window.removeEventListener('message', handleMessage);

@@ -9,7 +9,7 @@ import micOffIcon from '@/assets/icons/mic-off.svg';
 
 import { Button } from '@/components/ui/button';
 
-export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen }) {
+export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen, setYoutubeConfig }) {
   const {
     isCameraOn,
     isMicOn,
@@ -25,16 +25,19 @@ export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen })
   const intervalRef = useRef(null);
   const [, forceUpdate] = useState(0);
 
-  const testKey = import.meta.env.VITE_TEST_KEY;
+  // ✅ 모달에서 선택 완료되면 자동으로 시작하기 위한 상태
+  const [pendingStart, setPendingStart] = useState(false);
+  const isStartingRef = useRef(false); // 중복 방지
 
   const startStreaming = async (streamKey) => {
     try {
-      const res = await axios.post('http://localhost:5002/stream/start', {
-        streamKey,
-      });
+      isStartingRef.current = true;
+      const res = await axios.post('http://localhost:5002/stream/start', { streamKey });
       console.log(res.data);
     } catch (err) {
       console.error('송출 시작 실패:', err.response?.data || err.message);
+    } finally {
+      isStartingRef.current = false;
     }
   };
 
@@ -47,54 +50,54 @@ export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen })
     }
   };
 
+  // ✅ streamKey 추출 (목록 + 선택값만 사용, 수동 입력 없음)
+  const extractStreamKey = (cfg) => {
+    const list = cfg?.streamList;
+    const selectedId = cfg?.selectedStreamId;
+    if (!Array.isArray(list) || list.length === 0 || !selectedId) return null;
+    const selected = list.find((s) => s.id === selectedId);
+    return selected?.cdn?.ingestionInfo?.streamName ?? null;
+  };
+
   const handleLiveToggle = () => {
-    console.log('🔥 방송 시작 버튼 클릭됨');
-    console.log('📺 youtubeConfig:', youtubeConfig);
+    console.log('방송 시작 버튼 클릭됨', youtubeConfig);
 
-    const selectedStreamId = youtubeConfig?.selectedStreamId;
-    console.log('🗝️ selectedStreamId:', selectedStreamId);
-
-    if (!youtubeConfig) {
-      alert('YouTube 로그인이 필요합니다.');
-      return;
-    }
-
+    const list = youtubeConfig?.streamList; // null | [] | [...]
     if (!isLive) {
-      if (
-        Array.isArray(youtubeConfig.streamList) &&
-        youtubeConfig.streamList.length > 0 &&
-        selectedStreamId
-      ) {
-        const selectedStream = youtubeConfig.streamList.find(
-          (stream) => stream.id === selectedStreamId,
-        );
-
-        const streamKey = selectedStream?.cdn?.ingestionInfo?.streamName;
-
-        if (!streamKey) {
-          console.warn('❌ streamName 없음:', selectedStream);
-          alert('선택된 스트림의 streamKey(streamName)이 없습니다.');
-          return;
-        }
-
-        console.log('🎯 실제 RTMP streamKey:', streamKey);
-        startStreaming(streamKey);
-        toggleLive();
-      } else if (selectedStreamId) {
-        console.warn('⚠️ streamList 없음, selectedStreamId만 있음');
-        alert('스트림 정보가 부족합니다. 다시 설정해주세요.');
-        setIsYouTubeSettingOpen(true);
-      } else {
-        console.log('⚠️ 설정 정보 없음 → 설정 모달 열기');
-        setIsYouTubeSettingOpen(true);
+      // ✅ 1) 아직 로그인/조회 전이면(= null/undefined) 경고만 띄우고 모달은 열지 않음
+      if (list == null) {
+        alert('YouTube 스트림 목록을 불러오지 않았습니다. 먼저 로그인/조회하세요.');
+        setPendingStart(false);
+        return;
       }
+      // ✅ 2) 그 외(목록이 있든 비어있든)에는 "항상" 모달 열어서 다시 선택
+      setYoutubeConfig((prev) => ({ ...prev, selectedStreamId: null }));
+      setIsYouTubeSettingOpen(true);
+      setPendingStart(true);
     } else {
       console.log('🛑 방송 종료');
       stopStreaming();
       toggleLive();
+      setIsYouTubeSettingOpen(false);
     }
   };
 
+  useEffect(() => {
+    if (!pendingStart) return;
+    if (isLive) return;
+    if (isStartingRef.current) return;
+
+    const key = extractStreamKey(youtubeConfig);
+    if (!key) return; // 아직 선택 완료 전
+
+    console.log('✅ 모달 선택 감지 → 자동 시작:', key);
+    startStreaming(key);
+    toggleLive();
+    setPendingStart(false);
+    setIsYouTubeSettingOpen(false);
+  }, [pendingStart, youtubeConfig, isLive, toggleLive, setIsYouTubeSettingOpen]);
+
+  // 타이머
   useEffect(() => {
     if (isLive) {
       intervalRef.current = setInterval(() => {
@@ -106,28 +109,20 @@ export default function StudioFooter({ youtubeConfig, setIsYouTubeSettingOpen })
       liveTime.current = 0;
       forceUpdate((n) => n + 1);
     }
-
     return () => clearInterval(intervalRef.current);
   }, [isLive]);
 
+  // 마이크
   useEffect(() => {
     let audioStream;
-
     if (isMicOn) {
       navigator.mediaDevices
         .getUserMedia({ audio: true })
-        .then((stream) => {
-          audioStream = stream;
-        })
-        .catch((err) => {
-          console.error('마이크 연결 실패:', err);
-        });
+        .then((stream) => (audioStream = stream))
+        .catch((err) => console.error('마이크 연결 실패:', err));
     }
-
     return () => {
-      if (audioStream) {
-        audioStream.getTracks().forEach((track) => track.stop());
-      }
+      if (audioStream) audioStream.getTracks().forEach((t) => t.stop());
     };
   }, [isMicOn]);
 

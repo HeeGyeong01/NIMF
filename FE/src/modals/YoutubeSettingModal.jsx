@@ -2,7 +2,7 @@
 // Author: DJ
 // Date: 2025-08-06
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom';
 
 const YouTubeSettingModal = ({
@@ -21,27 +21,43 @@ const YouTubeSettingModal = ({
   const stopPropagation = (e) => e.stopPropagation();
 
   // 모달이 닫혀야 하면 아예 렌더를 하지 않음
+
+  // ✅ 목록이 갱신되었고 아직 선택이 없으면 첫 항목 자동 선택(선택)
+  useEffect(() => {
+    if (!selectedId && Array.isArray(streamList) && streamList.length > 0) {
+      setSelectedId(streamList[0].id);
+    }
+  }, [streamList, selectedId]);
+
   if (!isOpen) return null;
 
   const handleConfirm = () => {
-    setYoutubeConfig({
+    // ✅ 'new'는 아직 미구현이면 막기
+    if (selectedId === 'new') {
+      alert('새 방송 생성 기능은 아직 준비 중입니다. 기존 방송을 선택해주세요.');
+      return;
+    }
+    // ✅ 아무 것도 선택 안 했으면 막기
+    if (!selectedId) {
+      alert('방송을 선택해주세요.');
+      return;
+    }
+
+    // ✅ 병합 업데이트(덮어쓰기 금지). 다른 필드(accessToken 등) 보존
+    setYoutubeConfig((prev) => ({
+      ...prev,
       selectedStreamId: selectedId,
       title,
       description,
       category,
       isMadeForKids,
-      streamList, // streamList도 함께 넣어줘야 StudioFooter에서 조건을 통과
-    });
+      streamList: Array.isArray(streamList) ? streamList : [],
+    }));
+
+    // ⛔️ 강제 클릭으로 시작하지 않음 (푸터의 pendingStart useEffect가 자동으로 시작)
+    // document.getElementById('startLiveButton')?.click();
 
     onClose();
-
-    // 대신 이쪽에서 방송 시작까지 같이 처리
-    if (selectedId && selectedId !== 'new') {
-      setTimeout(() => {
-        // broadcasting 시작 요청
-        document.getElementById('startLiveButton')?.click();
-      }, 100); // 약간의 지연을 주는 것도 안정성에 도움됨
-    }
   };
 
   return ReactDOM.createPortal(
@@ -63,10 +79,11 @@ const YouTubeSettingModal = ({
             value={selectedId}
             onChange={(e) => setSelectedId(e.target.value)}
           >
-            <option value="" disabled hidden>
-              기존 방송을 선택하거나 새로 시작하세요
+            <option value="" disabled>
+              기존 방송을 선택하세요
             </option>
-            <option value="new">새로운 방송을 시작하겠습니다</option>
+            {/* '새 방송' 미구현이면 아예 빼거나 disabled 처리하세요 */}
+            {/* <option value="new">새로운 방송을 시작하겠습니다</option> */}
             {streamList.map((stream) => (
               <option key={stream.id} value={stream.id}>
                 {stream.snippet?.title || '(제목 없음)'}
