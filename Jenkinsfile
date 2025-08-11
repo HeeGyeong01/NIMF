@@ -71,6 +71,8 @@ pipeline {
                     // .env.production 파일 생성
                     sh """
                         echo "VITE_API_BASE_URL=${VITE_API_BASE_URL}" > .env.production
+                        echo "VITE_AI_BASE_URL=${VITE_AI_BASE_URL}" >> .env.production
+                        echo "VITE_TEST_KEY=${VITE_TEST_KEY}" >> .env.production
                     """
                     
                     // 프론트엔드 Docker 이미지 빌드
