@@ -20,10 +20,8 @@ RUN apt-get update && apt-get install -y \
 # package.json과 package-lock.json 복사
 COPY package*.json ./
 
-# 캐시 삭제 후 의존성 강제 재설치 (wrtc 소스 컴파일)
-RUN npm cache clean --force && \
-    rm -rf node_modules package-lock.json && \
-    npm install --build-from-source
+# 의존성 설치 (prebuilt wrtc 바이너리 사용)
+RUN npm ci --legacy-peer-deps
 
 # 애플리케이션 코드 복사
 COPY . .
