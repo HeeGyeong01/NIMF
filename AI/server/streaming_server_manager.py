@@ -93,7 +93,10 @@ class StreamingServerManager:
             streaming_server_url = os.getenv('STREAMING_SERVER_URL', 'http://localhost:5002')
 
             # Socket.io 연결
-            await self.sio.connect(streaming_server_url, transports=['websocket', 'polling'])
+            await self.sio.connect(
+                streaming_server_url, 
+                transports=['websocket', 'polling']
+            )
             
             # 세션 설정
             await self.sio.emit('set-session', {'sessionId': session_id})
