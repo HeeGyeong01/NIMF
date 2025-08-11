@@ -10,6 +10,8 @@ import asyncio
 import numpy as np
 import cv2
 import json
+import threading
+import queue
 from time import time
 from datetime import datetime
 from typing import List, Dict, Optional, Callable
@@ -137,12 +139,124 @@ class VideoProcessor:
         # 물체 감지 콜백 함수들
         self.detection_callbacks: List[Callable[[List[DetectionResult]], None]] = []
         
+        # 별도 스레드 처리를 위한 큐와 스레드
+        self.processed_frame_queue = queue.Queue(maxsize=10)  # 처리된 프레임 큐
+        self.last_processed_frame = None  # 마지막 처리된 프레임 (복제용)
+        self.processing_thread = None
+        self.processing_thread_running = False
+        
         # 물체 감지 초기화
         self._initialize_object_detection()
         
         # 블러 기능 활성화 (강한 블러)
         self.visualizer.enable_object_blur(enable=True, blur_classes=None, blur_strength=25)
         print("🔒 강한 블러 기능이 활성화되었습니다. (강도: 25)")
+        
+        # 별도 스레드 시작
+        self._start_processing_thread()
+    
+    def _start_processing_thread(self):
+        """별도 스레드에서 프레임 처리를 시작합니다."""
+        if self.processing_thread_running:
+            return
+        
+        self.processing_thread_running = True
+        self.processing_thread = threading.Thread(target=self._processing_thread_worker, daemon=True)
+        self.processing_thread.start()
+        print("🔄 별도 스레드에서 프레임 처리 시작")
+    
+    def _stop_processing_thread(self):
+        """별도 스레드를 중지합니다."""
+        self.processing_thread_running = False
+        if self.processing_thread and self.processing_thread.is_alive():
+            self.processing_thread.join(timeout=1.0)
+        print("🛑 별도 스레드에서 프레임 처리 중지")
+    
+    def _processing_thread_worker(self):
+        """별도 스레드에서 실행되는 프레임 처리 워커"""
+        while self.processing_thread_running:
+            try:
+                # 큐에서 프레임 가져오기 (1초 타임아웃)
+                frame_data = self.processed_frame_queue.get(timeout=1.0)
+                if frame_data is None:  # 종료 신호
+                    break
+                
+                img, original_frame = frame_data
+                
+                # 물체 감지 실행 (별도 스레드에서)
+                if self.enable_object_detection:
+                    detections = self._detect_objects_thread_safe(img)
+                    
+                    # 감지 결과 시각화
+                    if detections:
+                        print(f"✅ {len(detections)}개 물체 감지됨")
+                        img = self.visualizer.draw_detections(img, detections)
+                        img = self.visualizer.draw_detection_count(img, detections)
+                    else:
+                        print("📭 물체 감지 결과 없음")
+                
+                # 표준 해상도(1280x720)로 리사이즈
+                try:
+                    img = cv2.resize(img, (1280, 720))
+                except Exception as e:
+                    print(f"리사이즈 중 오류: {e}")
+                
+                # 처리된 이미지를 VideoFrame으로 변환
+                processed_frame = VideoFrame.from_ndarray(img, format='bgr24')
+                processed_frame.pts = original_frame.pts
+                processed_frame.time_base = original_frame.time_base
+                
+                # 마지막 처리된 프레임 업데이트
+                self.last_processed_frame = processed_frame
+                
+                print(f"🔄 프레임 처리 완료 (스레드): {self.frame_count}")
+                
+            except queue.Empty:
+                continue  # 타임아웃 시 계속 대기
+            except Exception as e:
+                print(f"❌ 별도 스레드 처리 중 오류: {e}")
+                continue
+    
+    def _detect_objects_thread_safe(self, img: np.ndarray) -> List[DetectionResult]:
+        """스레드 안전한 물체 감지 (별도 스레드에서 호출)"""
+        if not self.enable_object_detection:
+            return []
+        
+        if not self.object_detector:
+            return []
+        
+        start_time = time()
+        
+        try:
+            # 물체 감지 실행
+            detections = self.object_detector.detect(img)
+            
+            # 필터링 적용
+            filtered_detections = self.detection_filter.filter_detections(detections)
+            
+            if self.data_channel:
+                self.data_channel.send(filtered_detections)
+
+            # 통계 업데이트
+            detection_time = time() - start_time
+            self.processing_stats['detection_time'] += detection_time
+            self.processing_stats['objects_detected'] += len(filtered_detections)
+            
+            # 현재 감지 결과 저장
+            self.current_detections = filtered_detections
+            
+            # Data Channel로 감지 결과 전송 (메인 스레드에서 처리)
+            if filtered_detections:
+                try:
+                    self._send_detection_results_via_data_channel(filtered_detections, detection_time)
+                except Exception as e:
+                    print(f"Data Channel 전송 중 오류: {e}")
+            
+            return filtered_detections
+            
+        except Exception as e:
+            print(f"물체 감지 중 오류: {e}")
+            return []
     
     def _initialize_object_detection(self):
         """
@@ -166,9 +280,10 @@ class VideoProcessor:
     def process_frame(self, frame: VideoFrame) -> VideoFrame:
         """
         비디오 프레임을 처리합니다.
+        별도 스레드에 프레임을 전달하고 즉시 반환합니다.
         
         @param {VideoFrame} frame - 처리할 비디오 프레임
-        @returns {VideoFrame} 처리된 비디오 프레임
+        @returns {VideoFrame} 처리된 비디오 프레임 (즉시 반환)
         """
         start_time = time()
         
@@ -176,83 +291,40 @@ class VideoProcessor:
             # 프레임을 numpy 배열로 변환
             img = frame.to_ndarray(format='bgr24')
             
-            # 기본 프레임 처리 (예: 리사이즈, 필터링 등)
-            processed_img = self._apply_basic_processing(img)
-            
-            # 처리된 이미지를 VideoFrame으로 변환
-            processed_frame = VideoFrame.from_ndarray(
-                processed_img, 
-                format='bgr24'
-            )
-            
-            # 원본 프레임의 메타데이터 복사
-            processed_frame.pts = frame.pts
-            processed_frame.time_base = frame.time_base
+            # 별도 스레드에 프레임 전달 (큐가 가득 찬 경우 기존 항목 제거)
+            try:
+                if self.processed_frame_queue.full():
+                    try:
+                        self.processed_frame_queue.get_nowait()  # 기존 항목 제거
+                    except queue.Empty:
+                        pass
+                
+                self.processed_frame_queue.put_nowait((img, frame))
+                print(f"📤 프레임을 별도 스레드에 전달: {self.frame_count}")
+            except queue.Full:
+                print(f"⚠️ 프레임 큐가 가득 참, 프레임 스킵: {self.frame_count}")
             
             # 통계 업데이트
             self._update_stats(time() - start_time)
             
-            return processed_frame
+            # 즉시 원본 프레임 반환 (처리는 별도 스레드에서)
+            return frame
             
         except Exception as e:
             print(f"비디오 프레임 처리 중 오류: {e}")
             return frame
     
-    def _detect_objects(self, img: np.ndarray) -> List[DetectionResult]:
+    def get_processed_frame(self) -> Optional[VideoFrame]:
         """
-        이미지에서 물체를 감지합니다.
+        처리된 프레임을 반환합니다.
+        처리된 프레임이 없으면 이전 프레임을 복제하여 반환합니다.
         
-        @param {np.ndarray} img - BGR 형식의 이미지
-        @returns {List[DetectionResult]} 감지 결과
+        @returns {VideoFrame|None} 처리된 프레임 또는 이전 프레임 복제본
         """
-        if not self.enable_object_detection:
-            print("⚠️ 물체 감지가 비활성화되어 있습니다.")
-            return []
-        
-        if not self.object_detector:
-            print("❌ 물체 감지 모델이 초기화되지 않았습니다.")
-            return []
-        
-        start_time = time()
-        
-        try:
-            # 물체 감지 실행
-            detections = self.object_detector.detect(img)
-            
-            # 필터링 적용
-            filtered_detections = self.detection_filter.filter_detections(detections)
-            
-            # if self.data_channel:
-            #     self.data_channel.send(filtered_detections)
-
-            # 통계 업데이트
-            detection_time = time() - start_time
-            self.processing_stats['detection_time'] += detection_time
-            self.processing_stats['objects_detected'] += len(filtered_detections)
-            
-            # 현재 감지 결과 저장
-            self.current_detections = filtered_detections
-            
-            # 콜백 함수 실행
-            if filtered_detections and self.detection_callbacks:
-                for callback in self.detection_callbacks:
-                    try:
-                        callback(filtered_detections)
-                    except Exception as e:
-                        print(f"감지 콜백 실행 중 오류: {e}")
-            
-            # Data Channel로 감지 결과 전송
-            if filtered_detections:
-                try:
-                    self._send_detection_results_via_data_channel(filtered_detections, detection_time)
-                except Exception as e:
-                    print(f"Data Channel 전송 중 오류: {e}")
-            
-            return filtered_detections
-            
-        except Exception as e:
-            print(f"물체 감지 중 오류: {e}")
-            return []
+        if self.last_processed_frame is not None:
+            # 이전 프레임을 복제하여 반환
+            return self.last_processed_frame
+        return None
     
     def _send_detection_results_via_data_channel(self, detections: List[DetectionResult], processing_time: float):
         """
@@ -401,16 +473,17 @@ class VideoProcessor:
     def _apply_basic_processing(self, img: np.ndarray) -> np.ndarray:
         """
         기본 비디오 처리 작업을 적용합니다.
+        별도 스레드에서 호출됩니다.
         
         @param {np.ndarray} img - 처리할 이미지
         @returns {np.ndarray} 처리된 이미지
         """
         processed_img = img.copy()
         
-        # 물체 감지 실행
+        # 물체 감지 실행 (별도 스레드에서 이미 처리됨)
         if self.enable_object_detection:
             print(f"🔍 물체 감지 실행 중... (프레임 {self.frame_count})")
-            detections = self._detect_objects(processed_img)
+            detections = self._detect_objects_thread_safe(processed_img)
             
             # 감지 결과 시각화 (옵션)
             if detections:
@@ -461,7 +534,9 @@ class VideoProcessor:
         self.processing_stats = {
             'total_frames': 0,
             'processed_frames': 0,
-            'processing_time': 0.0
+            'processing_time': 0.0,
+            'detection_time': 0.0,
+            'objects_detected': 0
         }
     
     def set_data_channel(self, data_channel):
@@ -477,6 +552,96 @@ class VideoProcessor:
         if hasattr(self, 'object_detector') and self.object_detector:
             if hasattr(self.object_detector, 'set_data_channel'):
                 self.object_detector.set_data_channel(data_channel)
+    
+    def add_detection_callback(self, callback: Callable[[List[DetectionResult]], None]):
+        """
+        물체 감지 결과 콜백 함수를 추가합니다.
+        
+        @param {Callable} callback - 감지 결과를 처리할 콜백 함수
+        """
+        self.detection_callbacks.append(callback)
+    
+    def remove_detection_callback(self, callback: Callable[[List[DetectionResult]], None]):
+        """
+        물체 감지 결과 콜백 함수를 제거합니다.
+        
+        @param {Callable} callback - 제거할 콜백 함수
+        """
+        if callback in self.detection_callbacks:
+            self.detection_callbacks.remove(callback)
+    
+    def set_detection_filter(self, enabled_classes: Optional[List[int]] = None, 
+                           confidence_range: Optional[tuple] = None,
+                           area_range: Optional[tuple] = None):
+        """
+        감지 필터를 설정합니다.
+        
+        @param {List[int]} enabled_classes - 활성화할 클래스 ID 목록
+        @param {tuple} confidence_range - 신뢰도 범위 (min, max)
+        @param {tuple} area_range - 면적 범위 (min, max)
+        """
+        if enabled_classes is not None:
+            self.detection_filter.set_class_filter(enabled_classes)
+        
+        if confidence_range is not None:
+            min_conf, max_conf = confidence_range
+            self.detection_filter.set_confidence_range(min_conf, max_conf)
+        
+        if area_range is not None:
+            min_area, max_area = area_range
+            self.detection_filter.set_area_range(min_area, max_area)
+    
+    def get_current_detections(self) -> List[DetectionResult]:
+        """
+        현재 프레임의 감지 결과를 반환합니다.
+        
+        @returns {List[DetectionResult]} 현재 감지 결과
+        """
+        return self.current_detections.copy()
+    
+    def get_detection_stats(self) -> Dict:
+        """
+        물체 감지 통계를 반환합니다.
+        
+        @returns {Dict} 감지 통계
+        """
+        if not self.object_detector:
+            return {}
+        
+        stats = self.object_detector.get_stats()
+        stats.update({
+            'detection_time': self.processing_stats['detection_time'],
+            'objects_detected': self.processing_stats['objects_detected']
+        })
+        return stats
+    
+    def reset_detection_stats(self):
+        """
+        물체 감지 통계를 초기화합니다.
+        """
+        if self.object_detector:
+            self.object_detector.reset_stats()
+        
+        self.processing_stats['detection_time'] = 0.0
+        self.processing_stats['objects_detected'] = 0
+    
+    def enable_object_blur(self, enable: bool = True, blur_classes: Optional[List[int]] = None, blur_strength: int = 15):
+        """
+        물체 블러 기능을 설정합니다.
+        
+        @param {bool} enable - 블러 기능 활성화 여부
+        @param {List[int]} blur_classes - 블러 적용할 클래스 ID 목록 (None이면 모든 클래스)
+        @param {int} blur_strength - 블러 강도 (홀수 권장)
+        """
+        self.visualizer.enable_object_blur(enable, blur_classes, blur_strength)
+        if enable:
+            print(f"🔒 물체 블러 기능이 활성화되었습니다. (강도: {blur_strength})")
+            if blur_classes:
+                print(f"   블러 적용 클래스: {blur_classes}")
+            else:
+                print("   모든 감지된 물체에 블러 적용")
+        else:
+            print("🔓 물체 블러 기능이 비활성화되었습니다.")
 
 
 class VideoEchoTrack(MediaStreamTrack):
@@ -493,47 +658,69 @@ class VideoEchoTrack(MediaStreamTrack):
         VideoEchoTrack 초기화
         
         @param {MediaStreamTrack} track - 원본 비디오 트랙
-        @param {str} yolo_model_path - YOLO 모델 경로
         """
         super().__init__()
         self.track = track
         self.video_processor = VideoProcessor()
-        # 최신 프레임만 유지하는 버퍼 (지연 누적 방지)
-        self._processed_frame_queue: asyncio.Queue = asyncio.Queue(maxsize=1)
+        
+        # 프레임 전송을 위한 상태 관리
+        self._last_sent_frame = None  # 마지막으로 전송한 프레임
+        self._frame_interval = 1.0 / 30.0  # 30fps 기준 (약 33ms)
+        self._last_send_time = 0.0
         self._processing_task: Optional[asyncio.Task] = None
         self._closed: bool = False
+        
         # 백그라운드 처리 루프 시작
         loop = asyncio.get_event_loop()
         self._processing_task = loop.create_task(self._processing_loop())
     
     async def recv(self):
         """
-        처리된 최신 비디오 프레임을 반환합니다. (큐 크기 1 유지)
+        처리된 비디오 프레임을 반환합니다.
+        별도 스레드에서 처리된 프레임이 있으면 사용하고, 없으면 이전 프레임을 복제하여 전송합니다.
         """
-        if self._closed:
-            # 원본에서 직접 프레임 받아 즉시 반환 (최후 수단)
-            return await self.track.recv()
-        processed = await self._processed_frame_queue.get()
-        return processed
+        current_time = time()
+        
+        # 프레임 전송 간격 체크 (30fps 제한)
+        if current_time - self._last_send_time < self._frame_interval:
+            # 이전 프레임을 복제하여 전송
+            if self._last_sent_frame is not None:
+                return self._last_sent_frame
+        
+        # VideoProcessor에서 처리된 프레임 가져오기
+        processed_frame = self.video_processor.get_processed_frame()
+        
+        if processed_frame is not None:
+            # 처리된 프레임이 있으면 사용
+            self._last_sent_frame = processed_frame
+            self._last_send_time = current_time
+            print(f"📤 처리된 프레임 전송: {self.video_processor.frame_count}")
+            return processed_frame
+        else:
+            # 처리된 프레임이 없으면 원본 프레임 사용
+            original_frame = await self.track.recv()
+            if self._last_sent_frame is None:
+                # 첫 번째 프레임인 경우 원본 사용
+                self._last_sent_frame = original_frame
+                self._last_send_time = current_time
+                print(f"📤 원본 프레임 전송 (처리된 프레임 없음)")
+                return original_frame
+            else:
+                # 이전 프레임을 복제하여 전송
+                self._last_send_time = current_time
+                print(f"📤 이전 프레임 복제 전송 (처리된 프레임 없음)")
+                return self._last_sent_frame
 
     async def _processing_loop(self) -> None:
-        """원본 트랙에서 프레임을 지속적으로 읽어 최신 프레임만 처리/보관."""
+        """원본 트랙에서 프레임을 지속적으로 읽어 별도 스레드에 전달."""
         try:
             while not self._closed:
                 frame = await self.track.recv()
                 try:
-                    processed_frame = self.video_processor.process_frame(frame)
+                    # VideoProcessor에 프레임 전달 (별도 스레드에서 처리)
+                    self.video_processor.process_frame(frame)
                 except Exception as e:
                     print(f"⚠️ 비디오 프레임 처리 오류: {e}")
-                    processed_frame = frame
-
-                # 큐를 크기 1로 유지: 기존 항목 제거 후 최신만 넣음
-                try:
-                    while True:
-                        self._processed_frame_queue.get_nowait()
-                except Exception:
-                    pass
-                await self._processed_frame_queue.put(processed_frame)
         except asyncio.CancelledError:
             # 정상적인 취소 흐름
             return
@@ -546,6 +733,11 @@ class VideoEchoTrack(MediaStreamTrack):
         if self._closed:
             return
         self._closed = True
+        
+        # VideoProcessor의 별도 스레드 중지
+        if hasattr(self.video_processor, '_stop_processing_thread'):
+            self.video_processor._stop_processing_thread()
+        
         try:
             if self._processing_task:
                 self._processing_task.cancel()
