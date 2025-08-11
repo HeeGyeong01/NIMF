@@ -63,7 +63,9 @@ export default function StudioFooter() {
   const stopStreaming = async () => {
     try {
       if (!sessionId) return;
-      const res = await axios.post(`${import.meta.env.VITE_AI_BASE_URL}/stream/stop`);
+      const res = await axios.post(`${import.meta.env.VITE_AI_BASE_URL}/stream/stop`, {
+        sessionId
+      });
       console.log(res.data);  // 🛑 송출 종료됨
     } catch (err) {
       console.error('송출 종료 실패:', err.response?.data || err.message);

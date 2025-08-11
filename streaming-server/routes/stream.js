@@ -13,6 +13,7 @@ const path = require('path');
 const { RTCPeerConnection, nonstandard: { RTCAudioSink, RTCVideoSink } } = require('wrtc');
 
 const { handleStream } = require('../socket/stream-handler');
+const { sessionToStream } = require('../socket/handler');
 
 const isWindows = os.platform() === 'win32';
 
@@ -253,19 +254,52 @@ router.post('/webrtc/answer', async (req, res) => {
   }
 });
 
+
 router.post('/stop', (req, res) => {
-  const { sessionId } = req.body || {};
-  const sess = sessions.get(sessionId);
-  if (sess) {
-    try { sess.pc.close(); } catch {}
-    try { if (sess.ffmpeg) sess.ffmpeg.kill('SIGINT'); } catch {}
-    sessions.delete(sessionId);
-    return res.send('🛑 송출 종료됨');
+  const { sessionId } = req.body;
+  
+  console.log(`🛑 스트리밍 종료 요청: ${sessionId}`);
+  
+  const streamInfo = sessionToStream.get(sessionId);
+  
+  // 1. streamInfo 존재 여부 확인
+  if (!streamInfo) {
+    console.log(`⚠️ 세션 정보 없음: ${sessionId}`);
+    return res.status(400).send('세션 정보를 찾을 수 없음');
   }
-  if (ffmpegProcess) {
-    ffmpegProcess.kill('SIGINT');
-    ffmpegProcess = null;
-    return res.send('🛑 송출 종료됨');
+  
+  // 2. FFmpeg 프로세스 존재 여부 확인
+  if (!streamInfo.ffmpegProcess) {
+    console.log(`⚠️ FFmpeg 프로세스 없음: ${sessionId}`);
+    return res.status(400).send('송출 중이 아님');
   }
-  return res.status(400).send('송출 중이 아님');
+  
+  // 3. 이미 종료된 프로세스인지 확인
+  if (streamInfo.ffmpegProcess.killed) {
+    console.log(`⚠️ FFmpeg 프로세스 이미 종료됨: ${sessionId}`);
+    streamInfo.ffmpegProcess = null;
+    return res.send('🛑 송출 이미 종료됨');
+  }
+  
+  console.log(`🛑 FFmpeg 종료 중: ${sessionId}`);
+  
+  // 4. 정상 종료 시도
+  streamInfo.ffmpegProcess.kill('SIGTERM');
+  
+  // 5. 강제 종료 타이머 설정
+  const forceKillTimer = setTimeout(() => {
+    if (streamInfo.ffmpegProcess && !streamInfo.ffmpegProcess.killed) {
+      console.log(`🔴 FFmpeg 강제 종료: ${sessionId}`);
+      streamInfo.ffmpegProcess.kill('SIGKILL');
+    }
+  }, 5000);
+  
+  // 6. 프로세스 종료 이벤트 리스너
+  streamInfo.ffmpegProcess.once('exit', (code, signal) => {
+    console.log(`✅ FFmpeg 종료 완료: ${sessionId} (코드: ${code}, 시그널: ${signal})`);
+    clearTimeout(forceKillTimer);  // 타이머 정리
+    streamInfo.ffmpegProcess = null;
+  });
+  
+  return res.send('🛑 송출 종료 중...');
 });

@@ -29,7 +29,7 @@ const handleStream = (sessionId, streamKey, platform) => {
     
     if (ffmpegProcess) {
         // 저장된 트랙을 사용하여 FFmpeg와 연결
-        handleTracks(ffmpegProcess, streamInfo.videoTrack, streamInfo.audioTrack, 640, 360);
+        handleTracks(ffmpegProcess, streamInfo.videoTrack, streamInfo.audioTrack);
         
         // 스트림 정보 업데이트
         streamInfo.streamKey = streamKey;
@@ -74,7 +74,7 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
     return ffmpegProcess;
 }
 
-function handleTracks(ffmpegProcess, videoTrack, audioTrack, width, height) {
+function handleTracks(ffmpegProcess, videoTrack, audioTrack) {
     const videoSink = new RTCVideoSink(videoTrack);
     const audioSink = new RTCAudioSink(audioTrack);
     
