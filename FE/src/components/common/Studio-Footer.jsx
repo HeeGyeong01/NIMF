@@ -31,6 +31,13 @@ export default function StudioFooter() {
   const AI_BASE = import.meta.env.VITE_AI_BASE_URL;
   const sessionId = useWebrtcStore((s) => s.sessionId);
 
+  // 디버깅: 환경변수 값 확인
+  console.log('🔍 환경변수 확인:', {
+    VITE_AI_BASE_URL: import.meta.env.VITE_AI_BASE_URL,
+    AI_BASE: AI_BASE,
+    VITE_TEST_KEY: import.meta.env.VITE_TEST_KEY
+  });
+
   // 송출 axios
   const startStreaming = async (streamKey)=>{
     try {
