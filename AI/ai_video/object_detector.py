@@ -91,9 +91,13 @@ class YOLODetector(BaseObjectDetector):
         
         try:
             self.model = YOLO(self.model_path)
+            # 설정에서 디바이스 가져오기
+            from config import config
+            device = config.get_yolo_device()
+            self.model.to(device)
             self.class_names = self.model.names
             self.is_initialized = True
-            logging.info(f"YOLO 모델이 초기화되었습니다: {self.model_path}")
+            logging.info(f"YOLO 모델이 {device}로 초기화되었습니다: {self.model_path}")
             return True
         except Exception as e:
             logging.error(f"YOLO 모델 초기화 실패: {e}")
@@ -114,7 +118,9 @@ class YOLODetector(BaseObjectDetector):
         
         try:
             # YOLO 추론 실행 (ByteTrack 적용)
-            results = self.model.track(image, conf=self.confidence_threshold, tracker="bytetrack.yaml", verbose=False)
+            from config import config
+            device = config.get_yolo_device()
+            results = self.model.track(image, conf=self.confidence_threshold, tracker="bytetrack.yaml", verbose=False, device=device)
             
             detections = []
             
