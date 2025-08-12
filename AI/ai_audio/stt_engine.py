@@ -138,11 +138,11 @@ class StreamingSpeechRecognizer:
         
         print("🔇 음성 인식이 중지되었습니다")
     
-    def process_audio_chunk(self, audio_data: np.ndarray):
+    def process_audio_chunk(self, audio_data: dict):
         """
         미리 채워진 오디오 청크를 바로 처리합니다.
         
-        @param audio_data: float32 형태의 오디오 데이터 (-1.0 ~ 1.0), 이미 5초 버퍼로 준비됨
+        @param frame_info: 오디오 데이터와 타임스탷프 정보가 포함된 딕셔너리
         """
         if not self.is_running:
             print("⚠️ STT 엔진이 실행 중이 아님")
@@ -206,35 +206,25 @@ class StreamingSpeechRecognizer:
         
         print("🛑 음성 인식 처리 스레드 종료")
     
-    def _process_with_whisper(self, audio_data: np.ndarray):
+    def _process_with_whisper(self, audio_data: dict):
         """
         Whisper를 사용해 음성을 인식합니다.
         
         @param audio_data: 처리할 오디오 데이터 (3초)
         """
         start_time = time.time()
+        audio_np = audio_data['audio_data']
+        timestamp = audio_data.get('timestamp')
         
         try:
-            print(f"🎤 Whisper 처리 시작: {len(audio_data)} 샘플, 데이터 타입: {audio_data.dtype}")
-            print(f"🔊 오디오 레벨: min={audio_data.min():.3f}, max={audio_data.max():.3f}, rms={np.sqrt(np.mean(audio_data**2)):.3f}")
+            print(f"🎤 Whisper 처리 시작: {len(audio_np)} 샘플, 데이터 타입: {audio_np.dtype}")
+            print(f"🔊 오디오 레벨: min={audio_np.min():.3f}, max={audio_np.max():.3f}, rms={np.sqrt(np.mean(audio_np**2)):.3f}")
             
-            # 3초 버퍼 오디오를 wav 파일로 저장 (디버깅용)
-            try:
-                timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[:-3]  # 밀리초까지
-                filename = f"debug_audio_{timestamp}.wav"
-                filepath = os.path.join(".", filename)
-                
-                # 16kHz, mono, float32 → int16 변환하여 저장
-                audio_int16 = (audio_data * 32767).astype(np.int16)
-                # sf.write(filepath, audio_int16, self.sample_rate)
-                # print(f"🎵 오디오 저장됨: {filename} ({len(audio_data)} 샘플, {self.sample_rate}Hz)")
-                
-            except Exception as save_error:
-                print(f"⚠️ 오디오 저장 실패: {save_error}")
-            
+         
+
             # Whisper로 음성 인식 (세그먼트 분할 비활성화)
             segments, _ = self.model.transcribe(
-                audio_data,
+                audio_np,
                 language=self.language,
                 beam_size=1,  # 속도 우선
                 best_of=1,
@@ -267,7 +257,7 @@ class StreamingSpeechRecognizer:
                 
                 # 콜백 호출
                 if self.on_result:
-                    self.on_result(text_result)
+                    self.on_result(text_result, timestamp)
                 
                 # Data Channel로 결과 전송 (음성 인식 테스트를 위해 비활성화)
                 # self._send_result_via_datachannel(text_result)
