@@ -71,6 +71,51 @@ router.put('/setting', authMiddleware, async (req, res) => {
     }
   });
   
+  
+  /**
+ * 사용자 요금제 변경 API
+ * @route PUT /user/pricing
+ */
+router.put('/pricing', authMiddleware, async (req, res) => {
+  const userId = req.user.userId;
+  const { pricing } = req.body;
+
+  // 허용 가능한 값
+  const validPricing = ['free', 'pro', 'business'];
+
+  if (!pricing || !validPricing.includes(pricing)) {
+    return res.status(400).json({
+      success: false,
+      message: '유효한 요금제를 지정해주세요. (free, pro, business)'
+    });
+  }
+
+  try {
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    user.pricing = pricing;
+    await user.save();
+
+    res.json({
+      success: true,
+      message: '요금제가 성공적으로 변경되었습니다.',
+      pricing: user.pricing
+    });
+  } catch (err) {
+    console.error('요금제 변경 오류:', err);
+    res.status(500).json({
+      success: false,
+      message: 'Internal Server Error'
+    });
+  }
+});
+
 
 // --- 모듈 export ---
 module.exports = router;
