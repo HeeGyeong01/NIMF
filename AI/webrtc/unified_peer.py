@@ -29,14 +29,12 @@ def create_unified_peer_connection(websocket, manager, session_id):
     ice_servers = [
         RTCIceServer(urls=["stun:stun.l.google.com:19302"]),
         RTCIceServer(urls=["stun:stun1.l.google.com:19302"]),
-        # TURN 서버 추가 (필요시)
-        # RTCIceServer(
-        #     urls=["turn:your-turn-server.com:3478"],
-        #     username="username",
-        #     credential="password"
-        # )
+        RTCIceServer(urls=["stun:stun2.l.google.com:19302"]),  # 추가 STUN 서버
     ]
-    configuration = RTCConfiguration(iceServers=ice_servers)
+    configuration = RTCConfiguration(
+        iceServers=ice_servers
+        # bundlePolicy와 rtcpMuxPolicy는 aiortc에서 지원하지 않음
+    )
     pc = RTCPeerConnection(configuration)
 
     # 사전 트랜시버 추가로 초기 SDP 방향성 안정화 (브라우저 offer의 sendrecv 대응)
@@ -66,8 +64,13 @@ def create_unified_peer_connection(websocket, manager, session_id):
             echo_track = AudioEchoTrack(track)
             pc.addTrack(echo_track)
 
-            # 같은 트랙 저장 -> 스트리밍 서버에도 추가하기
+            # 트랙 저장 -> 스트리밍 서버에도 추가하기
             manager.added_tracks[session_id]['audio'] = echo_track
+            
+            # source_tracks에도 저장 (main.py에서 사용)
+            if session_id not in manager.source_tracks:
+                manager.source_tracks[session_id] = {}
+            manager.source_tracks[session_id]['audio'] = echo_track
 
             # 음성 인식 시작
             echo_track.start_speech_recognition()
@@ -77,8 +80,13 @@ def create_unified_peer_connection(websocket, manager, session_id):
             echo_track = VideoEchoTrack(track)
             pc.addTrack(echo_track)
 
-            # 같은 트랙 저장 -> 스트리밍 서버에도 추가하기
+            # 트랙 저장 -> 스트리밍 서버에도 추가하기
             manager.added_tracks[session_id]['video'] = echo_track
+            
+            # source_tracks에도 저장 (main.py에서 사용)
+            if session_id not in manager.source_tracks:
+                manager.source_tracks[session_id] = {}
+            manager.source_tracks[session_id]['video'] = echo_track
             
         else:
             print(f"🚨 알 수 없는 트랙 타입: {track.kind}")

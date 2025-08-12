@@ -28,6 +28,8 @@ class ConnectionManager:
             cls._instance.active_connections: List[WebSocket] = []
             cls._instance.peer_connections = {}  # sessionId -> RTCPeerConnection
             cls._instance.added_tracks = {}     # sessionId -> { videoTrack, audioTrack }
+            cls._instance.source_tracks = {}    # sessionId -> { videoTrack, audioTrack } 원본 트랙 저장
+            cls._instance.stream_keys = {}      # sessionId -> streamKey 매핑
         return cls._instance
     
     def __init__(self):
@@ -54,8 +56,11 @@ class ConnectionManager:
         
         @param {WebSocket} websocket - 제거할 WebSocket 인스턴스
         """
-        self.active_connections.remove(websocket)
-        print(f"🔌 클라이언트 연결 해제됨. 총 연결 수: {len(self.active_connections)}")
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
+            print(f"🔌 클라이언트 연결 해제됨. 총 연결 수: {len(self.active_connections)}")
+        else:
+            print("⚠️ 이미 해제된 WebSocket 연결")
 
     async def send_personal_message(self, message: str, websocket: WebSocket):
         """

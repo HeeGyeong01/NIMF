@@ -50,6 +50,24 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="FastAPI Unified Media Server", version="1.0.0", lifespan=lifespan)
 
+@app.on_event("startup")
+async def startup_event():
+    """
+    서버 시작 시 실행되는 이벤트
+    전역 YOLO 모델을 초기화합니다.
+    """
+    print("🚀 서버 시작 중...")
+    
+    # 설정 출력
+    config.print_config()
+    
+    # 전역 YOLO 모델 초기화
+    if initialize_global_yolo_model():
+        print(f"✅ 전역 YOLO 모델 초기화 완료: {config.get_yolo_model_path()}")
+    else:
+        print(f"❌ 전역 YOLO 모델 초기화 실패: {config.get_yolo_model_path()}")
+        print("⚠️ 물체 감지 기능이 비활성화됩니다.")
+
 @app.get("/")
 async def root():
     """

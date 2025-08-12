@@ -16,6 +16,7 @@ const {
 } = require('wrtc');
 
 const { handleStream } = require('../socket/stream-handler');
+const { sessionToStream } = require('../socket/handler');
 
 const isWindows = os.platform() === 'win32';
 
@@ -31,10 +32,10 @@ router.post('/start', (req, res) => {
   if (!sessionId) return res.status(400).json({ success: false, message: 'sessionId is required' });
   if (!streamKey) return res.status(400).json({ success: false, message: 'streamKey is required' });
 
-  console.log(`📡 스트리밍 시작 요청: ${sessionId}, ${platform || 'YouTube'}`);
-
-  const result = handleStream(sessionId, streamKey, platform || 'YouTube');
-
+  console.log(`📡 스트리밍 시작 요청: ${sessionId}, ${platform || 'youtube'}`);
+  
+  const result = handleStream(sessionId, streamKey, platform || 'youtube');
+  
   if (result.success) {
     res.json({ success: true, message: result.message });
   } else {
@@ -46,10 +47,10 @@ router.post('/start', (req, res) => {
 module.exports = router;
 
 // --- WebRTC 수신 → FFmpeg 파이프 → RTMP 송출 ---
-router.post('/webrtc/init', async (req, res) => {
-  const { streamKey, sessionId } = req.body || {};
-  if (!streamKey) return res.status(400).json({ error: 'streamKey is required' });
-  if (!sessionId) return res.status(400).json({ error: 'sessionId is required' });
+// router.post('/webrtc/init', async (req, res) => {
+//   const { streamKey, sessionId } = req.body || {};
+//   if (!streamKey) return res.status(400).json({ error: 'streamKey is required' });
+//   if (!sessionId) return res.status(400).json({ error: 'sessionId is required' });
 
   // 기존 세션이 존재하면 정리 후 재수립
   const existing = sessions.get(sessionId);
@@ -64,7 +65,7 @@ router.post('/webrtc/init', async (req, res) => {
     sessions.delete(sessionId);
   }
 
-  const rtmpUrl = `rtmp://a.rtmp.youtube.com/live2/${streamKey}`;
+//   const rtmpUrl = `rtmp://a.rtmp.youtube.com/live2/${streamKey}`;
 
   // 1) FFmpeg 프로세스 생성 (stdin으로 raw frames 입력)
   const args = [
@@ -109,20 +110,16 @@ router.post('/webrtc/init', async (req, res) => {
     rtmpUrl,
   ];
 
-  const ff = spawn(ffmpegPath, args, { stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe'] });
-  ff.stdout.on('data', (d) => console.log(`[ffmpeg stdout][${sessionId}] ${d}`));
-  ff.stderr.on('data', (d) => console.error(`[ffmpeg stderr][${sessionId}] ${d}`));
-  ff.on('close', (code) => {
-    console.log(`[ffmpeg][${sessionId}] exited with code ${code}`);
-    const sess = sessions.get(sessionId);
-    if (sess && sess.frameTicker) {
-      clearInterval(sess.frameTicker);
-      sess.frameTicker = null;
-    }
-  });
+//   const ff = spawn(ffmpegPath, args, { stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe'] });
+//   ff.stdout.on('data', (d) => console.log(`[ffmpeg stdout][${sessionId}] ${d}`));
+//   ff.stderr.on('data', (d) => console.error(`[ffmpeg stderr][${sessionId}] ${d}`));
+//   ff.on('close', (code) => {
+//     console.log(`[ffmpeg][${sessionId}] exited with code ${code}`);
+//     const sess = sessions.get(sessionId);
+//   });
 
-  // 2) WebRTC PeerConnection 생성 (영상/음성 수신)
-  const pc = new RTCPeerConnection({});
+//   // 2) WebRTC PeerConnection 생성 (영상/음성 수신)
+//   const pc = new RTCPeerConnection({});
 
   // --- WebRTC 상태 로깅 ---
   const logPrefix = `[webrtc][${sessionId}]`;
@@ -152,9 +149,9 @@ router.post('/webrtc/init', async (req, res) => {
     console.log(`${logPrefix} ICE candidate: ${hasCandidate ? 'received' : 'null (end)'}`);
   };
 
-  // 각 트랙에 대해 Sink 생성하여 raw frame을 ffmpeg stdin으로 전달
-  let videoSink = null;
-  let audioSink = null;
+//   // 각 트랙에 대해 Sink 생성하여 raw frame을 ffmpeg stdin으로 전달
+//   let videoSink = null;
+//   let audioSink = null;
 
   // 세션 초기 엔트리 준비 (티커/버퍼 포함)
   sessions.set(sessionId, {
@@ -166,63 +163,42 @@ router.post('/webrtc/init', async (req, res) => {
     lastVideoBuffer: null,
   });
 
-  pc.ontrack = (event) => {
-    const [track] = event.streams.length ? event.streams[0].getTracks() : [event.track];
-    const kind = event.track.kind;
-    console.log(`📥 [${sessionId}] track received: ${kind}`);
+//   pc.ontrack = (event) => {
+//     const [track] = event.streams.length ? event.streams[0].getTracks() : [event.track];
+//     const kind = event.track.kind;
+//     console.log(`📥 [${sessionId}] track received: ${kind}`);
 
-    if (kind === 'video') {
-      videoSink = new RTCVideoSink(event.track);
-      const targetFps = 20;
-      const intervalMs = Math.max(1, Math.floor(1000 / targetFps));
+//     if (kind === 'video') {
+//       videoSink = new RTCVideoSink(event.track);
+//       const targetFps = 30;  // FFmpeg와 동일하게 30fps로 설정
+//       const intervalMs = Math.floor(1000 / targetFps);  // 33.33ms
+      
+//       let frameCounter = 0;
+//       let lastWriteTime = Date.now();
 
-      // 프레임 복제용 티커: 최신 버퍼가 있으면 매 tick마다 송출
-      const ensureTicker = () => {
-        const sess = sessions.get(sessionId);
-        if (!sess) return;
-        if (!sess.frameTicker) {
-          sess.frameTicker = setInterval(() => {
-            try {
-              if (sess.lastVideoBuffer) {
-                ff.stdio[3].write(sess.lastVideoBuffer);
-              }
-            } catch (e) {
-              console.error(`[${sessionId}] ticker write error:`, e);
-            }
-          }, intervalMs);
-        }
-      };
+//       videoSink.onframe = ({ frame }) => {
+//         try {
+//           const sess = sessions.get(sessionId);
+//           if (!sess) return;
+          
+//           // Otherwise, compose from planes (y/u/v) with stride
+//           const { width, height } = frame || {};
+//           const y = frame && (frame.y || frame.Y || frame.planeY);
+//           const u = frame && (frame.u || frame.U || frame.planeU);
+//           const v = frame && (frame.v || frame.V || frame.planeV);
+//           const strideY = frame && (frame.strideY || frame.stride || frame.linesizeY || width);
+//           const strideU = frame && (frame.strideU || frame.linesizeU || Math.floor(width / 2));
+//           const strideV = frame && (frame.strideV || frame.linesizeV || Math.floor(width / 2));
 
-      ensureTicker();
+//           if (!width || !height || !y || !u || !v) {
+//             throw new Error('Unsupported frame format from wrtc');
+//           }
 
-      videoSink.onframe = ({ frame }) => {
-        try {
-          const sess = sessions.get(sessionId);
-          if (!sess) return;
-          // Prefer contiguous data buffer if provided by wrtc
-          if (frame && frame.data) {
-            sess.lastVideoBuffer = Buffer.from(frame.data);
-            return;
-          }
-
-          // Otherwise, compose from planes (y/u/v) with stride
-          const { width, height } = frame || {};
-          const y = frame && (frame.y || frame.Y || frame.planeY);
-          const u = frame && (frame.u || frame.U || frame.planeU);
-          const v = frame && (frame.v || frame.V || frame.planeV);
-          const strideY = frame && (frame.strideY || frame.stride || frame.linesizeY || width);
-          const strideU = frame && (frame.strideU || frame.linesizeU || Math.floor(width / 2));
-          const strideV = frame && (frame.strideV || frame.linesizeV || Math.floor(width / 2));
-
-          if (!width || !height || !y || !u || !v) {
-            throw new Error('Unsupported frame format from wrtc');
-          }
-
-          const ySize = width * height;
-          const uvWidth = Math.floor(width / 2);
-          const uvHeight = Math.floor(height / 2);
-          const uSize = uvWidth * uvHeight;
-          const vSize = uvWidth * uvHeight;
+//           const ySize = width * height;
+//           const uvWidth = Math.floor(width / 2);
+//           const uvHeight = Math.floor(height / 2);
+//           const uSize = uvWidth * uvHeight;
+//           const vSize = uvWidth * uvHeight;
 
           const out = Buffer.allocUnsafe(ySize + uSize + vSize);
           // Copy Y plane
@@ -272,29 +248,30 @@ router.post('/webrtc/init', async (req, res) => {
     }
   };
 
-  const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
-  await pc.setLocalDescription(offer);
+//   const offer = await pc.createOffer({ offerToReceiveAudio: true, offerToReceiveVideo: true });
+//   await pc.setLocalDescription(offer);
 
-  // 세션 엔트리 업데이트
-  const sess0 = sessions.get(sessionId) || {};
-  sessions.set(sessionId, { ...sess0, pc, audioSink, videoSink, ffmpeg: ff });
+//   // 세션 엔트리 업데이트
+//   const sess0 = sessions.get(sessionId) || {};
+//   sessions.set(sessionId, { ...sess0, pc, audioSink, videoSink, ffmpeg: ff });
 
-  return res.json({ offer: { type: offer.type, sdp: offer.sdp } });
-});
+//   return res.json({ offer: { type: offer.type, sdp: offer.sdp } });
+// });
 
-router.post('/webrtc/answer', async (req, res) => {
-  const { sessionId, answer } = req.body || {};
-  const sess = sessions.get(sessionId);
-  if (!sess) return res.status(404).json({ error: 'session not found' });
+// router.post('/webrtc/answer', async (req, res) => {
+//   const { sessionId, answer } = req.body || {};
+//   const sess = sessions.get(sessionId);
+//   if (!sess) return res.status(404).json({ error: 'session not found' });
 
-  try {
-    await sess.pc.setRemoteDescription(answer);
-    return res.json({ status: 'ok' });
-  } catch (e) {
-    console.error('setRemoteDescription error:', e);
-    return res.status(500).json({ error: String(e) });
-  }
-});
+//   try {
+//     await sess.pc.setRemoteDescription(answer);
+//     return res.json({ status: 'ok' });
+//   } catch (e) {
+//     console.error('setRemoteDescription error:', e);
+//     return res.status(500).json({ error: String(e) });
+//   }
+// });
+
 
 router.post('/stop', (req, res) => {
   const { sessionId } = req.body || {};
@@ -309,10 +286,29 @@ router.post('/stop', (req, res) => {
     sessions.delete(sessionId);
     return res.send('🛑 송출 종료됨');
   }
-  if (ffmpegProcess) {
-    ffmpegProcess.kill('SIGINT');
-    ffmpegProcess = null;
-    return res.send('🛑 송출 종료됨');
-  }
-  return res.status(400).send('송출 중이 아님');
+  
+  console.log(`🛑 FFmpeg 종료 중: ${sessionId}`);
+  
+  // 4. 정상 종료 시도
+  streamInfo.ffmpegProcess.kill('SIGTERM');
+  
+  // 5. 강제 종료 타이머 설정
+  const forceKillTimer = setTimeout(() => {
+    if (streamInfo.ffmpegProcess && !streamInfo.ffmpegProcess.killed) {
+      console.log(`🔴 FFmpeg 강제 종료: ${sessionId}`);
+      streamInfo.ffmpegProcess.kill('SIGKILL');
+    }
+  }, 5000);
+  
+  // 6. 프로세스 종료 이벤트 리스너
+  streamInfo.ffmpegProcess.once('exit', (code, signal) => {
+    console.log(`✅ FFmpeg 종료 완료: ${sessionId} (코드: ${code}, 시그널: ${signal})`);
+    clearTimeout(forceKillTimer);  // 타이머 정리
+    streamInfo.ffmpegProcess = null;
+    streamInfo.streamKey = null;
+    streamInfo.platform = null;
+    streamInfo.isStreaming = false;
+  });
+  
+  return res.send('🛑 송출 종료 중...');
 });

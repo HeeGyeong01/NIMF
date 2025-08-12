@@ -134,12 +134,12 @@ function Studio() {
   });
 
   // Preset 모달 열기
-  useEffect(() => {
-    if (isNewUser) {
-      setIsPresetOpen(true);
-      setIsNewUser(false);
-    }
-  }, [isNewUser]);
+  // useEffect(() => {
+  //   if (isNewUser) {
+  //     setIsPresetOpen(true);
+  //     setIsNewUser(false);
+  //   }
+  // }, [isNewUser]);
 
   useLayoutEffect(() => {
     if (headerRef.current) setHeaderHeight(headerRef.current.offsetHeight);
@@ -190,6 +190,7 @@ function Studio() {
     };
   }, []);
 
+  // 카메라 상태 변경
   useEffect(() => {
     if (isCameraOn && localStream) {
       localVideoRef.current.srcObject = localStream;
@@ -314,6 +315,7 @@ function Studio() {
         <div ref={labelBarRef} className="flex w-full gap-x-6 items-center h-12 px-2">
           <div className="w-full text-center text-xl font-bold text-zinc-500">원본 화면</div>
           <div className="w-full text-center text-xl font-bold text-zinc-500">송출 중인 화면</div>
+          <p onClick={() => setIsPresetOpen(true)}>프리셋모달</p>
         </div>
 
         {/* 영상 */}

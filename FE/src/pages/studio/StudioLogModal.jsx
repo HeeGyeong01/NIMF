@@ -32,12 +32,7 @@ const StudioLogModal = ({logs=[], lastLogKey}) => {
     () => {
       if (containerRef.current) {
         containerRef.current.scrollTop = 0;
-      }
-    },
-    [
-      logs
-    ],
-  );
+  }},[logs],);
 
   return (
     <div className="bg-zinc-800 rounded-xl p-3 h-[135px] relative flex-1 overflow-hidden">

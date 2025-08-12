@@ -28,7 +28,11 @@ const handleSocketConnection = async (socket) => {
         console.log(`WebRTC PeerConnection 생성 시작: ${sessionId}`);
         
         const peer = new wrtc.RTCPeerConnection({
-            iceServers: iceServers
+            iceServers: iceServers,
+            // 버퍼링 최소화 설정
+            sdpSemantics: 'unified-plan',
+            bundlePolicy: 'max-bundle',
+            rtcpMuxPolicy: 'require'
         });
         
         console.log(`WebRTC PeerConnection 생성 완료: ${sessionId}`);
@@ -53,8 +57,16 @@ const handleSocketConnection = async (socket) => {
         
         // 비디오/오디오 트랜시버 추가 (AI 서버에서 스트림을 받기 위해)
         console.log(`트랜시버 추가: ${sessionId}`);
-        peer.addTransceiver('video', { direction: 'recvonly' });
-        peer.addTransceiver('audio', { direction: 'recvonly' });
+        
+        // 비디오 트랜시버 - 지연 최소화 설정
+        const videoTransceiver = peer.addTransceiver('video', { 
+            direction: 'recvonly'
+        });
+        
+        // 오디오 트랜시버 - 지연 최소화 설정  
+        const audioTransceiver = peer.addTransceiver('audio', { 
+            direction: 'recvonly'
+        });
         
         // Offer 생성 및 전송 (비디오/오디오 포함)
         peer.createOffer().then(offer => {

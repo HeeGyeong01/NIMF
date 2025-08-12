@@ -1,6 +1,7 @@
 
 import socketio
 import asyncio
+import os
 from aiortc import RTCPeerConnection, RTCSessionDescription, RTCIceCandidate
 
 class StreamingServerManager:
@@ -72,11 +73,11 @@ class StreamingServerManager:
                     ice = RTCIceCandidate(
                         component=1,
                         foundation=candidate.get("foundation", "foundation"),
+                        ip=candidate["address"],  # 'address' -> 'ip'로 변경
+                        port=candidate["port"],
                         priority=candidate["priority"],
                         protocol=candidate["protocol"],
                         type=candidate["type"],
-                        address=candidate["address"],
-                        port=candidate["port"],
                         sdpMid=candidate["sdpMid"],
                         sdpMLineIndex=candidate["sdpMLineIndex"]
                     )
@@ -88,8 +89,26 @@ class StreamingServerManager:
         """스트리밍 서버와 WebRTC 연결 설정"""
         print(f"스트리밍 서버와 연결 시도: {session_id}")
         try:
+            # 환경변수에서 스트리밍 서버 URL 가져오기
+            streaming_server_url = os.getenv('STREAMING_SERVER_URL', 'http://localhost:5002')
+
             # Socket.io 연결
-            await self.sio.connect('http://localhost:5002')
+            # await self.sio.connect(
+            #     streaming_server_url, 
+            #     transports=['websocket', 'polling']
+            # )
+            try:
+                print(f"🔌 Socket.IO 연결 시도: {streaming_server_url}")
+                await self.sio.connect(
+                    streaming_server_url,
+                    transports=['polling', 'websocket'],
+                    wait_timeout=10  # 타임아웃 늘리기
+                )
+                print("✅ Socket.IO 연결 성공!")
+            except Exception as e:
+                print(f"❌ Socket.IO 연결 실패 상세: {e}")
+                import traceback
+                traceback.print_exc()
             
             # 세션 설정
             await self.sio.emit('set-session', {'sessionId': session_id})
