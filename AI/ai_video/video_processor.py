@@ -130,7 +130,7 @@ class VideoProcessor:
         self.max_track_id = -1  # 지금까지 본 가장 큰 track_id
         
         # 물체 감지 관련 컴포넌트
-        self.enable_object_detection = True
+        self.enable_object_detection = False
         self.object_detector = None
         self.detection_filter = DetectionFilter()
         self.visualizer = DetectionVisualizer()
@@ -203,8 +203,10 @@ class VideoProcessor:
                 
                 # 처리된 이미지를 VideoFrame으로 변환
                 processed_frame = VideoFrame.from_ndarray(img, format='bgr24')
+                # PTS와 time_base를 원본 프레임과 동일하게 설정
                 processed_frame.pts = original_frame.pts
                 processed_frame.time_base = original_frame.time_base
+                # rate 속성은 VideoFrame에 없으므로 제거
                 
                 # 마지막 처리된 프레임 업데이트
                 self.last_processed_frame = processed_frame
@@ -234,8 +236,8 @@ class VideoProcessor:
             # 필터링 적용
             filtered_detections = self.detection_filter.filter_detections(detections)
             
-            if self.data_channel:
-                self.data_channel.send(filtered_detections)
+            # Data Channel 전송은 JSON 형태로만 가능하므로 여기서는 전송하지 않음
+            # 대신 _send_detection_results_via_data_channel에서 처리
 
             # 통계 업데이트
             detection_time = time() - start_time
@@ -245,12 +247,8 @@ class VideoProcessor:
             # 현재 감지 결과 저장
             self.current_detections = filtered_detections
             
-            # Data Channel로 감지 결과 전송 (메인 스레드에서 처리)
-            if filtered_detections:
-                try:
-                    self._send_detection_results_via_data_channel(filtered_detections, detection_time)
-                except Exception as e:
-                    print(f"Data Channel 전송 중 오류: {e}")
+            # Data Channel 전송은 메인 스레드에서 처리하므로 여기서는 건너뜀
+            # 대신 감지 결과만 저장하고 메인 스레드에서 처리
             
             return filtered_detections
             
@@ -291,6 +289,9 @@ class VideoProcessor:
             # 프레임을 numpy 배열로 변환
             img = frame.to_ndarray(format='bgr24')
             
+            # 프레임 카운터 증가
+            self.frame_count += 1
+            
             # 별도 스레드에 프레임 전달 (큐가 가득 찬 경우 기존 항목 제거)
             try:
                 if self.processed_frame_queue.full():
@@ -326,59 +327,7 @@ class VideoProcessor:
             return self.last_processed_frame
         return None
     
-    def _send_detection_results_via_data_channel(self, detections: List[DetectionResult], processing_time: float):
-        """
-        감지 결과를 Data Channel로 전송합니다.
-        새로운 더 큰 track_id가 나타날 때만 전송합니다.
-        
-        @param {List[DetectionResult]} detections - 감지 결과 목록
-        @param {float} processing_time - 처리 시간
-        """
-        if not self.data_channel:
-            return
-        
-        # 새로운 더 큰 track_id가 있는지 확인
-        new_max_track_id = self.max_track_id
-        has_new_track = False
-        
-        for detection in detections:
-            if detection.track_id is not None and detection.track_id > self.max_track_id:
-                new_max_track_id = max(new_max_track_id, detection.track_id)
-                has_new_track = True
-        
-        # 새로운 track_id가 없으면 전송하지 않음
-        if not has_new_track:
-            return
-        
-        # max_track_id 업데이트
-        self.max_track_id = new_max_track_id
-        
-        try:
-            # 현재 시간을 HH:MM:SS 형식으로 변환
-            current_time = datetime.now()
-            time_str = current_time.strftime("%H:%M:%S")
-            
-            for detection in detections:
-                # 클래스 이름과 카테고리 가져오기
-                category = CLASS_CATEGORY_MAPPING.get(detection.class_id, '기타')
-                detail = CLASS_NAMES.get(detection.class_id, '알 수 없음')
-                
-                # 각 감지 결과를 개별적으로 전송
-                message = {
-                    'type': 'video',
-                    'category': category,
-                    'detail': detail,
-                    'time': time_str
-                }
-                
-                # JSON으로 직렬화하여 전송
-                json_message = json.dumps(message, ensure_ascii=False)
-                self.data_channel.send(json_message)
-                
-                print(f"📨 감지 결과 전송: {category} (detail: {detail})")
-            
-        except Exception as e:
-            print(f"❌ Data Channel 전송 중 오류: {e}")
+
     
     def add_detection_callback(self, callback: Callable[[List[DetectionResult]], None]):
         """
@@ -553,6 +502,78 @@ class VideoProcessor:
             if hasattr(self.object_detector, 'set_data_channel'):
                 self.object_detector.set_data_channel(data_channel)
     
+    def process_detection_results(self):
+        """
+        메인 스레드에서 감지 결과를 Data Channel로 전송합니다.
+        별도 스레드에서 감지된 결과를 메인 스레드에서 처리합니다.
+        """
+        if not self.data_channel or not self.current_detections:
+            return
+        
+        try:
+            # 현재 감지 결과를 복사하여 처리
+            detections = self.current_detections.copy()
+            
+            # 새로운 더 큰 track_id가 있는지 확인
+            new_max_track_id = self.max_track_id
+            has_new_track = False
+            
+            for detection in detections:
+                if detection.track_id is not None and detection.track_id > self.max_track_id:
+                    new_max_track_id = max(new_max_track_id, detection.track_id)
+                    has_new_track = True
+            
+            # 새로운 track_id가 없으면 전송하지 않음
+            if not has_new_track:
+                return
+            
+            # max_track_id 업데이트
+            self.max_track_id = new_max_track_id
+            
+            # 현재 시간을 HH:MM:SS 형식으로 변환
+            current_time = datetime.now()
+            time_str = current_time.strftime("%H:%M:%S")
+            
+            for detection in detections:
+                # 클래스 이름과 카테고리 가져오기
+                category = CLASS_CATEGORY_MAPPING.get(detection.class_id, '기타')
+                detail = CLASS_NAMES.get(detection.class_id, '알 수 없음')
+                
+                # 각 감지 결과를 개별적으로 전송
+                message = {
+                    'type': 'video',
+                    'category': category,
+                    'detail': detail,
+                    'time': time_str,
+                }
+                
+                # JSON으로 직렬화하여 전송
+                try:
+                    json_message = json.dumps(message, ensure_ascii=False)
+                    self.data_channel.send(json_message)
+                    print(f"📨 감지 결과 전송: {category} (detail: {detail})")
+                except Exception as json_error:
+                    print(f"❌ JSON 직렬화 오류: {json_error}")
+                    # 간단한 메시지로 재시도
+                    simple_message = {
+                        'type': 'video',
+                        'category': category,
+                        'detail': detail,
+                        'time': time_str
+                    }
+                    try:
+                        json_message = json.dumps(simple_message, ensure_ascii=False)
+                        self.data_channel.send(json_message)
+                        print(f"📨 간단한 감지 결과 전송: {category}")
+                    except Exception as retry_error:
+                        print(f"❌ 재시도 전송 오류: {retry_error}")
+            
+            # 전송 완료 후 감지 결과 초기화
+            self.current_detections = []
+            
+        except Exception as e:
+            print(f"❌ Data Channel 전송 중 오류: {e}")
+    
     def add_detection_callback(self, callback: Callable[[List[DetectionResult]], None]):
         """
         물체 감지 결과 콜백 함수를 추가합니다.
@@ -694,11 +715,17 @@ class VideoEchoTrack(MediaStreamTrack):
             # 처리된 프레임이 있으면 사용
             self._last_sent_frame = processed_frame
             self._last_send_time = current_time
+            
+            # 메인 스레드에서 감지 결과 처리
+            self.video_processor.process_detection_results()
+            
             print(f"📤 처리된 프레임 전송: {self.video_processor.frame_count}")
             return processed_frame
         else:
             # 처리된 프레임이 없으면 원본 프레임 사용
             original_frame = await self.track.recv()
+            
+            # PTS 문제 해결: 프레임 복제 시 올바른 PTS 설정
             if self._last_sent_frame is None:
                 # 첫 번째 프레임인 경우 원본 사용
                 self._last_sent_frame = original_frame
@@ -706,10 +733,16 @@ class VideoEchoTrack(MediaStreamTrack):
                 print(f"📤 원본 프레임 전송 (처리된 프레임 없음)")
                 return original_frame
             else:
-                # 이전 프레임을 복제하여 전송
-                self._last_send_time = current_time
-                print(f"📤 이전 프레임 복제 전송 (처리된 프레임 없음)")
-                return self._last_sent_frame
+                                 # 이전 프레임을 복제하여 전송하되, 올바른 PTS 설정
+                 # VideoFrame을 numpy 배열로 변환 후 다시 VideoFrame으로 생성
+                 img_array = self._last_sent_frame.to_ndarray(format='bgr24')
+                 cloned_frame = VideoFrame.from_ndarray(img_array, format='bgr24')
+                 cloned_frame.pts = original_frame.pts
+                 cloned_frame.time_base = original_frame.time_base
+                 # rate 속성은 VideoFrame에 없으므로 제거
+                 self._last_send_time = current_time
+                 print(f"📤 이전 프레임 복제 전송 (처리된 프레임 없음)")
+                 return cloned_frame
 
     async def _processing_loop(self) -> None:
         """원본 트랙에서 프레임을 지속적으로 읽어 별도 스레드에 전달."""
