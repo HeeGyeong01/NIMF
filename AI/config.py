@@ -15,7 +15,7 @@ class Config:
     """
     
     # YOLO 모델 설정
-    YOLO_MODEL_PATH: str = os.getenv("YOLO_MODEL_PATH", "best.pt")
+    YOLO_MODEL_PATH: str = os.getenv("YOLO_MODEL_PATH", "yolov8n.pt")
     YOLO_DEVICE: str = os.getenv("YOLO_DEVICE", "cpu")  # cpu 또는 cuda
     
     # 서버 설정

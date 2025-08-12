@@ -90,17 +90,44 @@ class YOLODetector(BaseObjectDetector):
             return False
         
         try:
+            print(f"🔧 YOLO 모델 로딩 시작: {self.model_path}")
+            
+            # 모델 파일 존재 확인
+            import os
+            if not os.path.exists(self.model_path):
+                logging.error(f"모델 파일이 존재하지 않습니다: {self.model_path}")
+                return False
+            
+            # 파일 크기 확인
+            file_size = os.path.getsize(self.model_path)
+            print(f"📁 모델 파일 크기: {file_size / (1024*1024):.2f} MB")
+            
+            if file_size < 1024*1024:  # 1MB 미만이면 의심스러움
+                logging.warning(f"모델 파일이 너무 작습니다: {file_size} bytes")
+            
             self.model = YOLO(self.model_path)
+            
             # 설정에서 디바이스 가져오기
             from config import config
             device = config.get_yolo_device()
+            print(f"🖥️ 디바이스 설정: {device}")
+            
             self.model.to(device)
             self.class_names = self.model.names
             self.is_initialized = True
             logging.info(f"YOLO 모델이 {device}로 초기화되었습니다: {self.model_path}")
+            print(f"✅ YOLO 모델 초기화 완료: {len(self.class_names)}개 클래스 지원")
             return True
+            
         except Exception as e:
             logging.error(f"YOLO 모델 초기화 실패: {e}")
+            print(f"❌ YOLO 모델 초기화 실패: {e}")
+            print(f"   모델 경로: {self.model_path}")
+            print(f"   오류 타입: {type(e).__name__}")
+            
+            # 더 자세한 오류 정보 출력
+            import traceback
+            traceback.print_exc()
             return False
     
     def detect(self, image: np.ndarray) -> List[DetectionResult]:
