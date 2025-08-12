@@ -66,10 +66,13 @@ pipeline {
                     ],
                     submoduleCfg: [],
                     userRemoteConfigs: [[
-                        credentialsId: 'gitlab-repo-url',
+                        credentialsId: 'gitlab-credentials',
                         url: "${GIT_REPO}"
                     ]]
                 ])
+                
+                // Git LFS 파일들이 제대로 pull 되었는지 확인
+                sh 'git lfs ls-files'
             }
         }
         
