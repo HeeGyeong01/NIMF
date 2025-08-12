@@ -71,20 +71,6 @@ def initialize_global_yolo_model():
     
     try:
         print(f"🔧 전역 YOLO 모델 초기화 시작: {model_path}")
-        
-        # 모델 파일 존재 확인
-        import os
-        if not os.path.exists(model_path):
-            print(f"❌ 모델 파일이 존재하지 않습니다: {model_path}")
-            return False
-        
-        # 파일 크기 확인
-        file_size = os.path.getsize(model_path)
-        print(f"📁 모델 파일 크기: {file_size / (1024*1024):.2f} MB")
-        
-        if file_size < 1024*1024:  # 1MB 미만이면 의심스러움
-            print(f"⚠️ 모델 파일이 너무 작습니다: {file_size} bytes")
-        
         _global_yolo_detector = YOLODetector(model_path=model_path, confidence_threshold=config.OBJECT_DETECTION_CONFIDENCE)
         
         if _global_yolo_detector.initialize():
@@ -98,13 +84,6 @@ def initialize_global_yolo_model():
             
     except Exception as e:
         print(f"❌ 전역 YOLO 모델 초기화 중 오류: {e}")
-        print(f"   모델 경로: {model_path}")
-        print(f"   오류 타입: {type(e).__name__}")
-        
-        # 더 자세한 오류 정보 출력
-        import traceback
-        traceback.print_exc()
-        
         _global_yolo_detector = None
         return False
 

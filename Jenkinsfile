@@ -1,6 +1,7 @@
 pipeline {
     agent any
-    
+    options { skipDefaultCheckout(true) }
+
     environment {        
         // Git 관련
         GIT_REPO = credentials('gitlab-repo-url')
