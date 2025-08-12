@@ -27,13 +27,13 @@ import { Card, CardContent } from '@/components/ui/card';
 function Home() {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuthStore();
-  const [isPresetOpen, setIsPresetOpen] = useState(false);
-  const [isFilteringSettingOpen, setIsFilteringSettingOpen] = useState(false);
-  const [isYouTubeSettingOpen, setIsYouTubeSettingOpen] = useState(false);
+  // const [isPresetOpen, setIsPresetOpen] = useState(false);
+  // const [isFilteringSettingOpen, setIsFilteringSettingOpen] = useState(false);
+  // const [isYouTubeSettingOpen, setIsYouTubeSettingOpen] = useState(false);
 
   return (
     <div className="w-full relative flex flex-col items-center overflow-hidden pt-[108px] pb-[108px]">
-      {/* 테스트용 버튼 및 모달 열기 */}
+      {/* 테스트용 버튼 및 모달 열기
       <h1 className="text-4xl text-red-500">Home Page</h1>
       <button onClick={() => navigate('/studio')}>Go to Studio</button>
       <button onClick={() => navigate('/login')}>Go to Login</button>
@@ -49,7 +49,7 @@ function Home() {
         isOpen={isFilteringSettingOpen}
         onClose={() => setIsFilteringSettingOpen(false)}
         name="SSAFY"
-      />
+      /> */}
 
       {/* 배경 이미지 */}
       <img

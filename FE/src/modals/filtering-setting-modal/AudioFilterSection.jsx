@@ -42,7 +42,7 @@ export default function AudioFilterSection({ markDirty }) {
   }
 
   return (
-    <div className="min-w-[300px] flex-1 flex flex-col gap-4 bg-zinc-700 p-5 rounded-xl min-h-0"> {/* ✅ min-h-0 추가 */}
+    <div className="min-w-[300px] flex-1 flex flex-col gap-3.5 bg-zinc-700 px-5 py-4 rounded-xl min-h-0"> {/* ✅ min-h-0 추가 */}
       <h1 className="text-neutral-50 text-xl font-bold">오디오</h1>
   
       {/* Action 버튼 */}
@@ -62,7 +62,7 @@ export default function AudioFilterSection({ markDirty }) {
       </div>
   
       {/* 카테고리 섹션 */}
-      <div className="flex flex-col gap-6 bg-zinc-800 p-5 rounded-xl">
+      <div className="flex flex-col gap-4 bg-zinc-800 p-5 rounded-xl">
         {CATEGORIES.map(({ key, label, desc }) => {
           const isProfanity = key === 'profanity'
           const checked = isProfanity

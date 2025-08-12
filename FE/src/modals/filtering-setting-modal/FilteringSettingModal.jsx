@@ -107,7 +107,7 @@ function FilteringSettingModal({ isOpen, onClose}) {
       // onClick={onClose}
     >
       {/* 실제 모달 영역 */}
-      <div className="flex flex-col h-[820px] w-[1120px] gap-4 px-8 py-7 relative bg-zinc-800 rounded-3xl overflow-hidden">
+      <div className="flex flex-col w-[1120px] max-w-[95vw] max-h-[95vh] gap-4 px-8 py-7 relative bg-zinc-800 rounded-3xl overflow-hidden">
         {/* 닫기 버튼 */}
         <button
           onClick={(e) => {
@@ -121,9 +121,11 @@ function FilteringSettingModal({ isOpen, onClose}) {
           <XIcon className="w-7 h-7" />
         </button>
   
-        {/* 🔽 스크롤 가능 영역으로 감싸기 */}
-        <div className="flex-1 min-h-0 overflow-y-auto">
-          <div className="self-stretch space-y-6">
+        {/* 본문 영역: 세로 플렉스 */}
+        <div className="flex-1 min-h-0 flex flex-col">
+        {/* <div className="flex-1 min-h-0 overflow-y-auto"> */}
+          {/* 헤더(고정): 제목/설명 + 탭 */}
+          <div className="shrink-0 self-stretch space-y-6 mb-4">
             <h1 className="text-xl font-bold">필터링 설정하기</h1>
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-2">
@@ -134,23 +136,19 @@ function FilteringSettingModal({ isOpen, onClose}) {
                 선택한 프리셋에 따라 NIMF가 최적의 필터링 세팅을 제공합니다. 모든 항목은 직접 켜고 끌 수 있으며, 완전히 사용자 맞춤 설정이 가능합니다.
               </p>
             </div>
-            {/* 프리셋 세팅 영역 */}
-            <div className="self-stretch items-stretch flex flex-col justify-start gap-4 ">
-              {/* 탭 영역 */}
-              <PresetTabs
+            {/* 탭 영역 (고정) */}
+            <PresetTabs
                 activePreset={activePreset}
                 onSelectPreset={setActivePreset}
               />
-              <div className="self-stretch flex flex-wrap justify-start items-stretch gap-4">
-                {/* 영상 세팅 영역 */}
-                <VideoFilterSection 
-                  markDirty={() => setIsDirty(true)}
-                />
-                {/* 음성 세팅 영역 */}
-                <AudioFilterSection
-                  markDirty={() => setIsDirty(true)}
-                />
-              </div>
+          </div>
+          {/* 스크롤 영역: 영상/음성 세팅 */}
+          <div className="flex-1 min-h-0 overflow-y-auto pr-1">
+            <div className="self-stretch flex flex-wrap justify-start items-stretch gap-4">
+              {/* 영상 세팅 영역 */}
+              <VideoFilterSection markDirty={() => setIsDirty(true)} />
+              {/* 음성 세팅 영역 */}
+              <AudioFilterSection markDirty={() => setIsDirty(true)} />
             </div>
           </div>
         </div>
@@ -168,45 +166,3 @@ function FilteringSettingModal({ isOpen, onClose}) {
 }
 
 export default FilteringSettingModal
-
-
-  // // dirty flags (사용자가 설정값을 어디 영역에서 바꿨는지 확인하는 용도)
-  // const [isVideoDirty, setIsVideoDirty] = useState(false);
-  // const [isAudioDirty, setIsAudioDirty] = useState(false); 
-  
-
-  // // PUT 요청 영상/음성에 각각 보내던 코드
-  // const updateSetting = async (type, data) => {
-  //   try {
-  //     await axios.put(`http://i13a309.p.ssafy.io:3000/broadcast/setting/${type}`, data);
-  //     console.log(`${type} 설정 저장 성공`);
-  //   } catch (error) {
-  //     console.error(`${type} 설정 저장 실패`, error);
-  //   }
-  // };
-
-  // // (저장 버튼 클릭 시) 설정 저장하는 핸들러
-  // const handleSave = async () => {
-  //   try {
-  //     const requests = [];
-
-  //     if (isVideoDirty) {
-  //       requests.push(updateSetting('video', video));
-  //     }
-  //     if (isAudioDirty) {
-  //       requests.push(updateSetting('audio', audio));
-  //     }
-
-  //     // 모든 요청 병렬 실행 후 대기
-  //     await Promise.all(requests);
-
-  //     // 저장 성공 시 dirty flag 초기화
-  //     setIsVideoDirty(false);
-  //     setIsAudioDirty(false);
-  //     onClose(); // 모달 닫기
-
-  //   } catch (err) {
-  //     console.error('설정 저장 중 오류 발생', err);
-  //     alert('설정 저장에 실패했어요. 다시 시도해주세요.');
-  //   }
-  // };

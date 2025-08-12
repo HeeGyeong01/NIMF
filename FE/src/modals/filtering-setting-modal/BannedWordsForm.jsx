@@ -55,7 +55,7 @@ export function BannedWordsForm() {
         </Button>
       </div>
       {/* 등록된 금지어 목록 */}
-      <div className="flex-1 max-h-[50px] overflow-y-auto pr-1">
+      <div className="flex-1 max-h-[56px] overflow-y-auto pr-1">
         {bannedWords.length === 0 ? (
           <p className="text-zinc-400 text-sm justify-center">등록된 금지어가 없습니다.</p>
         ) : (
