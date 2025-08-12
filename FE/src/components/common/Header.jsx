@@ -99,7 +99,7 @@ export default function Header() {
               />
             </div>
           ) : (
-            <>
+            <div className='flex flex-row gap-2'>
               <div
                 className="px-4 py-2 bg-zinc-700 rounded-lg text-white font-semibold cursor-pointer"
                 onClick={() => navigate('/login')}
@@ -112,7 +112,7 @@ export default function Header() {
               >
                 회원가입
               </div>
-            </>
+            </div>
           )}
         </div>
       </div>

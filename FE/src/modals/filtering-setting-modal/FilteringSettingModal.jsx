@@ -127,7 +127,7 @@ function FilteringSettingModal({ isOpen, onClose}) {
           {/* 헤더(고정): 제목/설명 + 탭 */}
           <div className="shrink-0 self-stretch space-y-6 mb-4">
             <h1 className="text-xl font-bold">필터링 설정하기</h1>
-            <div className="space-y-1.5">
+            <div className="space-y-1">
               <div className="inline-flex items-center gap-2">
                 <h2 className="text-2xl font-bold">프리셋& 커스텀 선택</h2>
                 <InfoCircle className="w-5 h-5 text-zinc-400" />

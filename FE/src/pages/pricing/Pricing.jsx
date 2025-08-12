@@ -29,7 +29,7 @@ function Pricing() {
 
     // 롤백 대비
     const prevUser = user; 
-
+    
     try {
       setSelectedPlan(newPlan);
       // 서버에 플랜 변경 요청
@@ -48,6 +48,7 @@ function Pricing() {
           },
         })
         alert(`플랜이 ${newPlan}로 변경되었습니다.`)
+        navigate('/studio')
       } else {
         // 실패 시 롤백
         useAuthStore.setState({ user: prevUser });
