@@ -401,7 +401,7 @@ class AudioProcessor(MediaStreamTrack):
                     "type": "voice",
                     "category": curse_info['category'],
                     "detail": curse_info['detected'],
-                    "time": datetime.fromtimestamp(timestamp).time().isoformat(),
+                    "time": datetime.fromtimestamp(timestamp).strftime("%H:%M:%S"),
                     'detections': text,
                 }
                 # JSON으로 직렬화하여 전송
