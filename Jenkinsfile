@@ -71,8 +71,39 @@ pipeline {
                     ]]
                 ])
                 
-                // Git LFS 파일들이 제대로 pull 되었는지 확인
-                sh 'git lfs ls-files'
+                // Git LFS 초기화 및 파일 pull
+                sh '''
+                    git lfs install
+                    git lfs pull
+                    
+                    # LFS 파일이 제대로 pull 되지 않은 경우 수동으로 처리
+                    if ! git lfs ls-files | grep -q .; then
+                        echo "LFS 파일이 없습니다. 수동으로 LFS 파일을 가져옵니다..."
+                        git lfs fetch --all
+                        git lfs checkout
+                    fi
+                    
+                    # 여전히 LFS 파일이 없다면 강제로 다시 시도
+                    if ! git lfs ls-files | grep -q .; then
+                        echo "LFS 파일을 강제로 다시 가져옵니다..."
+                        git lfs uninstall
+                        git lfs install
+                        git lfs pull --include="*" --exclude=""
+                    fi
+                    
+                    echo "=== LFS 파일 목록 ==="
+                    git lfs ls-files | head -20
+                    echo "=== 전체 파일 크기 확인 ==="
+                    du -sh .
+                    
+                    # AI 모델 파일들이 있는지 확인
+                    echo "=== AI 모델 파일 확인 ==="
+                    find . -name "*.onnx" -o -name "*.pt" -o -name "*.pth" | head -10
+                    
+                    # LFS 파일 크기 확인
+                    echo "=== LFS 파일 크기 확인 ==="
+                    git lfs ls-files | xargs ls -lh 2>/dev/null | head -10 || echo "LFS 파일을 찾을 수 없습니다"
+                '''
             }
         }
         
