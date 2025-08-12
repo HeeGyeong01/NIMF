@@ -137,9 +137,9 @@ class AudioProcessor(MediaStreamTrack):
         """
         # STT 결과 처리 (논블로킹)
         self._process_stt_results_sync()
-        print(f"🎧 AudioProcessor recv() 호출됨 - 프레임 대기 중...")
+        # print(f"🎧 AudioProcessor recv() 호출됨 - 프레임 대기 중...")
         frame = await self.track.recv()
-        print(f"🎧 AudioProcessor recv() - 프레임 수신됨: {frame}")
+        # print(f"🎧 AudioProcessor recv() - 프레임 수신됨: {frame}")
 
         try:
 

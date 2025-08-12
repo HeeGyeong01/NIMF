@@ -65,6 +65,10 @@ def create_unified_peer_connection(websocket, manager, session_id):
             # print("🎧 오디오 트랙 수신: ", track)
             echo_track = AudioProcessor(track)
 
+            # 음성 인식 시작
+            echo_track.start_speech_recognition()
+            pc.addTrack(echo_track)
+
             # 트랙 저장 -> 스트리밍 서버에도 추가하기
             manager.added_tracks[session_id]['audio'] = echo_track
             
@@ -73,14 +77,11 @@ def create_unified_peer_connection(websocket, manager, session_id):
                 manager.source_tracks[session_id] = {}
             manager.source_tracks[session_id]['audio'] = echo_track
 
-            # 음성 인식 시작
-            echo_track.start_speech_recognition()
-
-            pc.addTrack(echo_track)
             
         elif track.kind == "video":
             print("📹 비디오 트랙 수신: ", track)
-            echo_track = VideoEchoTrack(track)
+            # echo_track = VideoEchoTrack(track)
+            echo_track = track
             pc.addTrack(echo_track)
 
             # 트랙 저장 -> 스트리밍 서버에도 추가하기

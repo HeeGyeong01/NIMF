@@ -189,7 +189,7 @@ class StreamingSpeechRecognizer:
                 print(f"🔍 큐에서 오디오 데이터 대기 중... (큐 크기: {self.audio_queue.qsize()})")
                 # 큐에서 오디오 데이터 가져오기 (타임아웃 1초)
                 audio_data = self.audio_queue.get(timeout=1.0)
-                print(f"🎵 큐에서 오디오 데이터 받음: {len(audio_data)} 샘플")
+                print(f"🎵 큐에서 오디오 데이터 받음: {len(audio_data['audio_data'])} 샘플")
                 
                 # Whisper로 음성 인식 처리
                 self._process_with_whisper(audio_data)
