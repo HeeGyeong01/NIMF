@@ -12,10 +12,14 @@ import os
 # 현재 디렉토리를 Python 경로에 추가
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+import asyncio
 from aiortc import RTCPeerConnection, RTCIceServer, RTCConfiguration
+from aiortc.contrib.media import MediaRelay
 from typing import Optional
 from unified_track import AudioEchoTrack, VideoEchoTrack, UnifiedMediaTrack
 import json
+
+
 
 def create_unified_peer_connection(websocket, manager, session_id):
     """
@@ -39,17 +43,20 @@ def create_unified_peer_connection(websocket, manager, session_id):
 
     # 사전 트랜시버 추가로 초기 SDP 방향성 안정화 (브라우저 offer의 sendrecv 대응)
     try:
-        pc.addTransceiver("audio", direction="recvonly")
+        pc.addTransceiver("audio", direction="sendrecv")
     except Exception as e:
         print(f"transceiver(audio) 추가 실패: {e}")
     try:
-        pc.addTransceiver("video", direction="recvonly")
+        pc.addTransceiver("video", direction="sendrecv")
     except Exception as e:
         print(f"transceiver(video) 추가 실패: {e}")
 
     # 통합 미디어 트랙 처리기 생성
     unified_processor = UnifiedMediaTrack()
-
+    
+    # MediaRelay 생성 (안정적인 미디어 전송을 위해)
+    relay = MediaRelay()
+    
     @pc.on("track")
     def on_track(track):
         """
@@ -61,32 +68,60 @@ def create_unified_peer_connection(websocket, manager, session_id):
         
         if track.kind == "audio":
             print("🎧 오디오 트랙 수신: ", track)
-            echo_track = AudioEchoTrack(track)
-            pc.addTrack(echo_track)
 
+            # 수신된 트랙을 처리 완료한 트랙 (현재는 그대로)
+            track_processed = AudioEchoTrack(track)
+
+            # 클라이언트와 스트리밍 서버의 트랙 분리
+            client_track = relay.subscribe(track_processed)
+            streaming_track = relay.subscribe(track_processed)
+            
             # 트랙 저장 -> 스트리밍 서버에도 추가하기
-            manager.added_tracks[session_id]['audio'] = echo_track
+            manager.added_tracks[session_id]['audio'] = streaming_track
+            
+            # 방법 3: 첫 연결 시에 만든 audio 트랜시버 가져와서 replace하기
+            audio_transceiver = next(
+                (t for t in pc.getTransceivers() if t.kind == "audio"), None
+            )
+
+            if audio_transceiver:
+                audio_transceiver.sender.replaceTrack(client_track)
+                print("🎤 오디오 트랙을 트랜시버에 설정 완료")
             
             # source_tracks에도 저장 (main.py에서 사용)
             if session_id not in manager.source_tracks:
                 manager.source_tracks[session_id] = {}
-            manager.source_tracks[session_id]['audio'] = echo_track
+            manager.source_tracks[session_id]['audio'] = client_track
 
-            # 음성 인식 시작
-            echo_track.start_speech_recognition()
+            print("🎤 오디오 트랙을 직접 relay로 처리 (Echo Track 없이)")
+            print(f"🔍 오디오 트랙 정보: {track} -> {track_processed}")
             
         elif track.kind == "video":
             print("📹 비디오 트랙 수신: ", track)
-            echo_track = VideoEchoTrack(track)
-            pc.addTrack(echo_track)
 
+            # 수신된 트랙을 처리 완료한 트랙 (현재는 그대로)
+            track_processed = VideoEchoTrack(track)
+
+            # 클라이언트와 스트리밍 서버의 트랙 분리
+            client_track = relay.subscribe(track_processed)
+            streaming_track = relay.subscribe(track_processed)
+            
             # 트랙 저장 -> 스트리밍 서버에도 추가하기
-            manager.added_tracks[session_id]['video'] = echo_track
+            manager.added_tracks[session_id]['video'] = streaming_track
+
+            # 방법 3: 첫 연결 시에 만든 video 트랜시버 가져와서 replace 하기
+            video_transceiver = next(
+                (t for t in pc.getTransceivers() if t.kind == "video"), None
+            )
+
+            if video_transceiver:
+                video_transceiver.sender.replaceTrack(client_track)
+                print("🎤 비디오 트랙을 트랜시버에 설정 완료")
             
             # source_tracks에도 저장 (main.py에서 사용)
             if session_id not in manager.source_tracks:
                 manager.source_tracks[session_id] = {}
-            manager.source_tracks[session_id]['video'] = echo_track
+            manager.source_tracks[session_id]['video'] = client_track
             
         else:
             print(f"🚨 알 수 없는 트랙 타입: {track.kind}")
@@ -135,5 +170,11 @@ def create_unified_peer_connection(websocket, manager, session_id):
             print("❌ WebRTC 연결 실패 - ICE 후보 확인 필요")
         elif pc.connectionState == "connected":
             print("✅ WebRTC 연결 성공!")
+            
+            # 송신자/수신자 정보 출력
+            print(f"📤 Senders: {len(pc.getSenders())}")
+            print(f"📥 Receivers: {len(pc.getReceivers())}")
+            for i, transceiver in enumerate(pc.getTransceivers()):
+                print(f"🔄 Transceiver {i}: {transceiver.direction} - {transceiver.kind}")
 
     return pc
