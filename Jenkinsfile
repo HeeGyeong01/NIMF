@@ -74,18 +74,19 @@ pipeline {
                         $class: 'GitSCM',
                         branches: [[name: "*/${GIT_BRANCH}"]],
                         userRemoteConfigs: [[
-                        url: GIT_REPO,                 // 이미 env에 credentials('gitlab-repo-url') 있음
-                        // credentialsId: 'JENKINS_CRED_ID'  // HTTPS/SSH 쓰면 필요
-                    ]],
-                    extensions: [
+                        url: 'https://lab.ssafy.com/s13-webmobile1-sub1/S13P11A309.git',
+                        credentialsId: 'gitlab-pat-jenkins'   // ← 여기 추가
+                        ]],
+                        extensions: [
                         [$class: 'WipeWorkspace'],
-                        [$class: 'CloneOption', shallow:false, depth:0],
-                        [$class: 'GitLFSPull']         // ★ checkout 직후 git lfs pull 수행
-                    ]
+                        [$class: 'CloneOption', shallow: false, depth: 0],
+                        [$class: 'GitLFSPull']                // LFS 파일 자동 pull
+                        ]
                     ])
                 }
             }
         }
+
 
 
         stage('Build Backend') {
