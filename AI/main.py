@@ -16,7 +16,15 @@ from fastapi import FastAPI, WebSocket, Depends
 from contextlib import asynccontextmanager
 from server.dependencies import get_connection_manager
 from server.websocket_handler import handle_webrtc_message
-from ai_video.video_processor import initialize_global_yolo_model, is_global_yolo_initialized
+# 음성 테스트를 위해 비디오 프로세서 import 비활성화
+# from ai_video.video_processor import initialize_global_yolo_model, is_global_yolo_initialized
+
+# 비디오 처리 비활성화를 위한 더미 함수들
+def initialize_global_yolo_model():
+    return False
+
+def is_global_yolo_initialized():
+    return False
 from config import config
 import json
 import asyncio
@@ -61,12 +69,14 @@ async def startup_event():
     # 설정 출력
     config.print_config()
     
-    # 전역 YOLO 모델 초기화
-    if initialize_global_yolo_model():
-        print(f"✅ 전역 YOLO 모델 초기화 완료: {config.get_yolo_model_path()}")
-    else:
-        print(f"❌ 전역 YOLO 모델 초기화 실패: {config.get_yolo_model_path()}")
-        print("⚠️ 물체 감지 기능이 비활성화됩니다.")
+    # 전역 YOLO 모델 초기화 (음성 테스트를 위해 비활성화)
+    print("🔇 비디오 처리가 비활성화되었습니다 (음성 테스트 모드)")
+    print("⚠️ 물체 감지 기능이 비활성화됩니다.")
+    # if initialize_global_yolo_model():
+    #     print(f"✅ 전역 YOLO 모델 초기화 완료: {config.get_yolo_model_path()}")
+    # else:
+    #     print(f"❌ 전역 YOLO 모델 초기화 실패: {config.get_yolo_model_path()}")
+    #     print("⚠️ 물체 감지 기능이 비활성화됩니다.")
 
 @app.get("/")
 async def root():

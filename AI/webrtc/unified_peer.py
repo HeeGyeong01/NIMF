@@ -13,8 +13,10 @@ import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from aiortc import RTCPeerConnection, RTCIceServer, RTCConfiguration
-from typing import Optional
-from unified_track import AudioEchoTrack, VideoEchoTrack, UnifiedMediaTrack
+# 음성 테스트를 위해 비디오 관련 import 비활성화
+from unified_track import UnifiedMediaTrack
+from ai_audio.audio_processor import AudioProcessor
+from unified_track import VideoEchoTrack
 import json
 
 def create_unified_peer_connection(websocket, manager, session_id):
@@ -60,8 +62,11 @@ def create_unified_peer_connection(websocket, manager, session_id):
         print(f"📥 통합 서버에서 수신된 트랙: {track.kind}")
         
         if track.kind == "audio":
-            print("🎧 오디오 트랙 수신: ", track)
-            echo_track = AudioEchoTrack(track)
+            # print("🎧 오디오 트랙 수신: ", track)
+            echo_track = AudioProcessor(track)
+
+            # 음성 인식 시작
+            echo_track.start_speech_recognition()
             pc.addTrack(echo_track)
 
             # 트랙 저장 -> 스트리밍 서버에도 추가하기
@@ -72,12 +77,11 @@ def create_unified_peer_connection(websocket, manager, session_id):
                 manager.source_tracks[session_id] = {}
             manager.source_tracks[session_id]['audio'] = echo_track
 
-            # 음성 인식 시작
-            echo_track.start_speech_recognition()
             
         elif track.kind == "video":
             print("📹 비디오 트랙 수신: ", track)
-            echo_track = VideoEchoTrack(track)
+            # echo_track = VideoEchoTrack(track)
+            echo_track = track
             pc.addTrack(echo_track)
 
             # 트랙 저장 -> 스트리밍 서버에도 추가하기
@@ -100,7 +104,7 @@ def create_unified_peer_connection(websocket, manager, session_id):
         print(f"📡 Data Channel 상태: {channel.readyState}")
         print(f"📡 Data Channel 라벨: {channel.label}")
         print(f"📡 Data Channel ID: {channel.id}")
-        channel.send("Hello from server")
+        # channel.send("Hello from server")
         print(pc.getSenders())
         print(pc.getReceivers())
         print(pc.getTransceivers())
