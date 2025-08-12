@@ -36,8 +36,8 @@ async def handle_webrtc_message(data, websocket, manager):
     # WebRTC Offer 처리
     if isinstance(signal, dict) and signal.get("type") == "offer":
         if session_id not in manager.peer_connections:
-            manager.peer_connections[session_id] = {}
-            manager.added_tracks[session_id] = {}
+            manager.peer_connections[session_id] = {"audio": None, "video": None}
+            manager.added_tracks[session_id] = {"audio": None, "video": None}
         
         # 모든 요청을 통합 피어로 처리
         pc = create_unified_peer_connection(websocket, manager, session_id)

@@ -268,8 +268,12 @@ class AudioEchoTrack(MediaStreamTrack):
         """
         frame = await self.track.recv()
         
+        # 간단한 디버깅 정보만 출력 (첫 번째 프레임만)
+        if not hasattr(self, '_debug_logged'):
+            print(f"🎵 Audio Frame Info: {frame.sample_rate}Hz, {frame.format}, {frame.layout}, {frame.samples} samples")
+            self._debug_logged = True
+        
         # 오디오 프레임 처리
-        # processed_frame = self.audio_processor.process_frame(frame)
         # processed_frame = self.audio_processor.process_frame(frame)
         
         # timestamp 확인

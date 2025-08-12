@@ -44,10 +44,38 @@ class StreamingServerManager:
                         await pc.setRemoteDescription(desc)
                         print(f"📡 스트리밍 서버 offer 수신: {session_id}")
 
-                        # 트랙을 streaming_pc에 add
+                        # 트랙 설정 완료까지 대기
                         print("streaming_pc 생성함")
-                        print(f"audio 트랙 : {self.manager.added_tracks[session_id]['audio'].kind}")
-                        print(f"video 트랙 : {self.manager.added_tracks[session_id]['video'].kind}")
+                        
+                        # 트랙이 설정될 때까지 대기 (최대 5초)
+                        import asyncio
+                        max_wait_time = 5.0
+                        wait_interval = 0.1
+                        elapsed_time = 0.0
+                        
+                        while elapsed_time < max_wait_time:
+                            if (session_id in self.manager.added_tracks and 
+                                'audio' in self.manager.added_tracks[session_id] and 
+                                'video' in self.manager.added_tracks[session_id] and
+                                self.manager.added_tracks[session_id]['audio'] is not None and
+                                self.manager.added_tracks[session_id]['video'] is not None):
+                                print(f"✅ 트랙 설정 완료! (대기 시간: {elapsed_time:.2f}초)")
+                                break
+                            
+                            print(f"⏳ 트랙 설정 대기 중... ({elapsed_time:.1f}초)")
+                            await asyncio.sleep(wait_interval)
+                            elapsed_time += wait_interval
+                        
+                        # 트랙 존재 여부 최종 확인
+                        if (session_id not in self.manager.added_tracks or
+                            'audio' not in self.manager.added_tracks[session_id] or
+                            'video' not in self.manager.added_tracks[session_id] or
+                            self.manager.added_tracks[session_id]['audio'] is None or
+                            self.manager.added_tracks[session_id]['video'] is None):
+                            raise Exception(f"트랙 설정이 완료되지 않음: {session_id}")
+                        
+                        print(f"audio 트랙 : {self.manager.added_tracks[session_id]['audio']}")
+                        print(f"video 트랙 : {self.manager.added_tracks[session_id]['video']}")
                         pc.addTrack(self.manager.added_tracks[session_id]['audio'])
                         pc.addTrack(self.manager.added_tracks[session_id]['video'])
                         
