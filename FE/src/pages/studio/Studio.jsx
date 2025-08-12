@@ -61,24 +61,29 @@ function Studio() {
 
   const localVideoRef = useRef(null); // 원본 화면
   const remoteVideoRef = useRef(null); // 미리보기 화면 (서버 통신으로 받은 화면)
-
+  
   // 원본 영상 로컬 저장용 변수
   const mediaRecorderRef = useRef(null);
   const recordedChunksRef = useRef([]);
   const isRecording = useBroadcastStore((state) => state.isRecording);
-
+  
   // 사이즈 확인용 변수
   const headerRef = useRef(null);
   const footerRef = useRef(null);
   const logSectionRef = useRef(null);
   const labelBarRef = useRef(null);
-
+  
   // 사이즈 확인용 변수
   const [headerHeight, setHeaderHeight] = useState(0);
   const [footerHeight, setFooterHeight] = useState(0);
   const [logSectionHeight, setLogSectionHeight] = useState(0);
   const [labelBarHeight, setLabelBarHeight] = useState(0);
-
+  
+  // 로그 내보내기 ON/OFF
+  const videoLogging = useSettingStore((s)=>s.video?.action?.logging ?? false);
+  const audioLogging = useSettingStore((s)=>s.audio?.action?.logging ?? false);
+  const enableLogExport = videoLogging || audioLogging;
+  
   // 로그용
   const logs = useWebrtcStore((s) => s.logs);
   const lastLogKey = useWebrtcStore((s) => s.lastLogKey);
@@ -424,7 +429,7 @@ function Studio() {
 
       {/* 푸터 */}
       <div ref={footerRef} className="fixed bottom-0 left-0 w-full z-40">
-        <StudioFooter />
+        <StudioFooter logs={logs} enableLogExport={enableLogExport}/>
       </div>
 
       {/* Preset  모달 */}

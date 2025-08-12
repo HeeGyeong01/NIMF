@@ -10,7 +10,7 @@ import micOffIcon from '@/assets/icons/mic-off.svg';
 
 import { Button } from '@/components/ui/button';
 
-export default function StudioFooter() {
+export default function StudioFooter({ logs=[], enableLogExport = false }) {
   // Zustand 상태
   const {
     isCameraOn,
@@ -79,11 +79,56 @@ export default function StudioFooter() {
     } else {
       // 방송 종료
       stopStreaming();
+      if (enableLogExport && Array.isArray(logs) && logs.length >0) {
+        exportLogsTxt(logs);
+      }
+      clearLogs();
     }
 
     toggleLive();
   };
 
+  // 로그 초기화
+  const clearLogs = useWebrtcStore((s)=>s.clearLogs);
+
+  // txt 내보내기
+  function exportLogsTxt(logArray){
+    const ts = new Date().toISOString().replace(/[:.]/g, '-');
+
+        const header = [
+      '.                                 |￣￣￣￣￣￣|',
+      '(＼ ∧♛∧          .+° °*.    |    NIMF가    |',
+      '(ヾ( *･ω･)        °・  ꕥ      |   처리완료   |',
+      '`し(   つ つ━✩*  .+°       |＿＿＿＿＿＿|',
+      '(／しーＪ                                ||',
+      '',
+      '#-------------------- 저장한 로그 --------------------#',
+      `# 방송 날짜 : ${new Date().toISOString()}`,
+      `# 저장된 로그 개수 : ${logArray.length}`,
+      '#-------------------------------------------------------#',
+      '',
+    ].join('\n');
+
+        const body = logArray.map((l, i) => {
+      const idx = String(i + 1).padStart(3, '0');
+      const time = l?.time ?? '-';
+      const type = l?.type ?? '-';
+      const category = l?.category ?? '-';
+      const detail = l?.detail ? ` (${l.detail})` : '';
+      return `[${idx}] ${time} | ${type} | ${category}${detail}`;
+    }).join('\n');
+
+    const blob = new Blob([header, body, '\n'], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `studio_logs_${ts}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   useEffect(() => {
     if (isLive) {
