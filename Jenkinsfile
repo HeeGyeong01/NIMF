@@ -50,7 +50,28 @@ pipeline {
         VITE_TEST_KEY = credentials('VITE_TEST_KEY')
     }
     
-    stages {       
+    stages {
+        stage('Checkout') {
+            steps {
+                // Git LFS를 포함한 코드 체크아웃
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [[name: "${GIT_BRANCH}"]],
+                    doGenerateSubmoduleConfigurations: false,
+                    extensions: [
+                        [$class: 'GitLFSPull'],
+                        [$class: 'CleanBeforeCheckout'],
+                        [$class: 'CleanCheckout']
+                    ],
+                    submoduleCfg: [],
+                    userRemoteConfigs: [[
+                        credentialsId: 'gitlab-repo-url',
+                        url: "${GIT_REPO}"
+                    ]]
+                ])
+            }
+        }
+        
         stage('Build Backend') {
             steps {
                 dir('BE') {
