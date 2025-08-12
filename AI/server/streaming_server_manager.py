@@ -17,8 +17,8 @@ class StreamingServerManager:
         if not StreamingServerManager._initialized:
             self.sio = socketio.AsyncClient()
             self.streaming_peers = {}       # session_id -> RTCPeerConnection
-            self.setup_socketio_events()
             self.manager = manager
+            self.setup_socketio_events()
             StreamingServerManager._initialized = True
     
     @classmethod
