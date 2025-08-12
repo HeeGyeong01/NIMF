@@ -66,7 +66,7 @@ pipeline {
                     ],
                     submoduleCfg: [],
                     userRemoteConfigs: [[
-                        credentialsId: 'gitlab-credentials',
+                        credentialsId: 'gitlab_token_username_with_password',
                         url: "${GIT_REPO}"
                     ]]
                 ])
