@@ -50,16 +50,15 @@ const handleStream = (sessionId, streamKey, platform) => {
 };
 
 function startFFmpegStreaming(sessionId, streamKey, width, height) {
-    const rtmpUrl = `rtmp://a.rtmp.youtube.com/live2/${streamKey}`;
+    const rtmpUrl = `rtmps://a.rtmp.youtube.com/live2/${streamKey}`;
 
     const ffmpegProcess = spawn('ffmpeg', [
         '-y',
         // 비디오 입력
         '-f', 'rawvideo',
         '-pix_fmt', 'yuv420p',
-        '-s', '1280x720',
-        '-r', '30',
-        '-re',                    // ✅ 추가: 실시간 읽기 강제
+        '-s', '1280x720',  // 실제 입력 해상도와 일치
+        '-r', '30',        // YouTube 권장 30fps
         '-i', 'pipe:3',
         
         // 오디오 입력  
@@ -67,28 +66,24 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
         '-ar', '48000',
         '-ac', '1',
         '-i', 'pipe:4',
-        
-        // 인코딩 옵션
-        '-c:v', 'libx264',
-        '-preset', 'ultrafast',
-        '-tune', 'zerolatency',
-        '-pix_fmt', 'yuv420p',
-        '-g', '60',               // GOP 크기를 다시 늘려보세요
-        '-keyint_min', '1',       // 최소 키프레임 간격 줄임
-        '-sc_threshold', '0',
-        '-bufsize', '1000k',      // 버퍼 크기 조금 늘림
-        '-maxrate', '2500k',
-        '-b:v', '2000k',
-        '-vsync', 'cfr',          // ✅ 변경: Constant Frame Rate 사용
-        
-        // 오디오
+        // YouTube 스트리밍 최적화 인코딩 옵션
+        '-c:v', 'libx264', 
+        '-preset', 'veryfast',  // 지연 최소화
+        '-tune', 'zerolatency',  // 실시간 스트리밍 최적화
+        '-pix_fmt', 'yuv420p', 
+        '-g', '60',  // GOP 크기 (2초)
+        '-keyint_min', '30',  // 최소 키프레임 간격
+        '-sc_threshold', '0',  // 씬 변화 감지 비활성화
+        '-x264-params', 'nal-hrd=cbr:force-cfr=1',  // CBR + CFR 강제
+        '-b:v', '3000k',  // 비트레이트 증가 (안정성 향상)
+        '-minrate', '3000k',  // 최소 비트레이트
+        '-maxrate', '3000k',  // 최대 비트레이트
+        '-bufsize', '6000k',  // 버퍼 크기 (2초분)
         '-c:a', 'aac', 
         '-b:a', '128k', 
         '-ar', '48000',
-        
-        '-f', 'flv', 
-        rtmpUrl
-        ]
+        '-f', 'flv', rtmpUrl
+      ]
     , {
         stdio: ['ignore', 'pipe', 'pipe', 'pipe', 'pipe']
     });
@@ -156,50 +151,89 @@ function handleTracks(ffmpegProcess, videoTrack, audioTrack) {
     
     ffmpegProcess.stdio[3].on('error', (err) => handlePipeError(err, '비디오'));
     ffmpegProcess.stdio[4].on('error', (err) => handlePipeError(err, '오디오'));
+
+    // 안정적인 30fps 스트림을 위한 프레임 패딩 시스템
+    let frameCount = 0;
+    let processedFrames = 0;
+    let lastValidFrame = null;
+    let lastSendTime = Date.now();
     
-    // 비디오 프레임 - 버퍼 시스템 적용 코드
-    let frameCount = 0;  // 프레임 카운터 초기화
+    // 30fps 안정적 전송을 위한 타이머 (33.33ms 간격)
+    const frameTimer = setInterval(() => {
+        if (ffmpegExited || !ffmpegProcess.stdio[3] || ffmpegProcess.stdio[3].destroyed) {
+            clearInterval(frameTimer);
+            return;
+        }
+        
+        // 유효한 프레임이 있으면 전송 (새 프레임이거나 마지막 프레임 반복)
+        if (lastValidFrame) {
+            try {
+                ffmpegProcess.stdio[3].write(lastValidFrame);
+                processedFrames++;
+                
+                // 상태 로깅 (900프레임마다 = 30초)
+                if (processedFrames % 900 === 0) {
+                    console.log(`📊 프레임 전송: 수신=${frameCount}, 전송=${processedFrames}, 패딩률=${((processedFrames - frameCount) / processedFrames * 100).toFixed(1)}%`);
+                }
+            } catch (err) {
+                if (err.code !== 'EPIPE') {
+                    console.error(`❌ 프레임 전송 에러:`, err);
+                }
+            }
+        }
+    }, Math.floor(1000/30)); // 정확히 30fps
+    
     videoSink.onframe = ({frame}) => {
+        frameCount++;
+        
         try {
-            // 프레임 정보 상세 로깅
-            if (frameCount % 30 === 0) {
-                console.log(`🔍 [Frame Debug] 정보:`, {
+            // 프레임 데이터 검증
+            if (!frame.data || frame.data.length === 0) {
+                console.warn(`⚠️ 빈 프레임 데이터 (프레임 #${frameCount})`);
+                return;
+            }
+            
+            const videoBuffer = Buffer.isBuffer(frame.data) ? frame.data : Buffer.from(frame.data);
+            
+            // 예상 크기 검증 (1280x720 YUV420P = 1382400 bytes)
+            const expectedSize = 1280 * 720 * 1.5;
+            if (videoBuffer.length !== expectedSize) {
+                console.warn(`⚠️ 비정상 프레임 크기: ${videoBuffer.length}, 예상: ${expectedSize}`);
+                return;
+            }
+            
+            // 새로운 유효 프레임을 버퍼에 저장
+            lastValidFrame = videoBuffer;
+            
+            // 처음 3프레임만 정보 로깅
+            if (frameCount <= 3) {
+                console.log(`📹 프레임 #${frameCount} 수신:`, {
                     width: frame.width,
                     height: frame.height,
-                    hasData: !!frame.data,
-                    dataLength: frame.data ? frame.data.length : 0,
-                    hasY: !!frame.y,
-                    hasU: !!frame.u, 
-                    hasV: !!frame.v,
-                    strideY: frame.strideY,
-                    strideU: frame.strideU,
-                    strideV: frame.strideV,
-                    timestamp: frame.timestamp,
-                    type: frame.constructor.name
+                    format: frame.format,
+                    dataLength: videoBuffer.length
                 });
             }
-
-            let processedFrame;
             
-            // 프레임 처리
-            if (frame && frame.data) {
-                processedFrame = FrameProcessor.processSimpleFrame(frame);
-                console.log(`📊 [Simple] 처리된 프레임 크기: ${processedFrame.length} bytes`);
-            } else {
-                processedFrame = FrameProcessor.processYUVFrame(frame);
-                console.log(`📊 [YUV] 처리된 프레임 크기: ${processedFrame.length} bytes, 해상도: ${frame.width}x${frame.height}`);
-            }
-            
-            // 버퍼에 추가 (FFmpeg로 즉시 전송하지 않음!)
-            frameBuffer.addFrame(processedFrame);
-            frameCount++;
-            
-        } catch (e) {
-            console.error(`프레임 처리 에러:`, e);
+        } catch (err) {
+            console.error(`❌ 프레임 처리 에러:`, err);
+        }
+    }
+    
+    // 정리 함수
+    const cleanup = () => {
+        if (frameTimer) {
+            clearInterval(frameTimer);
         }
     };
+    
+    // FFmpeg 종료 시 타이머 정리
+    ffmpegProcess.on('close', cleanup);
+    ffmpegProcess.on('error', cleanup);
+    
+    // 정리는 기본 이벤트 핸들러에서 처리
 
-    // 오디오 데이터 처리 - 안전한 파이프 쓰기
+    // 오디오 데이터 처리 - 직접 전송
     audioSink.ondata = (data) => {
         // FFmpeg 프로세스와 파이프가 살아있는지 확인
         if (!ffmpegExited && ffmpegProcess.stdio[4] && !ffmpegProcess.stdio[4].destroyed) {

@@ -206,7 +206,7 @@ function Studio() {
       resetWebrtc();
     };
   }, []);
-
+  
   // 카메라 상태 변경
   useEffect(() => {
     console.log('isCameraOn:', isCameraOn);
@@ -327,7 +327,7 @@ function Studio() {
         <div ref={labelBarRef} className="flex w-full gap-x-6 items-center h-12 px-2">
           <div className="w-full text-center text-xl font-bold text-zinc-500">원본 화면</div>
           <div className="w-full text-center text-xl font-bold text-zinc-500">송출 중인 화면</div>
-          <p onClick={setIsPresetOpen}>프리셋모달</p>
+          <p onClick={() => setIsPresetOpen(true)}>프리셋모달</p>
         </div>
 
       {/* 비디오 영역 */}
