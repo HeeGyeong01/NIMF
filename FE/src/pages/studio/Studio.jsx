@@ -160,12 +160,12 @@ function Studio() {
   // WebRTC 초기화
   
   // preset 모달, 새로운 유저면 preset 모달 열기
-  // useEffect(() => {
-  //   if (isNewUser) {
-  //     setIsPresetOpen(true);
-  //     setIsNewUser(false);
-  //   }
-  // }, [isNewUser]);
+  useEffect(() => {
+    if (isNewUser) {
+      setIsPresetOpen(true);
+      setIsNewUser(false);
+    }
+  }, [isNewUser]);
 
   
 
