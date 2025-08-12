@@ -43,11 +43,11 @@ def create_unified_peer_connection(websocket, manager, session_id):
 
     # 사전 트랜시버 추가로 초기 SDP 방향성 안정화 (브라우저 offer의 sendrecv 대응)
     try:
-        pc.addTransceiver("audio", direction="sendrecv")
+        pc.addTransceiver("audio", direction="recvonly")
     except Exception as e:
         print(f"transceiver(audio) 추가 실패: {e}")
     try:
-        pc.addTransceiver("video", direction="sendrecv")
+        pc.addTransceiver("video", direction="recvonly")
     except Exception as e:
         print(f"transceiver(video) 추가 실패: {e}")
 
