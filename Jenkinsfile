@@ -1,6 +1,7 @@
 pipeline {
     agent any
-    
+    options { skipDefaultCheckout(true) }
+
     environment {        
         // Git 관련
         GIT_REPO = credentials('gitlab-repo-url')
@@ -51,6 +52,42 @@ pipeline {
     }
     
     stages {       
+        stage('Install git-lfs') {
+            steps {
+                sh '''
+                  if ! command -v git-lfs >/dev/null 2>&1; then
+                    if [ -f /etc/debian_version ]; then
+                      sudo apt-get update && sudo apt-get install -y git-lfs
+                    elif [ -f /etc/redhat-release ]; then
+                      sudo yum install -y git-lfs || sudo dnf install -y git-lfs
+                    fi
+                    fi
+                    git lfs install --local || true
+                '''
+            }
+        }
+
+        stage('Checkout (with LFS)') {
+            steps {
+                script {
+                    checkout([
+                        $class: 'GitSCM',
+                        branches: [[name: "*/${GIT_BRANCH}"]],
+                        userRemoteConfigs: [[
+                        url: GIT_REPO,                 // 이미 env에 credentials('gitlab-repo-url') 있음
+                        // credentialsId: 'JENKINS_CRED_ID'  // HTTPS/SSH 쓰면 필요
+                    ]],
+                    extensions: [
+                        [$class: 'WipeWorkspace'],
+                        [$class: 'CloneOption', shallow:false, depth:0],
+                        [$class: 'GitLFSPull']         // ★ checkout 직후 git lfs pull 수행
+                    ]
+                    ])
+                }
+            }
+        }
+
+
         stage('Build Backend') {
             steps {
                 dir('BE') {
