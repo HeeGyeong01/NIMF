@@ -15,13 +15,6 @@ import carousel4 from '@/assets/images/carousel4.png';
 import carousel5 from '@/assets/images/carousel5.png';
 import carousel6 from '@/assets/images/carousel6.png';
 
-import carousel1_1 from '@/assets/images/carousel1-1.png';
-import carousel2_1 from '@/assets/images/carousel2-1.png';
-import carousel3_1 from '@/assets/images/carousel3-1.png';
-import carousel4_1 from '@/assets/images/carousel4-1.png';
-import carousel5_1 from '@/assets/images/carousel5-1.png';
-import carousel6_1 from '@/assets/images/carousel6-1.png';
-
 import {
   Carousel,
   CarouselContent,
@@ -149,12 +142,6 @@ function Home() {
                 {img: carousel4, title:'네번째 이미지'},
                 {img: carousel5, title:'다섯번째 이미지'},
                 {img: carousel6, title:'여섯번째 이미지'},
-                {img: carousel1_1, title:'첫번째 이미지'},
-                {img: carousel2_1, title:'두번째 이미지'},
-                {img: carousel3_1, title:'세번째 이미지'},
-                {img: carousel4_1, title:'네번째 이미지'},
-                {img: carousel5_1, title:'다섯번째 이미지'},
-                {img: carousel6_1, title:'여섯번째 이미지'},
               ].map((item, index) => (
                 <CarouselItem key={index} className="flex justify-center items-center">
                   <Card className={`w-full max-w-[90%] ${item.color} border-none rounded-2xl`}>
