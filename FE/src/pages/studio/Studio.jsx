@@ -18,6 +18,7 @@ import PresetModal from '@/modals/PresetModal';
 import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
 import ConfirmModal from '@/modals/ConfirmModal';
 import YouTubeSettingModal from '@/modals/YoutubeSettingModal';
+import useSettingStore from '@/stores/settingStore';
 
 function useScrollDirection(throttleDelay = 200) {
   const [showHeader, setShowHeader] = useState(true);
@@ -52,28 +53,40 @@ function useScrollDirection(throttleDelay = 200) {
 }
 
 function Studio() {
+
+  //알림(로그) (on/off) 플래그
+  const videoAlert = useSettingStore((s)=>s.video?.action?.alert ?? false);
+  const audioAlert = useSettingStore((s)=>s.audio?.action?.alert ?? false);
+  const shouldShowLog = videoAlert || audioAlert;
+
   const localVideoRef = useRef(null); // 원본 화면
   const remoteVideoRef = useRef(null); // 미리보기 화면 (서버 통신으로 받은 화면)
-
+  
   // 원본 영상 로컬 저장용 변수
   const mediaRecorderRef = useRef(null);
   const recordedChunksRef = useRef([]);
   const isRecording = useBroadcastStore((state) => state.isRecording);
-
+  
   // 사이즈 확인용 변수
   const headerRef = useRef(null);
   const footerRef = useRef(null);
   const logSectionRef = useRef(null);
   const labelBarRef = useRef(null);
-
+  
   // 사이즈 확인용 변수
   const [headerHeight, setHeaderHeight] = useState(0);
   const [footerHeight, setFooterHeight] = useState(0);
   const [logSectionHeight, setLogSectionHeight] = useState(0);
   const [labelBarHeight, setLabelBarHeight] = useState(0);
-
+  
+  // 로그 내보내기 ON/OFF
+  const videoLogging = useSettingStore((s)=>s.video?.action?.logging ?? false);
+  const audioLogging = useSettingStore((s)=>s.audio?.action?.logging ?? false);
+  const enableLogExport = videoLogging || audioLogging;
+  
   // 로그용
-  const [logs, setLogs] = useState([]);
+  const logs = useWebrtcStore((s) => s.logs);
+  const lastLogKey = useWebrtcStore((s) => s.lastLogKey);
   
   // 카메라 관련 상태
   const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
@@ -147,12 +160,12 @@ function Studio() {
   // WebRTC 초기화
   
   // preset 모달, 새로운 유저면 preset 모달 열기
-  useEffect(() => {
-    if (isNewUser) {
-      setIsPresetOpen(true);
-      setIsNewUser(false);
-    }
-  }, [isNewUser]);
+  // useEffect(() => {
+  //   if (isNewUser) {
+  //     setIsPresetOpen(true);
+  //     setIsNewUser(false);
+  //   }
+  // }, [isNewUser]);
 
   
 
@@ -198,7 +211,7 @@ function Studio() {
       resetWebrtc();
     };
   }, []);
-
+  
   // 카메라 상태 변경
   useEffect(() => {
     console.log('isCameraOn:', isCameraOn);
@@ -235,34 +248,30 @@ function Studio() {
       });
     }
   }, [isCameraOn, localStream]);
-
-  // 테스트용 로깅 코드
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setLogs((prev) => [
-        ...prev,
-        {
-          type: 'video',
-          category: '날카로운 도구',
-          detail: '칼',
-          time: new Date().toLocaleTimeString(),
-        },
-      ]);
-    }, 3000);
-    return () => clearInterval(interval);
-  }, []);
   
   // 모바일환경인지 확인 (가로모드 특화)
   useEffect(() => {
+    const MOBILE_MAX_WIDTH = 1024;        // 모바일로 간주할 최대 폭
+    const LANDSCAPE_MAX_HEIGHT = 520;     // 가로모드에서의 최대 높이 (필요시 조정)
+
     const checkOrientation = () => {
-      const isLandscape = window.innerWidth > window.innerHeight;
-      const isMobile = window.innerWidth <= 1024; // 필요시 조건 조정
-      setIsMobileLandscape(isLandscape && isMobile);
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      const isLandscape = w > h;
+      const isMobileWidth = w <= MOBILE_MAX_WIDTH;
+      const isShortHeight = h <= LANDSCAPE_MAX_HEIGHT;
+
+      setIsMobileLandscape(isLandscape && isMobileWidth && isShortHeight);
     };
 
-    checkOrientation(); // 초기 실행
+    checkOrientation();
     window.addEventListener('resize', checkOrientation);
-    return () => window.removeEventListener('resize', checkOrientation);
+    window.addEventListener('orientationchange', checkOrientation);
+    return () => {
+      window.removeEventListener('resize', checkOrientation);
+      window.removeEventListener('orientationchange', checkOrientation);
+    };
   }, []);
 
   useEffect(() => {
@@ -323,6 +332,7 @@ function Studio() {
         <div ref={labelBarRef} className="flex w-full gap-x-6 items-center h-12 px-2">
           <div className="w-full text-center text-xl font-bold text-zinc-500">원본 화면</div>
           <div className="w-full text-center text-xl font-bold text-zinc-500">송출 중인 화면</div>
+          <p onClick={() => setIsPresetOpen(true)}>프리셋모달</p>
         </div>
 
       {/* 비디오 영역 */}
@@ -409,16 +419,17 @@ function Studio() {
                 <StudioVoiceSettingModal />
               </div>
             </div>
-            <div className="w-full">
-              <StudioLogModal logs={logs} />
+            {shouldShowLog && (<div className="w-full">
+              <StudioLogModal logs={logs} lastLogKey={lastLogKey}/>
             </div>
+            )}
           </div>
         </div>
       </div>
 
       {/* 푸터 */}
       <div ref={footerRef} className="fixed bottom-0 left-0 w-full z-40">
-        <StudioFooter />
+        <StudioFooter logs={logs} enableLogExport={enableLogExport}/>
       </div>
 
       {/* Preset  모달 */}
@@ -440,13 +451,10 @@ function Studio() {
         isOpen={isYoutubeModalOpen}
         onClose={() => setIsYoutubeModalOpen(false)}
         onConfirm={() => {
-          // 조건에 따라 분기
           if (isReadyToStream) {
-            // 송출 확인 모달로 넘어감
             setIsYoutubeModalOpen(false);
             setIsStreamingConfirmOpen(true);
           } else {
-            // 단순 설정만 저장
             setIsYoutubeModalOpen(false);
           }
         }}

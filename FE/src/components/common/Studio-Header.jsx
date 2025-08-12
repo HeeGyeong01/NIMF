@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/stores/authStore';
-import axios from 'axios';
 import YouTubeLogo from '@/assets/logos/YouTube_logo.svg';
 import TwitchLogo from '@/assets/logos/Twitch_logo.svg';
 import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
@@ -26,7 +25,7 @@ export default function StudioHeader({ onOpenSettingModal }) {
     const top = window.screenY + (window.outerHeight - height) / 2;
 
     const popup = window.open(
-      'http://localhost:3000/auth/youtube',
+      `${import.meta.env.VITE_API_BASE_URL}/auth/youtube`,
       'YouTubeLogin',
       `width=${width},height=${height},left=${left},top=${top}`,
     );

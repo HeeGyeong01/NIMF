@@ -65,7 +65,8 @@ async function connect() {
             video: {
                 width: { ideal: 1280 },
                 height: { ideal: 720 },
-                frameRate: { ideal: 30 }
+                frameRate: { ideal: 30 },
+                mimeType: 'video/H264;codecs=avc1'
             },
             audio: {
                 sampleRate: 16000,        // ← 16kHz 샘플레이트
@@ -213,19 +214,30 @@ function createPeer(target, stream) {
 
         // Data channel 이벤트 처리
         peer.on('data', (data) => {
+        if (data instanceof Uint8Array) {
+            try {
+            const decoder = new TextDecoder('utf-8');
+            const decodedString = decoder.decode(data);
+            console.log('📨 Data Channel 수신 데이터: ', decodedString);
 
-            // Uint8Array인 경우 문자열로 디코딩
-            if (data instanceof Uint8Array) {
-                try {
-                    const decoder = new TextDecoder('utf-8');
-                    const decodedString = decoder.decode(data);
-                    console.log('📨 Data Channel 수신 데이터: ', decodedString);
-                } catch (error) {
-                    console.log('📨 디코딩 실패:', error);
-                }
+            const parsed = JSON.parse(decodedString);
+
+            if (Array.isArray(parsed)) {
+                parsed.forEach((log) => {
+                useWebrtcStore.getState().addLog(log);
+                });
+            } else if (parsed && typeof parsed === 'object') {
+                useWebrtcStore.getState().addLog(parsed);
+            } else {
+                console.warn('⚠️ 예상치 못한 로그 형식:', parsed);
             }
-        });
 
+            } catch (error) {
+            console.log('📨 디코딩 또는 파싱 실패:', error);
+            }
+        }
+        });
+        
     } catch (error) {
         log(`❌ peer 생성 실패: ${target} - ${error.message}`, 'error');
         console.error('peer 생성 에러:', error);

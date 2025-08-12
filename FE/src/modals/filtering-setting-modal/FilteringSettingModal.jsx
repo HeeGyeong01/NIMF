@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
 import { isEqual, cloneDeep  } from 'lodash'; // 프리셋<->사용자설정 비교용 lodash 설치
-import useSettingStore from '@/stores/settingStore'; // store import
+import useSettingStore, { PRESETS, deepOmit } from '@/stores/settingStore'; // store import
 
 import { Button } from '@/components/ui/button';
 import XIcon from '@/assets/icons/x.svg?react';
@@ -26,151 +25,36 @@ import AudioFilterSection from './AudioFilterSection';
 // 버블링 방지
 const stopPropagation = (e) => e.stopPropagation()
 
-// 프리셋
-const presets = {
-  kids : {
-    "video": {
-      "category": {
-        "smoke": true,
-        "drink": true,
-        "sharpObjects": true,
-        "flammables": true,
-        "firearms": true,
-        "exposure": true
-      },
-      "action": {
-        "filtering": true,
-        "alert": true,
-        "logging": true
-      }
-    },
-    "audio": {
-      "category": {
-        "profanity": "high",
-        "hateSpeech": true,
-        "bannedWords": []
-      },
-      "action": {
-        "filtering": true,
-        "alert": true,
-        "logging": true
-      }
-    }
-  },
-  mild : {
-    "video": {
-      "category": {
-        "smoke": true,
-        "drink": true,
-        "sharpObjects": false,
-        "flammables": false,
-        "firearms": false,
-        "exposure": false
-      },
-      "action": {
-        "filtering": true,
-        "alert": true,
-        "logging": true
-      }
-    },
-    "audio": {
-      "category": {
-        "profanity": "mid",
-        "hateSpeech": true,
-        "bannedWords": []
-      },
-      "action": {
-        "filtering": true,
-        "alert": true,
-        "logging": true
-      }
-    }
-  },
-  spicy : {
-    "video": {
-      "category": {
-        "smoke": false,
-        "drink": false,
-        "sharpObjects": false,
-        "flammables": false,
-        "firearms": false,
-        "exposure": false
-      },
-      "action": {
-        "filtering": false,
-        "alert": false,
-        "logging": true
-      }
-    },
-    "audio": {
-      "category": {
-        "profanity": null,
-        "hateSpeech": false,
-        "bannedWords": []
-      },
-      "action": {
-        "filtering": false,
-        "alert": false,
-        "logging": true
-      }
-    }
-  }
-}
-
-
-
-// // 프리셋 <-> 사용자값 비교 전 금지어 제거 (얘 있으면 정확한 비교가 안되니까)
-// function removeBannedWords(obj) {
-//   const cleaned = JSON.parse(JSON.stringify(obj));
-//   if (cleaned?.audio?.category?.bannedWords) {
-//     cleaned.audio.category.bannedWords = []; // 항상 빈 배열로 만듦
-//   }
-//   return cleaned;
-// }
-
-// 객체 내에서 특정 key들(경로) 제외 (현재는 금지어 제외 하나에만 씀)
-function deepOmit(obj, paths = []) {
-  const result = typeof structuredClone === 'function' 
-    ? structuredClone(obj)
-    : JSON.parse(JSON.stringify(obj));
-
-  for (const path of paths) {
-    const keys = path.split('.');
-    let temp = result; 
-    for (let i = 0; i < keys.length - 1; i++) {
-      if (!temp[keys[i]]) break;
-      temp = temp[keys[i]];
-    }
-    if (temp && typeof temp === 'object') {
-      delete temp[keys[keys.length - 1]];
-    }
-  }
-  return result;
-}
-
-
 // 프리셋 <-> 사용자값 비교
 function findMatchingPresetId(userSetting, presetsObj) {
-  const cleanedUserSetting = deepOmit(userSetting, ['audio.category.bannedWords']);
+  const omitPaths = ['audio.category.bannedWords']
 
-  for (const [key, value] of Object.entries(presetsObj)) {
-    if (isEqual(cleanedUserSetting, value)) {
-      return key;
+  // 사용자 설정에서 bannedWords만 제거
+  const cleanedUser = deepOmit(userSetting, omitPaths)
+
+  // 각 프리셋(value)에 대해 반복
+  for (const [key, preset] of Object.entries(presetsObj)) {
+    // 이 preset 객체 내부에서만 bannedWords를 제거
+    const cleanedPreset = deepOmit(preset, omitPaths)
+
+    // 비교
+    if (isEqual(cleanedUser, cleanedPreset)) {
+      return key
     }
   }
 
-  return null;
+  return null
 }
-
 
 // 필터링 모달 함수
 function FilteringSettingModal({ isOpen, onClose}) {
 
-  // settingStore에서 사용자 설정값 가져오기
-  const { video, audio } = useSettingStore();
-
-  // 설정값 초기화 함수 가져오기
-  const initializeSetting = useSettingStore((s) => s.initializeSetting)
+  // settingStore에서 필요한거 가져오기
+  const audio = useSettingStore(s => s.audio)
+  const video = useSettingStore(s => s.video)
+  const saveSetting = useSettingStore(s => s.saveSetting)
+  const applyPresetSetting = useSettingStore(s => s.applyPresetSetting)
+  
 
   // 사용자 설정값 복사 저장해둘 공간
   const originalSettingRef = useRef(null); 
@@ -187,59 +71,31 @@ function FilteringSettingModal({ isOpen, onClose}) {
     if (isOpen) {
       const userSetting = { video, audio };
       originalSettingRef.current = cloneDeep(userSetting);  // 원본 사용자 설정값 저장
-      const matched = findMatchingPresetId(userSetting, presets); // 프리셋<->사용자값 비교
+      const matched = findMatchingPresetId(userSetting, PRESETS); // 프리셋<->사용자값 비교
       setActivePreset(matched);
       setIsDirty(false);
-      console.log("모달 열림")
     }
-  }, [isOpen]); // 사용자가 값을 바꿀때마다 실행시키고싶으면 배열에 [, video, audio] 추가하면 됨
-
+  }, [isOpen]); // 사용자가 값을 바꿀때마다 실행시키고싶으면 배열에 [, video, audio] 추가하면 됨  
 
   // Preset 변경 시 store 전체 Preset 세팅값으로 덮어쓰기 (금지어 제외)
   useEffect(() => {
-    if (!activePreset || !presets[activePreset]) return;
-  
-    const currentBannedWords = audio?.category?.bannedWords || [];
-  
-    const presetWithoutBannedWords = deepOmit(presets[activePreset], [
-      'audio.category.bannedWords',
-    ]);
-  
-    const mergedSetting = {
-      ...presetWithoutBannedWords,
-      audio: {
-        ...presetWithoutBannedWords.audio,
-        category: {
-          ...presetWithoutBannedWords.audio.category,
-          bannedWords: currentBannedWords,
-        },
-      },
-    };
-  
-    initializeSetting(mergedSetting);
-    setIsDirty(false);
-  }, [activePreset]);
-  
-
+    if (!activePreset) return;
+    applyPresetSetting(activePreset)
+    setIsDirty(false)
+  }, [activePreset])
 
   // video OR audio 바뀔 때마다 preset 버튼 해제
   useEffect(() => {
-    // 모달이 열려 있고, 사용자가 직접 건드려서 store가 변경된 경우
     if (isDirty && activePreset !== null) {
       setActivePreset(null);
     }
   }, [isDirty]);
 
 
-  // 최종 설정값 DB에 반영 (PUT요청)
+  // 설정값 DB에 반영 (PUT요청)
   const handleSave = async (data) => {
-    try {
-      await axios.put(`http://i13a309.p.ssafy.io:3000/broadcast/setting`, data);
-      console.log(`필터링 setting 저장 성공`);
-      onClose();
-    } catch (error) {
-      console.error(`필터링 setting 저장 실패`, error);
-    }
+    saveSetting(data)
+    onClose()
   };
 
 

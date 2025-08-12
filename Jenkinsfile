@@ -11,12 +11,14 @@ pipeline {
         BE_IMAGE = 'backend-app'
         FE_IMAGE = 'frontend-app'
         AI_IMAGE = 'ai-server-app'
+        STREAMING_IMAGE = 'streaming-server-app'
         DOCKER_TAG = "${env.BUILD_NUMBER}"
         
         // 포트 설정
         BE_PORT = '3000'
         FE_PORT = '3001'
         AI_PORT = '8000'
+        STREAMING_PORT = '5002'
 
 
         // MongoDB 환경변수
@@ -37,6 +39,7 @@ pipeline {
         SERVER_BASE_URL = credentials('SERVER_BASE_URL')	
         CLIENT_BASE_URL = credentials('CLIENT_BASE_URL')
         VITE_API_BASE_URL = credentials('VITE_API_BASE_URL')
+        VITE_AI_BASE_URL = credentials('VITE_AI_BASE_URL')
 
         // Twilio 환경변수
         ACCOUNT_SID = credentials('ACCOUNT_SID')
@@ -44,6 +47,7 @@ pipeline {
 
         // 기타 환경변수
         JWT_SECRET = credentials('jwt-secret')
+        VITE_TEST_KEY = credentials('VITE_TEST_KEY')
     }
     
     stages {       
@@ -67,6 +71,8 @@ pipeline {
                     // .env.production 파일 생성
                     sh """
                         echo "VITE_API_BASE_URL=${VITE_API_BASE_URL}" > .env.production
+                        echo "VITE_AI_BASE_URL=https://www.nimf.shop" >> .env.production
+                        echo "VITE_TEST_KEY=${VITE_TEST_KEY}" >> .env.production
                     """
                     
                     // 프론트엔드 Docker 이미지 빌드
@@ -91,6 +97,19 @@ pipeline {
                 }
             }
         }
+
+        stage('Build streaming-server'){
+            steps{
+                dir('streaming-server'){
+                    // STREAMING 서버 Docker 이미지 빌드 (캐시 없이 강제 리빌드)
+                    sh "docker build --no-cache -t ${STREAMING_IMAGE}:${DOCKER_TAG} ."
+                    sh "docker tag ${STREAMING_IMAGE}:${DOCKER_TAG} ${STREAMING_IMAGE}:latest"
+                    
+                    // 이미지 크기 확인
+                    sh "docker images ${STREAMING_IMAGE}:${DOCKER_TAG}"
+                }
+            }
+        }
         
         stage('Deploy') {
             steps {
@@ -98,8 +117,8 @@ pipeline {
                     // 같은 서버에서 직접 컨테이너 배포
                     sh """
                         # 기존 컨테이너 중지 및 제거
-                        docker stop backend frontend ai-server || true
-                        docker rm backend frontend ai-server || true
+                        docker stop backend frontend ai-server streaming-server || true
+                        docker rm backend frontend ai-server streaming-server || true
 
                         # Docker 네트워크 생성 (이미 존재하면 무시)
                         docker network create app-network || true
@@ -135,7 +154,6 @@ pipeline {
                             --network app-network \\
                             --restart unless-stopped \\
                             -p ${FE_PORT}:80 \\
-                            -e VITE_API_BASE_URL="\$VITE_API_BASE_URL" \\
                             ${FE_IMAGE}:${DOCKER_TAG}
 
                         # AI 컨테이너 시작
@@ -144,7 +162,19 @@ pipeline {
                             --network app-network \\
                             --restart unless-stopped \\
                             -p ${AI_PORT}:${AI_PORT} \\
+                            -e STREAMING_SERVER_URL="http://streaming-server:5002" \\
                             ${AI_IMAGE}:${DOCKER_TAG}
+
+                        # STREAMING 컨테이너 시작
+                        docker run -d \\
+                            --name streaming-server \\
+                            --network app-network \\
+                            --restart unless-stopped \\
+                            -p ${STREAMING_PORT}:${STREAMING_PORT} \\
+                            -e PORT=${STREAMING_PORT} \\
+                            -e NODE_ENV=production \\
+                            -e AI_ORIGIN="http://ai-server:8000" \\
+                            ${STREAMING_IMAGE}:${DOCKER_TAG}
 
                         # 네트워크 상태 확인
                         docker network ls

@@ -8,6 +8,13 @@ import PresetModal from '@/modals/PresetModal';
 import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
 import YouTubeSettingModal from '@/modals/YoutubeSettingModal';
 
+import carousel1 from '@/assets/images/carousel1.png';
+import carousel2 from '@/assets/images/carousel2.png';
+import carousel3 from '@/assets/images/carousel3.png';
+import carousel4 from '@/assets/images/carousel4.png';
+import carousel5 from '@/assets/images/carousel5.png';
+import carousel6 from '@/assets/images/carousel6.png';
+
 import {
   Carousel,
   CarouselContent,
@@ -125,31 +132,25 @@ function Home() {
             기록까지!
           </div>
         </div>
-        <div className="relative w-full aspect-[2/1] bg-zinc-800 rounded-xl overflow-hidden flex items-center justify-center">
+        <div className="relative w-full bg-zinc-900 rounded-xl overflow-hidden flex items-center justify-center">
           <Carousel className="w-full h-full">
             <CarouselContent className="h-full">
               {[
-                {
-                  title: '메이플 좋아',
-                  desc: '같이 메이플할사람 구함.',
-                  color: 'bg-red-500',
-                },
-                {
-                  title: '설명2',
-                  desc: '완벽하게 이해했어',
-                  color: 'bg-green-500',
-                },
-                {
-                  title: '설명 3',
-                  desc: '완벽한 설명이었어 초, 물론이지 갈',
-                  color: 'bg-blue-500',
-                },
+                {img: carousel1, title:'첫번째 이미지'},
+                {img: carousel2, title:'두번째 이미지'},
+                {img: carousel3, title:'세번째 이미지'},
+                {img: carousel4, title:'네번째 이미지'},
+                {img: carousel5, title:'다섯번째 이미지'},
+                {img: carousel6, title:'여섯번째 이미지'},
               ].map((item, index) => (
                 <CarouselItem key={index} className="flex justify-center items-center">
-                  <Card className={`w-full max-w-[90%] ${item.color} rounded-2xl`}>
-                    <CardContent className="aspect-[16/9] w-full flex flex-col justify-center items-center text-white p-6">
-                      <div className="text-4xl font-bold">{item.title}</div>
-                      <div className="text-lg mt-4 text-center">{item.desc}</div>
+                  <Card className={`w-full max-w-[90%] ${item.color} border-none rounded-2xl`}>
+                    <CardContent className="aspect-[6/5] w-full flex flex-col justify-center items-center p-0">
+                      <img
+                        src={item.img}
+                        alt={item.title}
+                        className="rounded-lg w-full h-full object-cover"
+                      />
                     </CardContent>
                   </Card>
                 </CarouselItem>

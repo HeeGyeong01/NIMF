@@ -36,9 +36,9 @@ const userSchema = new mongoose.Schema({
       exposure: { type: Boolean, default: false }
     },
     action: {
-      filtering: { type: Boolean, default: true },
-      alert: { type: Boolean, default: true },
-      logging: { type: Boolean, default: true }
+      filtering: { type: Boolean, default: false },
+      alert: { type: Boolean, default: false },
+      logging: { type: Boolean, default: false }
     }
   },
 
@@ -47,15 +47,15 @@ const userSchema = new mongoose.Schema({
       profanity: {
         type: String,
         enum: ['low', 'mid', 'high'],
-        default: 'mid'
+        default: null
       },
       hateSpeech: { type: Boolean, default: false },
       bannedWords: { type: [String], default: [] }
     },
     action: {
-      filtering: { type: Boolean, default: true },
-      alert: { type: Boolean, default: true },
-      logging: { type: Boolean, default: true }
+      filtering: { type: Boolean, default: false },
+      alert: { type: Boolean, default: false },
+      logging: { type: Boolean, default: false }
     }
   },
 

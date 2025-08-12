@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useBroadcastStore } from '@/stores/broadcastStore';
+import { useWebrtcStore } from '@/stores/webrtcStore';
 import axios from 'axios';
 
 import cameraOnIcon from '@/assets/icons/camera-on.svg';
@@ -9,7 +10,7 @@ import micOffIcon from '@/assets/icons/mic-off.svg';
 
 import { Button } from '@/components/ui/button';
 
-export default function StudioFooter() {
+export default function StudioFooter({ logs=[], enableLogExport = false }) {
   // Zustand 상태
   const {
     isCameraOn,
@@ -27,12 +28,27 @@ export default function StudioFooter() {
   const intervalRef = useRef(null);
   const [, forceUpdate] = useState(0); // 시간 업데이트용 리렌더
   const testKey = import.meta.env.VITE_TEST_KEY; // test용 stream key
+  const AI_BASE = import.meta.env.VITE_AI_BASE_URL;
+  const sessionId = useWebrtcStore((s) => s.sessionId);
+
+  // 디버깅: 환경변수 값 확인
+  console.log('🔍 환경변수 확인:', {
+    VITE_AI_BASE_URL: import.meta.env.VITE_AI_BASE_URL,
+    AI_BASE: AI_BASE,
+    VITE_TEST_KEY: import.meta.env.VITE_TEST_KEY
+  });
 
   // 송출 axios
   const startStreaming = async (streamKey)=>{
     try {
-      const res = await axios.post('http://localhost:5002/stream/start', {
+      if (!sessionId) {
+        console.warn('세션 ID가 아직 없습니다. WebRTC 연결을 먼저 수립하세요.');
+        return;
+      }
+      const res = await axios.post(`${import.meta.env.VITE_AI_BASE_URL}/stream/start`, { 
         streamKey,
+        sessionId,
+        platform: 'google', 
       });
       console.log(res.data);
     } catch (err) {
@@ -46,7 +62,10 @@ export default function StudioFooter() {
 
   const stopStreaming = async () => {
     try {
-      const res = await axios.post('http://localhost:5002/stream/stop');
+      if (!sessionId) return;
+      const res = await axios.post(`${import.meta.env.VITE_AI_BASE_URL}/stream/stop`, {
+        sessionId
+      });
       console.log(res.data);  // 🛑 송출 종료됨
     } catch (err) {
       console.error('송출 종료 실패:', err.response?.data || err.message);
@@ -60,11 +79,56 @@ export default function StudioFooter() {
     } else {
       // 방송 종료
       stopStreaming();
+      if (enableLogExport && Array.isArray(logs) && logs.length >0) {
+        exportLogsTxt(logs);
+      }
+      clearLogs();
     }
 
     toggleLive();
   };
 
+  // 로그 초기화
+  const clearLogs = useWebrtcStore((s)=>s.clearLogs);
+
+  // txt 내보내기
+  function exportLogsTxt(logArray){
+    const ts = new Date().toISOString().replace(/[:.]/g, '-');
+
+        const header = [
+      '.                                 |￣￣￣￣￣￣|',
+      '(＼ ∧♛∧          .+° °*.    |    NIMF가    |',
+      '(ヾ( *･ω･)        °・  ꕥ      |   처리완료   |',
+      '`し(   つ つ━✩*  .+°       |＿＿＿＿＿＿|',
+      '(／しーＪ                                ||',
+      '',
+      '#-------------------- 저장한 로그 --------------------#',
+      `# 방송 날짜 : ${new Date().toISOString()}`,
+      `# 저장된 로그 개수 : ${logArray.length}`,
+      '#-------------------------------------------------------#',
+      '',
+    ].join('\n');
+
+        const body = logArray.map((l, i) => {
+      const idx = String(i + 1).padStart(3, '0');
+      const time = l?.time ?? '-';
+      const type = l?.type ?? '-';
+      const category = l?.category ?? '-';
+      const detail = l?.detail ? ` (${l.detail})` : '';
+      return `[${idx}] ${time} | ${type} | ${category}${detail}`;
+    }).join('\n');
+
+    const blob = new Blob([header, body, '\n'], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `studio_logs_${ts}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
 
   useEffect(() => {
     if (isLive) {
@@ -181,7 +245,7 @@ export default function StudioFooter() {
           <Button
             onClick={handleLiveToggle}
             variant="default"
-            className={`px-5 py-3 sm:px-7 sm:py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
+            className={`px-7 py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
               isLive
                 ? 'bg-rose-500 text-white hover:bg-rose-600'
                 : 'bg-emerald-300 text-zinc-900 hover:bg-emerald-400'
