@@ -80,8 +80,8 @@ def create_unified_peer_connection(websocket, manager, session_id):
             
         elif track.kind == "video":
             print("📹 비디오 트랙 수신: ", track)
-            # echo_track = VideoEchoTrack(track)
-            echo_track = track
+            echo_track = VideoEchoTrack(track)
+            # echo_track = track
             pc.addTrack(echo_track)
 
             # 트랙 저장 -> 스트리밍 서버에도 추가하기

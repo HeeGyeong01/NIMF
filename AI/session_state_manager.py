@@ -1,6 +1,7 @@
 from typing import Dict, Any, Optional
 from datetime import datetime
 import threading
+from pydantic import BaseModel
 
 '''
  audio: {
@@ -16,6 +17,20 @@ import threading
 
 '''
 
+# Pydantic 모델 정의
+class VideoFilter(BaseModel):
+    category: Dict[str, bool]
+    action: Dict[str, bool]
+
+class AudioFilter(BaseModel):
+    category: Dict[str, Any]
+    action: Dict[str, bool]
+
+class FilterRequest(BaseModel):
+    videoFilter: Optional[VideoFilter] = None
+    audioFilter: Optional[AudioFilter] = None
+
+
 class SessionStateManager:
     def __init__(self):
         self._session_filters: Dict[str, Dict[str, Any]] = {}
@@ -24,11 +39,40 @@ class SessionStateManager:
     def set_session_filter(self, session_id: str, filter_request):
         """세션별 필터 정보 저장"""
         with self._lock:
-            self._session_filters[session_id] = {
-                "videoFilter": filter_request.videoFilter.model_dump() if filter_request.videoFilter else None,
-                "audioFilter": filter_request.audioFilter.model_dump() if filter_request.audioFilter else None,
-                "updated_at": datetime.now()
-            }
+
+            # ✅ 디버깅 로그 추가
+            print(f"✅ set_session_filter 호출:")
+            print(f"  session_id: {session_id}")
+            print(f"  filter_request 타입: {type(filter_request)}")
+            print(f"  filter_request 내용: {filter_request}")
+            
+            if isinstance(filter_request, dict):
+
+                # ✅ dict를 FilterRequest로 변환
+                try:
+                    filter_request_obj = FilterRequest(
+                        videoFilter=VideoFilter(**filter_request['videoFilter']) if filter_request.get('videoFilter') else None,
+                        audioFilter=AudioFilter(**filter_request['audioFilter']) if filter_request.get('audioFilter') else None
+                    )
+                    print(f"✅ FilterRequest 객체 생성 성공")
+                except Exception as e:
+                    print(f"❌ FilterRequest 객체 생성 실패: {e}")
+
+
+                    
+                # ✅ 변환된 객체로 저장
+                self._session_filters[session_id] = {
+                    "videoFilter": filter_request_obj.videoFilter.model_dump() if filter_request_obj.videoFilter else None,
+                    "audioFilter": filter_request_obj.audioFilter.model_dump() if filter_request_obj.audioFilter else None,
+                    "updated_at": datetime.now()
+                }
+            else:
+
+                self._session_filters[session_id] = {
+                    "videoFilter": filter_request.videoFilter.model_dump() if filter_request.videoFilter else None,
+                    "audioFilter": filter_request.audioFilter.model_dump() if filter_request.audioFilter else None,
+                    "updated_at": datetime.now()
+                }
             print(f"🔧 세션 {session_id} 필터 설정 저장됨: {self._session_filters[session_id]}")
     
 

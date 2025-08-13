@@ -70,6 +70,24 @@ app = FastAPI(title="FastAPI Unified Media Server", version="1.0.0", lifespan=li
 # FastAPI 상태로 등록
 app.state.session_manager = session_state_manager
 
+# Pydantic 모델 정의
+class VideoFilter(BaseModel):
+    category: Dict[str, bool]
+    action: Dict[str, bool]
+
+class AudioFilter(BaseModel):
+    category: Dict[str, Any]
+    action: Dict[str, bool]
+
+class FilterRequest(BaseModel):
+    videoFilter: Optional[VideoFilter] = None
+    audioFilter: Optional[AudioFilter] = None
+
+class FilterResponse(BaseModel):
+    success: bool
+    message: str
+    session_id: str
+
 @app.on_event("startup")
 async def startup_event():
     """
@@ -130,6 +148,11 @@ async def websocket_endpoint(
                 # 세션 ID 설정 처리
                 if data['type'] == 'session_id':
                     session_id = data['sessionId']
+                    filters = data['filters']
+
+                    # 세션 상태 관리자에 필터 설정 저장
+                    session_state_manager.set_session_filter(session_id, filters)
+
                     manager.peer_connections[session_id] = {}
                     manager.added_tracks[session_id] = {}
                     print(f"📝 세션 ID 설정: {session_id}")
@@ -284,23 +307,7 @@ async def stop_stream(session_id: str, manager = Depends(get_connection_manager)
 
     return {"status": "stopped"}
 
-# Pydantic 모델 정의
-class VideoFilter(BaseModel):
-    category: Dict[str, bool]
-    action: Dict[str, bool]
 
-class AudioFilter(BaseModel):
-    category: Dict[str, Any]
-    action: Dict[str, bool]
-
-class FilterRequest(BaseModel):
-    videoFilter: Optional[VideoFilter] = None
-    audioFilter: Optional[AudioFilter] = None
-
-class FilterResponse(BaseModel):
-    success: bool
-    message: str
-    session_id: str
 
 # 세션별 필터 설정 저장소 (실제 운영에서는 Redis나 DB 사용 권장)
 session_filters = {}
