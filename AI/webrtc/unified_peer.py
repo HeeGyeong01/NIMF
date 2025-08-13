@@ -13,6 +13,7 @@ import os
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from aiortc import RTCPeerConnection, RTCIceServer, RTCConfiguration
+from aiortc.contrib.media import MediaRelay
 from typing import Optional
 from unified_track import AudioEchoTrack, VideoEchoTrack, UnifiedMediaTrack
 import json
@@ -52,6 +53,8 @@ def create_unified_peer_connection(websocket, manager, session_id):
     # 통합 미디어 트랙 처리기 생성
     unified_processor = UnifiedMediaTrack()
 
+
+    relay = MediaRelay()
     @pc.on("track")
     def on_track(track):
         """
@@ -64,21 +67,45 @@ def create_unified_peer_connection(websocket, manager, session_id):
         if track.kind == "audio":
             print("🎧 오디오 트랙 수신: ", track)
             echo_track = AudioEchoTrack(track)
-            pc.addTrack(echo_track)
+
+            # 클라이언트와 스트리밍 서버의 트랙 분리
+            client_track = relay.subscribe(echo_track)
+            streaming_track = relay.subscribe(echo_track)
+
+            # 클라이언트 pc트랙 추가
+            pc.addTrack(client_track)
 
             # 같은 트랙 저장 -> 스트리밍 서버에도 추가하기
-            manager.added_tracks[session_id]['audio'] = echo_track
+            manager.added_tracks[session_id]['audio'] = streaming_track
+
+            # source_tracks에도 저장 (main.py에서 사용)
+            if session_id not in manager.source_tracks:
+                manager.source_tracks[session_id] = {}
+            manager.source_tracks[session_id]['audio'] = client_track
 
             # 음성 인식 시작
             echo_track.start_speech_recognition()
             
         elif track.kind == "video":
             print("📹 비디오 트랙 수신: ", track)
+            
+            # VideoEchoTrack으로 비디오 처리 (물체 감지, 블러 등)
             echo_track = VideoEchoTrack(track)
-            pc.addTrack(echo_track)
-
-            # 같은 트랙 저장 -> 스트리밍 서버에도 추가하기
-            manager.added_tracks[session_id]['video'] = echo_track
+            
+            # MediaRelay로 두 개의 독립적인 트랙 생성
+            client_track = relay.subscribe(echo_track)      # 클라이언트 응답용
+            streaming_track = relay.subscribe(echo_track)   # 스트리밍 서버용
+            
+            # 클라이언트에게 처리된 비디오 전송
+            pc.addTrack(client_track)
+            
+            # 트랙 저장 -> 스트리밍 서버에도 추가하기 (분리된 트랙 사용)
+            manager.added_tracks[session_id]['video'] = streaming_track
+            
+            # source_tracks에도 저장 (main.py에서 사용)
+            if session_id not in manager.source_tracks:
+                manager.source_tracks[session_id] = {}
+            manager.source_tracks[session_id]['video'] = client_track
             
         else:
             print(f"🚨 알 수 없는 트랙 타입: {track.kind}")

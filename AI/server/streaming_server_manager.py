@@ -79,7 +79,7 @@ class StreamingServerManager:
                         address=candidate["address"],
                         port=candidate["port"],
                         sdpMid=candidate["sdpMid"],
-                        sdpMLineIndex=candidate["sdpMLineIndex"]
+                        sdpMLineIndex=candidate["sdpMLineIndex"],
                     )
                     await pc.addIceCandidate(ice)
 
