@@ -87,8 +87,16 @@ const defaultState = {
     },
   },
   audio: {
-    category: { profanity: null, hateSpeech: false, bannedWords: [] },
-    action: { filtering: false, alert: false, logging: false },
+    category: { 
+      profanity: null, 
+      hateSpeech: false, 
+      bannedWords: [] 
+    },
+    action: { 
+      filtering: false, 
+      alert: false, 
+      logging: false 
+    },
   },
 };
 

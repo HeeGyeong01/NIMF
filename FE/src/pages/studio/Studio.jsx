@@ -56,32 +56,51 @@ function Studio() {
 
   const localVideoRef = useRef(null); // 원본 화면
   const remoteVideoRef = useRef(null); // 미리보기 화면 (서버 통신으로 받은 화면)
-
+  
   // 원본 영상 로컬 저장용 변수
   const mediaRecorderRef = useRef(null);
   const recordedChunksRef = useRef([]);
-
-  const isRecording = useBroadcastStore((s) => s.isRecording);
-  const isCameraOn = useBroadcastStore((s) => s.isCameraOn);
-
-  const { remoteStream, localStream } = useWebrtcStore();
-  const { clearStreams, reset: resetWebrtc } = useWebrtcStore();
-
+  const isRecording = useBroadcastStore((state) => state.isRecording);
+  
+  // 사이즈 확인용 변수
   const headerRef = useRef(null);
   const footerRef = useRef(null);
   const logSectionRef = useRef(null);
   const labelBarRef = useRef(null);
-
+  
+  // 사이즈 확인용 변수
   const [headerHeight, setHeaderHeight] = useState(0);
   const [footerHeight, setFooterHeight] = useState(0);
   const [logSectionHeight, setLogSectionHeight] = useState(0);
   const [labelBarHeight, setLabelBarHeight] = useState(0);
-
+  
+  // 로그 내보내기 ON/OFF
+  const videoLogging = useSettingStore((s)=>s.video?.action?.logging ?? false);
+  const audioLogging = useSettingStore((s)=>s.audio?.action?.logging ?? false);
+  const enableLogExport = videoLogging || audioLogging;
+  
+  // 로그용
   const logs = useWebrtcStore((s) => s.logs);
   const lastLogKey = useWebrtcStore((s) => s.lastLogKey);
-  const showHeader = useScrollDirection();
-  const [isMobileLandscape, setIsMobileLandscape] = useState(false);
+  
+  // 카메라 관련 상태
+  const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
+  // 마이크 관련 상태
+  const isMicOn = useBroadcastStore((state)=>state.isMicOn);
+  
+  // WebRTC 관련 상태들
+  const {
+    remoteStream,
+    localStream,
+  } = useWebrtcStore();
+  
+  // WebRTC 관련 액션들
+  const {
+    clearStreams,
+    reset: resetWebrtc,
+  } = useWebrtcStore();
 
+  // 새 유저인지 확인
   const isNewUser = useAuthStore((s) => s.isNewUser);
   const setIsNewUser = useAuthStore((s) => s.setIsNewUser);
   const user = useAuthStore((s) => s.user);
@@ -118,9 +137,9 @@ function Studio() {
       cancelText,
       onConfirm,
       onCancel: () => setSaveConfirmModalOpen(false),
-    });
-    setSaveConfirmModalOpen(true);
-  };
+    })
+    setSaveConfirmModalOpen(true)
+  }
 
   // 유튜브 송출 관련 로컬 상태
   const [youtubeConfig, setYoutubeConfig] = useState({
@@ -133,13 +152,22 @@ function Studio() {
     accessToken: '',
   });
 
-  // Preset 모달 열기
-  // useEffect(() => {
-  //   if (isNewUser) {
-  //     setIsPresetOpen(true);
-  //     setIsNewUser(false);
-  //   }
-  // }, [isNewUser]);
+  // 헤더 스크롤하면 닫히도록
+  const showHeader = useScrollDirection();
+  // 모바일 환경인지 확인
+  const [isMobileLandscape, setIsMobileLandscape] = useState(false);
+
+  // const videoAreaHeight = calc(100vh - ${headerHeight + footerHeight + logSectionHeight + labelBarHeight}px);
+  
+  // WebRTC 초기화
+  
+  // preset 모달, 새로운 유저면 preset 모달 열기
+  useEffect(() => {
+    if (isNewUser) {
+      setIsPresetOpen(true);
+      setIsNewUser(false);
+    }
+  }, [isNewUser]);
 
   useLayoutEffect(() => {
     if (headerRef.current) setHeaderHeight(headerRef.current.offsetHeight);
@@ -190,51 +218,30 @@ function Studio() {
     };
   }, []);
 
-  // 카메라 상태 변경
-  useEffect(() => {
-    if (isCameraOn && localStream) {
-      localVideoRef.current.srcObject = localStream;
-    } else {
-      localVideoRef.current.srcObject = null;
-    }
+  // 로컬 비디오 요소에 localStream 연결
+  useEffect(()=>{
+    if (!localVideoRef.current) return;
+    localVideoRef.current.srcObject = localStream ?? null;
+  }, [localStream]);
+
+  // 원격 비디오 연결
+  useEffect(()=>{
+    if (!remoteVideoRef.current) return;
+    remoteVideoRef.current.srcObject = remoteStream ?? null;
+  }, [remoteStream]);
+
+  // 카메라 on/off
+  useEffect(()=>{
+    if (!localStream) return;
+    localStream.getVideoTracks().forEach((t)=>(t.enabled = isCameraOn));
   }, [isCameraOn, localStream]);
 
-  useEffect(() => {
-    if (isCameraOn && remoteStream && remoteVideoRef.current && !remoteVideoRef.current.srcObject) {
-      remoteVideoRef.current.srcObject = remoteStream;
-    }
-  }, [isCameraOn, remoteStream]);
-
-  useEffect(() => {
-    if (!isCameraOn && remoteVideoRef.current) {
-      remoteVideoRef.current.srcObject = null;
-    }
-  }, [isCameraOn]);
-
-  useEffect(() => {
-    if (localStream) {
-      localStream.getTracks().forEach((track) => {
-        track.enabled = isCameraOn;
-      });
-    }
-  }, [isCameraOn, localStream]);
-
-  // // 테스트용 로깅 코드
-  // useEffect(() => {
-  //   const interval = setInterval(() => {
-  //     setLogs((prev) => [
-  //       ...prev,
-  //       {
-  //         type: 'video',
-  //         category: '날카로운 도구',
-  //         detail: '칼',
-  //         time: new Date().toLocaleTimeString(),
-  //       },
-  //     ]);
-  //   }, 3000);
-  //   return () => clearInterval(interval);
-  // }, []);
-
+  // 마이크 on/off
+  useEffect(()=>{
+    if (!localStream) return;
+    localStream.getAudioTracks().forEach((t)=>(t.enabled = isMicOn));
+  }, [isMicOn, localStream]);
+  
   // 모바일환경인지 확인 (가로모드 특화)
   useEffect(() => {
     const MOBILE_MAX_WIDTH = 1024; // 모바일로 간주할 최대 폭
@@ -314,8 +321,7 @@ function Studio() {
       >
         <div ref={labelBarRef} className="flex w-full gap-x-6 items-center h-12 px-2">
           <div className="w-full text-center text-xl font-bold text-zinc-500">원본 화면</div>
-          <div className="w-full text-center text-xl font-bold text-zinc-500">송출 중인 화면</div>
-          <p onClick={() => setIsPresetOpen(true)}>프리셋모달</p>
+          <div className="w-full text-center text-xl font-bold text-zinc-500">송출될 화면</div>
         </div>
 
         {/* 영상 */}
@@ -385,7 +391,7 @@ function Studio() {
 
       {/* 푸터 */}
       <div ref={footerRef} className="fixed bottom-0 left-0 w-full z-40">
-        <StudioFooter
+        <StudioFooter logs={logs} enableLogExport={enableLogExport}
           youtubeConfig={youtubeConfig}
           setYoutubeConfig={setYoutubeConfig}
           setIsYouTubeSettingOpen={setIsYoutubeModalOpen}

@@ -10,12 +10,27 @@ import cameraOffIcon from '@/assets/icons/camera-off.svg';
 import micOnIcon from '@/assets/icons/mic-on.svg';
 import micOffIcon from '@/assets/icons/mic-off.svg';
 
-export default function StudioFooterSimple({
-  youtubeConfig,
-  setYoutubeConfig,
-  setIsYouTubeSettingOpen,
-}) {
-  const { isCameraOn, isMicOn, isLive, toggleCamera, toggleMic, toggleLive } = useBroadcastStore();
+import { Button } from '@/components/ui/button';
+
+export default function StudioFooter({ logs=[], enableLogExport = false }) {
+  // Zustand 상태
+  const {
+    isCameraOn,
+    isMicOn,
+    isLive,
+    isRecording,
+    toggleCamera,
+    toggleMic,
+    toggleLive,
+    toggleRecording,
+  } = useBroadcastStore();
+
+  // 방송 시간 측정
+  const liveTime = useRef(0);
+  const intervalRef = useRef(null);
+  const [, forceUpdate] = useState(0); // 시간 업데이트용 리렌더
+  const testKey = import.meta.env.VITE_TEST_KEY; // test용 stream key
+  const AI_BASE = import.meta.env.VITE_AI_BASE_URL;
   const sessionId = useWebrtcStore((s) => s.sessionId);
 
   const [pending, setPending] = useState(false);
@@ -84,22 +99,114 @@ export default function StudioFooterSimple({
       console.log('🛑 stop ok:', data);
       toggleLive();
     } catch (err) {
-      console.error('송출 종료 실패:', err?.response?.data || err?.message);
-      alert('송출 종료 실패');
-    } finally {
-      setPending(false);
+      console.error('송출 종료 실패:', err.response?.data || err.message);
     }
   };
 
-  const handleLiveToggle = async () => {
-    if (pending) return;
-    if (!isLive) await start();
-    else await stop();
+  const handleLiveToggle = () => {
+    if (!isLive) {
+      // 방송 시작
+      startStreaming(testKey);
+    } else {
+      // 방송 종료
+      stopStreaming();
+      if (enableLogExport && Array.isArray(logs) && logs.length >0) {
+        exportLogsTxt(logs);
+      }
+      clearLogs();
+    }
+
+    toggleLive();
   };
 
-  const selected = getSelectedStream();
-  const selectedLabel =
-    selected?.snippet?.title || selected?.name || (selected ? selected.id : '선택 안됨');
+  // 로그 초기화
+  const clearLogs = useWebrtcStore((s)=>s.clearLogs);
+
+  // txt 내보내기
+  function exportLogsTxt(logArray){
+    const ts = new Date().toISOString().replace(/[:.]/g, '-');
+
+        const header = [
+      '.                                 |￣￣￣￣￣￣|',
+      '(＼ ∧♛∧          .+° °*.    |    NIMF가    |',
+      '(ヾ( *･ω･)        °・  ꕥ      |   처리완료   |',
+      '`し(   つ つ━✩*  .+°       |＿＿＿＿＿＿|',
+      '(／しーＪ                                ||',
+      '',
+      '#-------------------- 저장한 로그 --------------------#',
+      `# 방송 날짜 : ${new Date().toISOString()}`,
+      `# 저장된 로그 개수 : ${logArray.length}`,
+      '#-------------------------------------------------------#',
+      '',
+    ].join('\n');
+
+        const body = logArray.map((l, i) => {
+      const idx = String(i + 1).padStart(3, '0');
+      const time = l?.time ?? '-';
+      const type = l?.type ?? '-';
+      const category = l?.category ?? '-';
+      const detail = l?.detail ? ` (${l.detail})` : '';
+      return `[${idx}] ${time} | ${type} | ${category}${detail}`;
+    }).join('\n');
+
+    const blob = new Blob([header, body, '\n'], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `studio_logs_${ts}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  useEffect(() => {
+    if (isLive) {
+      // 방송 시작 시 타이머 시작
+      intervalRef.current = setInterval(() => {
+        liveTime.current += 1;
+        forceUpdate((n) => n + 1);
+      }, 1000);
+    } else {
+      // 방송 종료 시 타이머 초기화
+      clearInterval(intervalRef.current);
+      liveTime.current = 0;
+      forceUpdate((n) => n + 1);
+    }
+
+    return () => clearInterval(intervalRef.current);
+  }, [isLive]);
+
+  useEffect(() => {
+    let audioStream;
+
+    if (isMicOn) {
+      navigator.mediaDevices
+        .getUserMedia({ audio: true })
+        .then((stream) => {
+          audioStream = stream;
+          // 실제 마이크 스트림이 필요하다면 저장해둘 수도 있음
+          // 예: remoteAudioRef.current.srcObject = stream;
+        })
+        .catch((err) => {
+          console.error('마이크 연결 실패:', err);
+        });
+    }
+
+    return () => {
+      if (audioStream) {
+        audioStream.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, [isMicOn]);
+
+  const formatTime = (seconds) => {
+    const h = String(Math.floor(seconds / 3600)).padStart(2, '0');
+    const m = String(Math.floor((seconds % 3600) / 60)).padStart(2, '0');
+    const s = String(seconds % 60).padStart(2, '0');
+    return `${h}:${m}:${s}`;
+  };
 
   return (
     <footer className="w-full bg-zinc-800 px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap justify-between items-center gap-3">

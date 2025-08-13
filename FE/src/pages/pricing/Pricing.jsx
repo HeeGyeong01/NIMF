@@ -1,9 +1,8 @@
+import { useState } from 'react';
 import clsx from 'clsx';
 import PricingCard from '@/pages/pricing/PricingCard';
-////////////////////////////////////////////////////////////////////
-//백 완성되면 활성화
-// import axios from "axios"
-///////////////////////////////////////////////////////////////////
+import axios from '@/lib/axios';
+
 import { useAuthStore } from '@/stores/authStore';
 import { useNavigate } from 'react-router-dom';
 import CheckIcon from '@/assets/icons/check.svg?react';
@@ -12,8 +11,10 @@ import XIcon from '@/assets/icons/x.svg?react';
 const iconStyle = 'w-4 h-4 mr-2';
 
 function Pricing() {
-  const { user, isLoggedIn } = useAuthStore();
   const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
+  const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
+  const [ selectedPlan, setSelectedPlan ] = useState(null);
 
   const updateUserPlan = async (newPlan) => {
     console.log('플랜 변경 시도:', newPlan);
@@ -23,41 +24,43 @@ function Pricing() {
       return;
     }
 
-    if (user.pricing === newPlan) {
-      return;
-    }
+    // 중복 클릭 방지
+    if (user.pricing === newPlan || selectedPlan) return;
 
+    // 롤백 대비
+    const prevUser = user; 
+    
     try {
-      // // 서버에 플랜 변경 요청 : 진짜 코드
-      // const response = await axios.put("/api/user/plan", {
-      //   user_email: user.email,
-      //   new_pricing: newPlan,
-      // })
+      setSelectedPlan(newPlan);
+      // 서버에 플랜 변경 요청
+      const response = await axios.put("/user/pricing", {
+        // user_email: user.email,
+        pricing: newPlan,
+      })
 
       // console.log("서버 응답:", response.data)
 
-      // if (response.data.success) {
-      //   alert(플랜이 ${newPlan}로 변경되었습니다.)
-      //   useAuthStore.setState({
-      //     user: {
-      //       ...user,
-      //       pricing: response.data.result.pricing,
-      //     },
-      //   })
-      // }
-
-      /////////////////////////////////////////////////////////////////
-
-      // 테스트용: 상태 업데이트
-      useAuthStore.setState((state) => ({
-        user: {
-          ...state.user,
-          pricing: newPlan,
-        },
-      }));
-      alert(`플랜이 ${newPlan}로 변경되었습니다.`);
+      if (response.data?.success) {
+        useAuthStore.setState({
+          user: {
+            ...user,
+            pricing: response.data.pricing,
+          },
+        })
+        alert(`플랜이 ${newPlan}로 변경되었습니다.`)
+        navigate('/studio')
+      } else {
+        // 실패 시 롤백
+        useAuthStore.setState({ user: prevUser });
+        alert(response.data?.message || '플랜 변경에 실패했습니다.');
+      }
     } catch (error) {
       console.error('에러 발생:', error);
+      // 오류 시 롤백
+      useAuthStore.setState({ user: prevUser });
+      alert('플랜 변경 중 오류가 발생했습니다.');
+    } finally {
+      setSelectedPlan(null);
     }
   };
 
@@ -66,10 +69,10 @@ function Pricing() {
       <div className="min-h-screen bg-zinc-900 flex flex-col items-center justify-center space-y-6">
         <p className="text-white text-lg">로그인 후 이용 가능한 페이지입니다.</p>
         <button
-          onClick={() => navigate('/')}
+          onClick={() => navigate('/login')}
           className="bg-white text-zinc-900 font-semibold py-2 px-6 rounded-lg hover:bg-gray-200 transition"
         >
-          Go to Home
+          로그인 하러가기
         </button>
       </div>
     );
