@@ -4,10 +4,10 @@ class FrameBuffer {
   constructor(ffmpegProcess, options = {}) {
       this.ffmpegProcess = ffmpegProcess;
       
-      // 버퍼 설정 (고정값)
+      // 버퍼 설정 (YouTube 최적화)
       this.frames = [];
-      this.maxSize = options.maxSize || 8;
-      this.minFrames = options.minFrames || 3;
+      this.maxSize = options.maxSize || 15;    // 기본값 증가 (8 → 15)
+      this.minFrames = options.minFrames || 8; // 기본값 증가 (3 → 8)
       this.isOutputting = false;
       this.outputTimer = null;
       this.ffmpegExited = false;
@@ -39,9 +39,9 @@ class FrameBuffer {
       }
   }
 
-  // ✅ 고정 25fps 출력 간격 계산
+  // YouTube 최적화된 30fps 출력 간격 계산
   getAdaptiveInterval() {
-    return 40;  // 25fps 고정 (40ms 간격)
+    return 33;  // 30fps 고정 (33ms 간격) - YouTube 권장
   }
   
   // 30fps 출력 시작
@@ -49,7 +49,7 @@ class FrameBuffer {
       if (this.isOutputting) return;
       
       this.isOutputting = true;
-      console.log(`🎬 [FrameBuffer] Starting 25fps output`);
+      console.log(`🎬 [FrameBuffer] Starting 30fps output (YouTube optimized)`);
       
       let expectedTime = Date.now();
 

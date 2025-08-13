@@ -18,10 +18,15 @@ const mongoose = require('mongoose');
 let connectionStatus = false;
 
 // MongoDB host 변수
-const hosts = process.env.MONGO_HOSTS;
+// const hosts = process.env.MONGO_HOSTS;
 
 // MongoDB 연결 URI
-const uri = `mongodb://${hosts}/${process.env.MONGO_DATABASE_NAME}?ssl=true&replicaSet=${process.env.MONGO_REPLICA}&authSource=admin&retryWrites=true&w=majority`;
+// const uri = `mongodb://${hosts}/${process.env.MONGO_DATABASE_NAME}?ssl=true&replicaSet=${process.env.MONGO_REPLICA}&authSource=admin&retryWrites=true&w=majority`;
+
+const MONGO_HOST = process.env.MONGO_HOST || 'localhost';
+const MONGO_PORT = process.env.MONGO_PORT || '27017';
+const MONGO_DATABASE_NAME = process.env.MONGO_DATABASE_NAME || 'your_app_database';
+const uri = `mongodb://${MONGO_HOST}:${MONGO_PORT}/${MONGO_DATABASE_NAME}`;
 
 
 // --- 데이터베이스 연결 ---
@@ -36,25 +41,32 @@ const uri = `mongodb://${hosts}/${process.env.MONGO_DATABASE_NAME}?ssl=true&repl
 const connectDB = async () => {
 
     // 싱글톤 - 생성되어 있다면 곧바로 반환
-    if(connectionStatus) return mongoose;
+    if (connectionStatus) return mongoose;
 
     // 싱글톤 - 생성되기 전이라면 생성 후 반환
-    try{
+    try {
         // 실제 MongoDB 연결
-        await mongoose.connect(uri, {
-            user: process.env.MONGO_USER,
-            pass: process.env.MONGO_PASS,
-            appName: process.env.MONGO_APP_NAME,
-        });
+        // await mongoose.connect('local', {
+        //     user: process.env.MONGO_USER,
+        //     pass: process.env.MONGO_PASS,
+        //     appName: process.env.MONGO_APP_NAME,
+        // });
+
+        // 로컬 MongoDB 연결 (인증 옵션 조건부 적용)
+        const connectOptions = {
+            appName: process.env.MONGO_APP_NAME || 'nimf',
+        };
+
+        await mongoose.connect(uri, connectOptions);
 
         // 연결됨으로 설정
         connectionStatus = true;
-        console.log("✅ MongoDB 연결 성공");
+        console.log(`✅ MongoDB 연결 성공: ${uri}`);
 
         // DB 연결 객체 반환
         return mongoose;
-        
-    }catch(error){
+
+    } catch (error) {
         console.error('❌ 연결 실패:', error);
         throw error;
     }

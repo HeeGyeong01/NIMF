@@ -12,7 +12,7 @@ import os
 # 현재 디렉토리를 Python 경로에 추가
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from fastapi import FastAPI, WebSocket, Depends
+from fastapi import FastAPI, WebSocket, Depends, HTTPException
 from contextlib import asynccontextmanager
 from server.dependencies import get_connection_manager
 from server.websocket_handler import handle_webrtc_message
@@ -162,7 +162,7 @@ async def start_stream(session_id: str, body: dict, manager = Depends(get_connec
         raise HTTPException(status_code=502, detail="Streaming server did not return offer")
 
     # WebRTC 클라이언트 생성 (AI 서버 -> Streaming 서버)
-    ice_servers = [RTCIceServer(urls=["stun:stun.l.google.com:19302"])]
+    ice_servers = config.get_ice_servers()
     pc = RTCPeerConnection(RTCConfiguration(iceServers=ice_servers))
 
     # Streaming 서버와의 WebRTC 상태 로깅

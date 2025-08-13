@@ -55,9 +55,9 @@ const handleSocketConnection = async (socket) => {
     
     try {
       turnToken = await client.tokens.create();
-      console.log('ICE Servers:', turnToken.iceServers);
+      console.log('TURN 서버 토큰 생성 완료');
     } catch (error) {
-      console.error('TURN 서버 토큰 생성 Error:', error);
+      console.error('TURN 서버 토큰 생성 실패');
       // TURN 서버 토큰 생성 실패 시에도 기본 STUN 서버 제공
       turnToken = {
         iceServers: [

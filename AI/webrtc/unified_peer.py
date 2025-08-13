@@ -18,6 +18,10 @@ from typing import Optional
 from unified_track import AudioEchoTrack, VideoEchoTrack, UnifiedMediaTrack
 import json
 
+# config import
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from config import config
+
 def create_unified_peer_connection(websocket, manager, session_id):
     """
     비디오와 오디오를 함께 처리하는 통합 WebRTC 피어 연결을 생성하고 설정합니다.
@@ -27,16 +31,7 @@ def create_unified_peer_connection(websocket, manager, session_id):
     @returns {RTCPeerConnection} 설정된 WebRTC 피어 연결 객체
     """
     # STUN/TURN 서버 설정 (NAT 트래버설용)
-    ice_servers = [
-        RTCIceServer(urls=["stun:stun.l.google.com:19302"]),
-        RTCIceServer(urls=["stun:stun1.l.google.com:19302"]),
-        # TURN 서버 추가 (필요시)
-        # RTCIceServer(
-        #     urls=["turn:your-turn-server.com:3478"],
-        #     username="username",
-        #     credential="password"
-        # )
-    ]
+    ice_servers = config.get_ice_servers()
     configuration = RTCConfiguration(iceServers=ice_servers)
     pc = RTCPeerConnection(configuration)
 

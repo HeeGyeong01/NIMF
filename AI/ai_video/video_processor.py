@@ -128,7 +128,7 @@ class VideoProcessor:
         self.max_track_id = -1  # 지금까지 본 가장 큰 track_id
         
         # 물체 감지 관련 컴포넌트
-        self.enable_object_detection = False
+        self.enable_object_detection = True
         self.object_detector = None
         self.detection_filter = DetectionFilter()
         self.visualizer = DetectionVisualizer()
@@ -499,7 +499,7 @@ class VideoEchoTrack(MediaStreamTrack):
         self.track = track
         self.video_processor = VideoProcessor()
         # 최신 프레임만 유지하는 버퍼 (지연 누적 방지)
-        self._processed_frame_queue: asyncio.Queue = asyncio.Queue(maxsize=1)
+        self._processed_frame_queue: asyncio.Queue = asyncio.Queue(maxsize=60)
         self._processing_task: Optional[asyncio.Task] = None
         self._closed: bool = False
         # 백그라운드 처리 루프 시작

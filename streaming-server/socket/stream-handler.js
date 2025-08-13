@@ -50,7 +50,7 @@ const handleStream = (sessionId, streamKey, platform) => {
 };
 
 function startFFmpegStreaming(sessionId, streamKey, width, height) {
-    const rtmpUrl = `rtmp://a.rtmp.youtube.com/live2/${streamKey}`;
+    const rtmpUrl = `rtmps://a.rtmp.youtube.com/live2/${streamKey}`;
 
     const ffmpegProcess = spawn('ffmpeg', [
         '-y',
@@ -59,7 +59,7 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
         '-pix_fmt', 'yuv420p',
         '-s', '1280x720',
         '-r', '30',
-        '-re',                    // ✅ 추가: 실시간 읽기 강제
+        '-re',                    // 실시간 읽기 강제
         '-i', 'pipe:3',
         
         // 오디오 입력  
@@ -68,22 +68,23 @@ function startFFmpegStreaming(sessionId, streamKey, width, height) {
         '-ac', '1',
         '-i', 'pipe:4',
         
-        // 인코딩 옵션
+        // 인코딩 옵션 - YouTube 최적화
         '-c:v', 'libx264',
-        '-preset', 'ultrafast',
+        '-preset', 'veryfast',    // ultrafast에서 veryfast로 변경하여 품질 개선
         '-tune', 'zerolatency',
         '-pix_fmt', 'yuv420p',
-        '-g', '60',               // GOP 크기를 다시 늘려보세요
-        '-keyint_min', '1',       // 최소 키프레임 간격 줄임
+        '-g', '30',               // GOP 크기를 30으로 줄여 지연 시간 감소
+        '-keyint_min', '30',      // 키프레임 간격을 30으로 설정
         '-sc_threshold', '0',
-        '-bufsize', '1000k',      // 버퍼 크기 조금 늘림
-        '-maxrate', '2500k',
-        '-b:v', '2000k',
-        '-vsync', 'cfr',          // ✅ 변경: Constant Frame Rate 사용
+        '-bufsize', '2000k',      // 버퍼 크기를 2배로 증가
+        '-maxrate', '3000k',      // 최대 비트레이트 증가
+        '-b:v', '2500k',          // 비디오 비트레이트 증가
+        '-vsync', 'vfr',          // Variable Frame Rate로 변경하여 유연성 증가
+        '-threads', '4',          // 멀티스레딩 활성화
         
         // 오디오
         '-c:a', 'aac', 
-        '-b:a', '128k', 
+        '-b:a', '160k',           // 오디오 비트레이트 증가
         '-ar', '48000',
         
         '-f', 'flv', 
@@ -100,10 +101,10 @@ function handleTracks(ffmpegProcess, videoTrack, audioTrack) {
     const videoSink = new RTCVideoSink(videoTrack);
     const audioSink = new RTCAudioSink(audioTrack);
 
-    // 프레임 버퍼 인스턴스 생성
+    // 프레임 버퍼 인스턴스 생성 - YouTube 최적화
     const frameBuffer = new FrameBuffer(ffmpegProcess, {
-        maxSize: 20,
-        minFrames: 10,
+        maxSize: 30,        // 버퍼 크기 증가 (20 → 30)
+        minFrames: 15,      // 최소 프레임 수 증가 (10 → 15)
     });
 
     // 모니터링 설정

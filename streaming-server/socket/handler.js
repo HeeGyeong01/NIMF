@@ -2,12 +2,31 @@
 const wrtc = require('wrtc');
 const { bindPeerEvents } = require('./bind-peer-events');
 
+// 환경 변수에서 Twilio 설정 가져오기
+const accountSid = process.env.ACCOUNT_SID;
+const authToken = process.env.AUTH_TOKEN;
 
 // ice servers
 const iceServers = [
     { urls: 'stun:stun.l.google.com:19302' },
     { urls: 'stun:stun1.l.google.com:19302' }
-]
+];
+
+// Twilio 설정이 있으면 TURN 서버 추가
+if (accountSid && authToken) {
+    iceServers.push(
+        {
+            urls: 'turn:global.turn.twilio.com:3478?transport=udp',
+            username: accountSid,
+            credential: authToken
+        },
+        {
+            urls: 'turn:global.turn.twilio.com:3478?transport=tcp',
+            username: accountSid,
+            credential: authToken
+        }
+    );
+}
 
 // 세션별로 PeerConnection 관리하기
 const socketToSession = new Map();      // socket.id -> sessionId

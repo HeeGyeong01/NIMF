@@ -101,14 +101,14 @@ async function connect() {
         // ICE 서버 설정 (에러 처리 추가)
         if (data.turnToken && data.turnToken.iceServers) {
             setIceServers(data.turnToken.iceServers);
-            log(`🔌 ICE 서버 설정 완료: ${data.turnToken.iceServers.length}개 서버`, 'info');
+            log(`ICE 서버 설정 완료`, 'info');
         } else {
             // 기본 STUN 서버 설정
             const defaultIceServers = [
                 { urls: 'stun:stun.l.google.com:19302' }
             ];
             setIceServers(defaultIceServers);
-            log(`⚠️ TURN 서버 없음, 기본 STUN 서버 사용`, 'warn');
+            log(`기본 STUN 서버 사용`, 'warn');
         }
         
         log(`🔌 세션 생성됨: ${data.sessionId}`, 'info');
@@ -151,9 +151,6 @@ function createPeer(target, stream) {
     log(`peer 생성 시작: ${target}`, 'info');
 
     const { iceServers } = useWebrtcStore.getState();
-    
-    // ICE 서버 정보 로깅
-    log(`🔧 ICE 서버 설정: ${JSON.stringify(iceServers)}`, 'info');
     
     try {
         const peer = new SimplePeer({ 
