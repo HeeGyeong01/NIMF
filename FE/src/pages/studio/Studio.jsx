@@ -90,6 +90,8 @@ function Studio() {
   
   // 카메라 관련 상태
   const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
+  // 마이크 관련 상태
+  const isMicOn = useBroadcastStore((state)=>state.isMicOn);
   
   // WebRTC 관련 상태들
   const {
@@ -213,41 +215,44 @@ function Studio() {
   }, []);
   
   // 카메라 상태 변경
-  useEffect(() => {
-    console.log('isCameraOn:', isCameraOn);
-    console.log('localStream:', localStream);
+  // useEffect(() => {
+  //   console.log('isCameraOn:', isCameraOn);
+  //   console.log('localStream:', localStream);
     
-    if (isCameraOn && localStream) {
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = localStream;
-      }
-    } else {
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = null;
-      }
-    }
+  //   if (isCameraOn && localStream) {
+  //     if (localVideoRef.current) {
+  //       localVideoRef.current.srcObject = localStream;
+  //     }
+  //   } else {
+  //     if (localVideoRef.current) {
+  //       localVideoRef.current.srcObject = null;
+  //     }
+  //   }
+  // }, [isCameraOn, localStream]);
+
+  // 로컬 비디오 요소에 localStream 연결
+  useEffect(()=>{
+    if (!localVideoRef.current) return;
+    localVideoRef.current.srcObject = localStream ?? null;
+  }, [localStream]);
+
+  // 원격 비디오 연결
+  useEffect(()=>{
+    if (!remoteVideoRef.current) return;
+    remoteVideoRef.current.srcObject = remoteStream ?? null;
+  }, [remoteStream]);
+
+  // 카메라 on/off
+  useEffect(()=>{
+    if (!localStream) return;
+    localStream.getVideoTracks().forEach((t)=>(t.enabled = isCameraOn));
   }, [isCameraOn, localStream]);
 
-  // 원격 스트림 연결
-  useEffect(() => {
-    if (isCameraOn && remoteStream && remoteVideoRef.current && !remoteVideoRef.current.srcObject) {
-      remoteVideoRef.current.srcObject = remoteStream;
-    }
-  }, [isCameraOn, remoteStream]);
-
-  useEffect(() => {
-    if (!isCameraOn && remoteVideoRef.current) {
-      remoteVideoRef.current.srcObject = null;
-    }
-  }, [isCameraOn]);
-
-  useEffect(() => {
-    if (localStream) {
-      localStream.getTracks().forEach((track) => {
-        track.enabled = isCameraOn;
-      });
-    }
-  }, [isCameraOn, localStream]);
+  // 마이크 on/off
+  useEffect(()=>{
+    if (!localStream) return;
+    localStream.getAudioTracks().forEach((t)=>(t.enabled = isMicOn));
+  }, [isMicOn, localStream]);
   
   // 모바일환경인지 확인 (가로모드 특화)
   useEffect(() => {
@@ -331,7 +336,7 @@ function Studio() {
         {/* 제목줄 */}
         <div ref={labelBarRef} className="flex w-full gap-x-6 items-center h-12 px-2">
           <div className="w-full text-center text-xl font-bold text-zinc-500">원본 화면</div>
-          <div className="w-full text-center text-xl font-bold text-zinc-500">송출 중인 화면</div>
+          <div className="w-full text-center text-xl font-bold text-zinc-500">송출될 화면</div>
           <p onClick={() => setIsPresetOpen(true)}>프리셋모달</p>
         </div>
 
