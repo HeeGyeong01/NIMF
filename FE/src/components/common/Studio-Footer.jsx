@@ -1,5 +1,5 @@
 // Studio-Footer.simple.jsx
-import { useRef, useState } from 'react';
+import { useRef, useState, useEffect } from 'react';
 import axios from 'axios';
 import { Button } from '@/components/ui/button';
 import { useBroadcastStore } from '@/stores/broadcastStore';
@@ -10,7 +10,6 @@ import cameraOffIcon from '@/assets/icons/camera-off.svg';
 import micOnIcon from '@/assets/icons/mic-on.svg';
 import micOffIcon from '@/assets/icons/mic-off.svg';
 
-import { Button } from '@/components/ui/button';
 
 export default function StudioFooter({ logs=[], enableLogExport = false }) {
   // Zustand 상태
@@ -23,18 +22,56 @@ export default function StudioFooter({ logs=[], enableLogExport = false }) {
     toggleMic,
     toggleLive,
     toggleRecording,
+    youtubeConfig,
+    setYoutubeConfig,
+    setIsYouTubeSettingOpen,
   } = useBroadcastStore();
 
   // 방송 시간 측정
-  const liveTime = useRef(0);
   const intervalRef = useRef(null);
   const [, forceUpdate] = useState(0); // 시간 업데이트용 리렌더
   const testKey = import.meta.env.VITE_TEST_KEY; // test용 stream key
   const AI_BASE = import.meta.env.VITE_AI_BASE_URL;
   const sessionId = useWebrtcStore((s) => s.sessionId);
-
+  
   const [pending, setPending] = useState(false);
   const liveTime = useRef(0);
+  // const liveTime = useRef(0);
+
+
+    // 송출 axios
+    const startStreaming = async (streamKey)=>{
+      try {
+        if (!sessionId) {
+          console.warn('세션 ID가 아직 없습니다. WebRTC 연결을 먼저 수립하세요.');
+          return;
+        }
+        const res = await axios.post(`${import.meta.env.VITE_AI_BASE_URL}/stream/start`, { 
+          streamKey,
+          sessionId,
+          platform: 'google', 
+        });
+        console.log(res.data);
+      } catch (err) {
+        console.error('송출 시작 실패:', err.response?.data || err.message);
+      }
+    };
+    
+    const handleStreamStart = () => {
+      startStreaming(testKey);
+    }
+  
+    const stopStreaming = async () => {
+      try {
+        if (!sessionId) return;
+        const res = await axios.post(`${import.meta.env.VITE_AI_BASE_URL}/stream/stop`, {
+          sessionId
+        });
+        console.log(res.data);  // 🛑 송출 종료됨
+      } catch (err) {
+        console.error('송출 종료 실패:', err.response?.data || err.message);
+      }
+    };
 
   // ⚠️ 스트리밍 서버 주소: 5002 등 송출 서버로!
   const STREAM_BASE = import.meta.env.VITE_STREAM_BASE_URL || 'http://localhost:5002';
@@ -208,6 +245,10 @@ export default function StudioFooter({ logs=[], enableLogExport = false }) {
     return `${h}:${m}:${s}`;
   };
 
+  const selected = getSelectedStream();
+  const selectedLabel =
+    selected?.snippet?.title || selected?.name || (selected ? selected.id : '선택 안됨');
+
   return (
     <footer className="w-full bg-zinc-800 px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap justify-between items-center gap-3">
       {/* 좌: 카메라 / 마이크 */}
@@ -249,6 +290,23 @@ export default function StudioFooter({ logs=[], enableLogExport = false }) {
 
       {/* 우: 선택 상태 / LIVE / 시작/종료 */}
       <div className="flex flex-wrap items-center sm:gap-5 min-w-[320px] justify-end">
+                {/* LIVE 상태 표시 */}
+                <div className="flex items-center gap-2 w-28">
+          <span
+            className={`${
+              isLive ? 'text-rose-500' : 'text-zinc-500'
+            } sm:text-base text-sm font-bold`}
+          >
+            LIVE
+          </span>
+          <span
+            className={`text-sm sm:text-base font-bold ${
+              isLive ? 'text-zinc-400' : 'text-zinc-500'
+            }`}
+          >
+            {formatTime(liveTime.current)}
+          </span>
+        </div>
         <div className="hidden sm:flex flex-col items-end mr-3">
           <span className="text-xs text-zinc-500">선택된 스트림</span>
           <button
