@@ -71,15 +71,26 @@ class StreamingServerManager:
                 elif signal['type'] == 'ice':
                     candidate = signal['candidate']
                     ice = RTCIceCandidate(
+                        # component=1,
+                        # foundation=candidate.get("foundation", "foundation"),
+                        # priority=candidate["priority"],
+                        # protocol=candidate["protocol"],
+                        # type=candidate["type"],
+                        # address=candidate["address"],
+                        # port=candidate["port"],
+                        # sdpMid=candidate["sdpMid"],
+                        # sdpMLineIndex=candidate["sdpMLineIndex"],
+
+
                         component=1,
                         foundation=candidate.get("foundation", "foundation"),
+                        ip=candidate["address"],  # 'address' -> 'ip'로 변경
+                        port=candidate["port"],
                         priority=candidate["priority"],
                         protocol=candidate["protocol"],
                         type=candidate["type"],
-                        address=candidate["address"],
-                        port=candidate["port"],
                         sdpMid=candidate["sdpMid"],
-                        sdpMLineIndex=candidate["sdpMLineIndex"],
+                        sdpMLineIndex=candidate["sdpMLineIndex"]
                     )
                     await pc.addIceCandidate(ice)
 
