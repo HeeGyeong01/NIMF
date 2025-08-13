@@ -21,7 +21,7 @@ export default function StudioFooterSimple({
   const [pending, setPending] = useState(false);
   const liveTime = useRef(0);
 
-  // ⚠️ 스트리밍 서버 주소: 5002 등 송출 서버로!
+  // ✅ 송출서버(5002) 루트. 절대 /api 붙이지 마세요.
   const STREAM_BASE = import.meta.env.VITE_STREAM_BASE_URL || 'http://localhost:5002';
 
   const getSelectedStream = () => {
@@ -35,9 +35,22 @@ export default function StudioFooterSimple({
   const maskKey = (k) =>
     typeof k === 'string' && k.length > 8 ? `${k.slice(0, 4)}…${k.slice(-4)}` : k;
 
+  // 409일 때만 짧게 재시도하는 helper
+  const tryStartOnce = async (payload) => {
+    try {
+      await axios.post(`${STREAM_BASE}/stream/start`, payload);
+      return { ok: true };
+    } catch (e) {
+      const status = e?.response?.status;
+      if (status === 409) return { ok: false, retry: true }; // 브릿지 미준비
+      const msg = e?.response?.data?.message || e?.response?.data || e?.message || 'unknown error';
+      return { ok: false, retry: false, msg };
+    }
+  };
+
   const start = async () => {
     if (!sessionId) {
-      alert('세션 ID가 없습니다. 먼저 WebRTC 연결(세션 생성)부터 해주세요.');
+      alert('세션 ID가 없습니다. 먼저 연결(세션 생성)부터 해주세요.');
       return;
     }
     const streamKey = extractStreamKey();
@@ -53,24 +66,23 @@ export default function StudioFooterSimple({
     }
 
     setPending(true);
-    try {
-      const payload = { sessionId, streamKey, platform: 'youtube' };
-      console.log('▶️ /stream/start', { ...payload, streamKey: maskKey(streamKey) });
-      const { data } = await axios.post(`${STREAM_BASE}/stream/start`, payload);
-      console.log('✅ start ok:', data);
-      toggleLive();
-    } catch (err) {
-      const status = err?.response?.status;
-      const msg =
-        err?.response?.data?.message || err?.response?.data || err?.message || 'unknown error';
+    const payload = { sessionId, streamKey, platform: 'youtube' };
+    console.log('▶️ /stream/start', { ...payload, streamKey: maskKey(streamKey) });
 
-      // 409 = 브릿지(트랙) 미준비 (웹RTC ontrack 전)
-      if (status === 409) {
-        alert('브릿지가 아직 준비되지 않았습니다. (트랙 수신 전) 잠시 후 다시 시도하세요.');
-      } else {
-        alert(`송출 시작 실패: ${msg}`);
+    try {
+      // 1차 시도
+      let r = await tryStartOnce(payload);
+      // 409면 짧게 재시도 (예: 최대 8회, 총 6~7초)
+      for (let i = 0; i < 8 && !r.ok && r.retry; i++) {
+        await new Promise((res) => setTimeout(res, 800));
+        r = await tryStartOnce(payload);
       }
-      console.error('❌ start fail:', status, msg);
+      if (!r.ok) {
+        alert(r.msg || '브릿지가 아직 준비되지 않았습니다. 잠시 후 다시 시도하세요.');
+        return;
+      }
+      console.log('✅ start ok');
+      toggleLive();
     } finally {
       setPending(false);
     }
@@ -80,8 +92,8 @@ export default function StudioFooterSimple({
     if (!sessionId) return;
     setPending(true);
     try {
-      const { data } = await axios.post(`${STREAM_BASE}/stream/stop`, { sessionId });
-      console.log('🛑 stop ok:', data);
+      await axios.post(`${STREAM_BASE}/stream/stop`, { sessionId });
+      console.log('🛑 stop ok');
       toggleLive();
     } catch (err) {
       console.error('송출 종료 실패:', err?.response?.data || err?.message);

@@ -1,6 +1,6 @@
 const bindPeerEvents = (peer, sessionId, socket) => {
   // handler.js에서 sessionToStream을 동적으로 가져오기 (순환 참조 해결)
-  const { sessionToStream } = require('./session-store');
+  const { sessionToStream } = require('./handler');
   console.log(`WebRTC 이벤트 바인딩 시작: ${sessionId}`);
 
   // ICE candidate 이벤트 (AI 서버 형태와 동일)
