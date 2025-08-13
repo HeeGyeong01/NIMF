@@ -1,151 +1,154 @@
-
 const wrtc = require('wrtc');
 const { bindPeerEvents } = require('./bind-peer-events');
+const { sessionToPeers, sessionToStream, ensureSession } = require('./session-store');
 
-
-// ice servers
+// ICE 서버
 const iceServers = [
-    { urls: 'stun:stun.l.google.com:19302' },
-    { urls: 'stun:stun1.l.google.com:19302' }
-]
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+];
 
-// 세션별로 PeerConnection 관리하기
-const socketToSession = new Map();      // socket.id -> sessionId
-const sessionToPeers = new Map();       // sessionId -> peer 객체
-const sessionToStream = new Map();      // sessionId -> stream 객체 (플랫폼, 스트림 키 등 스트리밍 정보)
-
+// 소켓 ↔ 세션 매핑
+const socketToSession = new Map(); // socket.id -> sessionId
 
 const handleSocketConnection = async (socket) => {
-    console.log(`웹소켓 연결 성공: ${socket.id}`);
+  console.log(`웹소켓 연결 성공: ${socket.id}`);
 
-    // 세션 아이디 전달받음
-    socket.on('set-session', (data) => {
-        console.log(`set-session 이벤트 수신: ${data.sessionId}`);
-        const { sessionId } = data;
-        socketToSession.set(socket.id, sessionId);
+  // 1) 세션 지정(클라가 signaling용 소켓 연결 시 호출)
+  socket.on('set-session', async (data = {}) => {
+    const { sessionId } = data;
+    if (!sessionId) {
+      console.warn('set-session: sessionId 없음');
+      return;
+    }
+    console.log(`set-session 이벤트 수신: ${sessionId}`);
+    socketToSession.set(socket.id, sessionId);
 
-        // 새로운 세션에 대한 WebRTC PeerConnection 생성
-        console.log(`WebRTC PeerConnection 생성 시작: ${sessionId}`);
-        
-        const peer = new wrtc.RTCPeerConnection({
-            iceServers: iceServers,
-            // 버퍼링 최소화 설정
-            sdpSemantics: 'unified-plan',
-            bundlePolicy: 'max-bundle',
-            rtcpMuxPolicy: 'require'
-        });
-        
-        console.log(`WebRTC PeerConnection 생성 완료: ${sessionId}`);
+    // 기존 Peer가 살아 있으면 재사용(중복 생성 방지)
+    const existingPeer = sessionToPeers.get(sessionId);
+    const stillAlive =
+      existingPeer &&
+      !['closed', 'failed'].includes(existingPeer.connectionState || '') &&
+      !['closed', 'failed'].includes(existingPeer.iceConnectionState || '');
 
-        // 세션별 Peer 저장
-        sessionToPeers.set(sessionId, peer);
-        
-        // 세션 스트림 정보 초기화
-        sessionToStream.set(sessionId, {
-            ffmpegProcess: null,
-            isStreaming: false,
-            isStreamReady: false,
-            videoTrack: null,
-            audioTrack: null,
-            mediaStream: null,
-            streamKey: null,
-            platform: null
-        });
+    if (stillAlive) {
+      console.log(`🔁 기존 Peer 존재 → 재사용: ${sessionId} (offer 재생성은 생략)`);
+      // 필요하다면 여기서 재협상 트리거 가능
+      return;
+    }
 
-        // peer 이벤트 바인딩
-        bindPeerEvents(peer, sessionId, socket);
-        
-        // 비디오/오디오 트랜시버 추가 (AI 서버에서 스트림을 받기 위해)
-        console.log(`트랜시버 추가: ${sessionId}`);
-        
-        // 비디오 트랜시버 - 지연 최소화 설정
-        const videoTransceiver = peer.addTransceiver('video', { 
-            direction: 'recvonly'
-        });
-        
-        // 오디오 트랜시버 - 지연 최소화 설정  
-        const audioTransceiver = peer.addTransceiver('audio', { 
-            direction: 'recvonly'
-        });
-        
-        // Offer 생성 및 전송 (비디오/오디오 포함)
-        peer.createOffer().then(offer => {
-            peer.setLocalDescription(offer);
-            console.log(`Offer 생성 및 전송 (video/audio 포함): ${sessionId}`);
-            console.log(`SDP: ${offer.sdp.substring(0, 200)}...`);
-            
-            socket.emit('webrtc-signal', {
-                sessionId,
-                signal: {
-                    type: 'offer',
-                    sdp: offer.sdp
-                }
-            });
-        }).catch(err => {
-            console.error(`Offer 생성 실패: ${sessionId}:`, err);
-        });
-    })
+    // 2) 새 Peer 생성
+    console.log(`WebRTC PeerConnection 생성 시작: ${sessionId}`);
+    const peer = new wrtc.RTCPeerConnection({
+      iceServers,
+      sdpSemantics: 'unified-plan',
+      bundlePolicy: 'max-bundle',
+      rtcpMuxPolicy: 'require',
+    });
+    console.log(`WebRTC PeerConnection 생성 완료: ${sessionId}`);
 
-    // WebRTC 시그널링 처리
-    socket.on('webrtc-signal', (data) => {
-        console.log(`webrtc-signal 이벤트 수신: ${JSON.stringify(data).substring(0,100)}...`);
+    // 세션/Peer 저장
+    sessionToPeers.set(sessionId, peer);
+    ensureSession(sessionId); // 스트림 엔트리 확보
 
-        // 세션 ID 가져오기
-        const sessionId = socketToSession.get(socket.id);
-        if(!sessionId){
-            console.log('세션 ID 없음');
-            return;
-        }
+    // 이벤트 바인딩
+    bindPeerEvents(peer, sessionId, socket);
 
-        // 해당 세션의 peer 객체 가져오기
-        const peer = sessionToPeers.get(sessionId);
-        if(!peer){
-            console.error('Peer 없음');
-            return;
-        }
+    // 3) 트랜시버 추가 (서버는 수신 전용)
+    console.log(`트랜시버 추가: ${sessionId}`);
+    peer.addTransceiver('video', { direction: 'recvonly' });
+    peer.addTransceiver('audio', { direction: 'recvonly' });
 
-        // 시그널 데이터 처리 (WebRTC Native)
-        console.log(`시그널 데이터 처리 중: ${sessionId}, 타입: ${data.signal?.type}`);
-        
-        if (data.signal.type === 'answer') {
-            const desc = new wrtc.RTCSessionDescription(data.signal);
-            peer.setRemoteDescription(desc);
-        } else if (data.signal.type === 'ice') {
-            const candidate = new wrtc.RTCIceCandidate(data.signal.candidate);
-            peer.addIceCandidate(candidate);
-        }
-    })
+    // 4) Offer 생성 → 클라로 전송
+    try {
+      const offer = await peer.createOffer();
+      await peer.setLocalDescription(offer);
+      console.log(`Offer 생성 및 전송(AV 포함): ${sessionId}`);
+      socket.emit('webrtc-signal', {
+        sessionId,
+        signal: { type: 'offer', sdp: offer.sdp },
+      });
+    } catch (err) {
+      console.error(`Offer 생성 실패(${sessionId}):`, err);
+    }
+  });
 
-    // 연결 해제 처리
-    socket.on('disconnect', () => {
-        // 세션 ID 가져오기
-        const sessionId = socketToSession.get(socket.id);
-        if(sessionId){
-            const peer = sessionToPeers.get(sessionId);
-            const streamInfo = sessionToStream.get(sessionId);
-            
-            // FFmpeg 프로세스 종료
-            if(streamInfo && streamInfo.ffmpegProcess){
-                streamInfo.ffmpegProcess.kill('SIGINT');
-            }
-            
-            // Peer 연결 종료
-            if(peer){
-                peer.close();
-                sessionToPeers.delete(sessionId);
-            }
-            
-            // 세션 정보 정리
-            sessionToStream.delete(sessionId);
-            socketToSession.delete(socket.id);
-            console.log(`세션 연결 종료: ${sessionId}`);
-        }
-        
-    })
-}
+  // 5) 클라 → 서버: 시그널 수신(answer/ice)
+  socket.on('webrtc-signal', (data = {}) => {
+    const sessionId = socketToSession.get(socket.id);
+    if (!sessionId) {
+      console.log('webrtc-signal: 세션 ID 없음');
+      return;
+    }
+    const peer = sessionToPeers.get(sessionId);
+    if (!peer) {
+      console.error('webrtc-signal: Peer 없음');
+      return;
+    }
+
+    const type = data.signal?.type;
+    console.log(`시그널 처리 중[${sessionId}] 타입=${type}`);
+
+    try {
+      if (type === 'answer') {
+        const desc = new wrtc.RTCSessionDescription(data.signal);
+        peer.setRemoteDescription(desc);
+      } else if (type === 'ice') {
+        const candidate = new wrtc.RTCIceCandidate(data.signal.candidate);
+        peer.addIceCandidate(candidate);
+      }
+    } catch (e) {
+      console.error(`시그널 처리 에러[${sessionId}]:`, e);
+    }
+  });
+
+  // 6) 소켓 연결 해제
+  socket.on('disconnect', () => {
+    const sessionId = socketToSession.get(socket.id);
+    if (!sessionId) return;
+
+    const peer = sessionToPeers.get(sessionId);
+    const streamInfo = sessionToStream.get(sessionId);
+
+    // 💡 소켓은 시그널링 용도일 뿐 → Peer가 살아 있으면 절대 정리하지 않음
+    const conn = (peer && (peer.connectionState || peer.iceConnectionState)) || 'unknown';
+    const shouldKeep =
+      peer &&
+      !['closed', 'failed'].includes(peer.connectionState || '') &&
+      !['closed', 'failed'].includes(peer.iceConnectionState || '');
+
+    if (shouldKeep) {
+      console.log(`소켓 종료되었지만 Peer는 살아있음(keep): ${sessionId}, state=${conn}`);
+      // 매핑만 제거
+      socketToSession.delete(socket.id);
+      return;
+    }
+
+    // 여기까지 왔다는 건 Peer가 없거나 이미 종료된 상태 → 세션 정리
+    console.log(`세션 정리 시작(소켓 종료 & Peer dead): ${sessionId}, state=${conn}`);
+
+    try {
+      if (peer) {
+        try {
+          peer.close();
+        } catch {}
+        sessionToPeers.delete(sessionId);
+      }
+      if (streamInfo?.ffmpegProcess) {
+        try {
+          streamInfo.ffmpegProcess.kill('SIGINT');
+        } catch {}
+      }
+      sessionToStream.delete(sessionId);
+    } finally {
+      socketToSession.delete(socket.id);
+      console.log(`세션 정리 완료: ${sessionId}`);
+    }
+  });
+};
 
 module.exports = {
-    handleSocketConnection,
-    sessionToPeers,
-    sessionToStream,
+  handleSocketConnection,
+  sessionToPeers,
+  sessionToStream,
 };
