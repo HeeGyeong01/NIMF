@@ -162,12 +162,12 @@ function Studio() {
   // WebRTC 초기화
   
   // preset 모달, 새로운 유저면 preset 모달 열기
-  // useEffect(() => {
-  //   if (isNewUser) {
-  //     setIsPresetOpen(true);
-  //     setIsNewUser(false);
-  //   }
-  // }, [isNewUser]);
+  useEffect(() => {
+    if (isNewUser) {
+      setIsPresetOpen(true);
+      setIsNewUser(false);
+    }
+  }, [isNewUser]);
 
   
 
@@ -337,7 +337,6 @@ function Studio() {
         <div ref={labelBarRef} className="flex w-full gap-x-6 items-center h-12 px-2">
           <div className="w-full text-center text-xl font-bold text-zinc-500">원본 화면</div>
           <div className="w-full text-center text-xl font-bold text-zinc-500">송출될 화면</div>
-          <p onClick={() => setIsPresetOpen(true)}>프리셋모달</p>
         </div>
 
       {/* 비디오 영역 */}
