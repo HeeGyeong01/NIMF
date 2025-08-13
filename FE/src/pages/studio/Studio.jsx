@@ -213,22 +213,6 @@ function Studio() {
       resetWebrtc();
     };
   }, []);
-  
-  // 카메라 상태 변경
-  // useEffect(() => {
-  //   console.log('isCameraOn:', isCameraOn);
-  //   console.log('localStream:', localStream);
-    
-  //   if (isCameraOn && localStream) {
-  //     if (localVideoRef.current) {
-  //       localVideoRef.current.srcObject = localStream;
-  //     }
-  //   } else {
-  //     if (localVideoRef.current) {
-  //       localVideoRef.current.srcObject = null;
-  //     }
-  //   }
-  // }, [isCameraOn, localStream]);
 
   // 로컬 비디오 요소에 localStream 연결
   useEffect(()=>{
