@@ -1,11 +1,15 @@
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import axios from '@/lib/axios'
+import { useWebrtcStore } from '@/stores/webrtcStore';
+
+
+
 
 // 프리셋을 실수로 수정 못 하도록 deepFreeze
 function deepFreeze(obj) {
   Object.getOwnPropertyNames(obj).forEach((prop) => {
-    const value = obj[prop];
+    const value = obj[ prop ];
     if (value && (typeof value === 'object' || typeof value === 'function') && !Object.isFrozen(value)) {
       deepFreeze(value);
     }
@@ -50,20 +54,20 @@ export const PRESETS = deepFreeze({
 
 // 객체 내에서 특정 key들(경로) 제외하는 함수 (현재는 금지어 제외 하나에만 씀)
 export function deepOmit(obj, paths = []) {
-  const result = typeof structuredClone === 'function' 
+  const result = typeof structuredClone === 'function'
     ? structuredClone(obj)
     : JSON.parse(JSON.stringify(obj));
 
   for (const path of paths) {
     const keys = path.split('.');
-    let temp = result; 
+    let temp = result;
 
     for (let i = 0; i < keys.length - 1; i++) {
-      if (!temp[keys[i]]) break;
-      temp = temp[keys[i]];
+      if (!temp[ keys[ i ] ]) break;
+      temp = temp[ keys[ i ] ];
     }
     if (temp && typeof temp === 'object') {
-      delete temp[keys[keys.length - 1]];
+      delete temp[ keys[ keys.length - 1 ] ];
     }
   }
   return result;
@@ -112,7 +116,7 @@ const useSettingStore = create(
             ...state.video,
             category: {
               ...state.video.category,
-              [key]: !state.video.category[key],
+              [ key ]: !state.video.category[ key ],
             },
           },
         })),
@@ -123,7 +127,7 @@ const useSettingStore = create(
             ...state.video,
             action: {
               ...state.video.action,
-              [key]: !state.video.action[key],
+              [ key ]: !state.video.action[ key ],
             },
           },
         })),
@@ -148,7 +152,7 @@ const useSettingStore = create(
               ...state.audio,
               category: {
                 ...state.audio.category,
-                [key]: !state.audio.category[key],
+                [ key ]: !state.audio.category[ key ],
               },
             },
           };
@@ -169,7 +173,7 @@ const useSettingStore = create(
         set((state) => {
           const current = state.audio.category.bannedWords || [];
           if (current.includes(word)) return state;
-          const updated = [...current, word];
+          const updated = [ ...current, word ];
           return {
             audio: {
               ...state.audio,
@@ -203,7 +207,7 @@ const useSettingStore = create(
             ...state.audio,
             action: {
               ...state.audio.action,
-              [key]: !state.audio.action[key],
+              [ key ]: !state.audio.action[ key ],
             },
           },
         })),
@@ -212,11 +216,11 @@ const useSettingStore = create(
       // Preset 변경 시 store 전체 Preset 세팅값으로 덮어쓰기 (금지어 제외)
       applyPresetSetting: (presetName) => {
         const audio = get().audio;
-        if (!presetName || !PRESETS?.[presetName]) return;
+        if (!presetName || !PRESETS?.[ presetName ]) return;
 
         const currentBannedWords = audio?.category?.bannedWords || [];
 
-        const presetWithoutBannedWords = deepOmit(PRESETS[presetName], [
+        const presetWithoutBannedWords = deepOmit(PRESETS[ presetName ], [
           'audio.category.bannedWords',
         ]);
 
@@ -237,13 +241,15 @@ const useSettingStore = create(
           audio: mergedSetting.audio,
         });
       },
-      
+
 
       // 현재 상태 저장(서버 PUT)
       saveSetting: async (data) => {
+        const { sessionId } = useWebrtcStore.getState();
         console.log('✅ 필터링 setting 저장:', data);
         try {
-          await axios.put('/user/setting', data);  // baseURL과 쿠키는 이미 적용됨!
+
+          await axios.put('/user/setting', { ...data, sessionId });  // baseURL과 쿠키는 이미 적용됨!
           console.log('✅ 필터링 setting 저장 성공');
         } catch (error) {
           console.error('❌ 필터링 setting 저장 실패:', error);

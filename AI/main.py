@@ -12,12 +12,16 @@ import os
 # 현재 디렉토리를 Python 경로에 추가
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
-from fastapi import FastAPI, WebSocket, Depends
+from fastapi import FastAPI, WebSocket, Depends, HTTPException
+from pydantic import BaseModel
 from contextlib import asynccontextmanager
 from server.dependencies import get_connection_manager
 from server.websocket_handler import handle_webrtc_message
+from session_state_manager import session_state_manager
 # 음성 테스트를 위해 비디오 프로세서 import 비활성화
 # from ai_video.video_processor import initialize_global_yolo_model, is_global_yolo_initialized
+
+
 
 # 비디오 처리 비활성화를 위한 더미 함수들
 def initialize_global_yolo_model():
@@ -31,7 +35,12 @@ import asyncio
 import httpx
 from aiortc import RTCPeerConnection, RTCSessionDescription, RTCConfiguration, RTCIceServer
 from aiortc.contrib.media import MediaRelay
-from typing import Optional
+from typing import Optional, Dict, Any
+import logging
+
+# 로깅 설정
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -57,6 +66,9 @@ async def lifespan(app: FastAPI):
     print("🛑 서버 종료 중...")
 
 app = FastAPI(title="FastAPI Unified Media Server", version="1.0.0", lifespan=lifespan)
+
+# FastAPI 상태로 등록
+app.state.session_manager = session_state_manager
 
 @app.on_event("startup")
 async def startup_event():
@@ -266,7 +278,73 @@ async def stop_stream(session_id: str, manager = Depends(get_connection_manager)
             await client.post(f"{config.STREAMING_SERVER_URL}/stream/stop", json={"sessionId": session_id})
         except Exception:
             pass
+
+    # 필요시 세션 정리 로직
+    app.state.session_manager.cleanup_expired_sessions()
+
     return {"status": "stopped"}
+
+# Pydantic 모델 정의
+class VideoFilter(BaseModel):
+    category: Dict[str, bool]
+    action: Dict[str, bool]
+
+class AudioFilter(BaseModel):
+    category: Dict[str, Any]
+    action: Dict[str, bool]
+
+class FilterRequest(BaseModel):
+    videoFilter: Optional[VideoFilter] = None
+    audioFilter: Optional[AudioFilter] = None
+
+class FilterResponse(BaseModel):
+    success: bool
+    message: str
+    session_id: str
+
+# 세션별 필터 설정 저장소 (실제 운영에서는 Redis나 DB 사용 권장)
+session_filters = {}
+
+
+@app.post("/sessions/{session_id}/filter")
+async def update_session_filters(session_id: str, filter_request: FilterRequest):
+    """
+    세션별 필터 설정을 업데이트합니다.
+    
+    Args:
+        session_id: 세션 식별자
+        filter_request: 비디오/오디오 필터 설정
+    
+    Returns:
+        FilterResponse: 업데이트 결과
+    """
+    try:
+        logger.info(f"세션 {session_id}의 필터 설정 업데이트 요청 받음")
+        
+        # 필터 설정 저장
+        session_state_manager.set_session_filter(session_id, filter_request)
+
+        
+        # 로그 출력
+        logger.info(f"세션 {session_id} 필터 설정:")
+        if filter_request.videoFilter:
+            logger.info(f"  비디오 필터: {filter_request.videoFilter.model_dump()}")
+        if filter_request.audioFilter:
+            logger.info(f"  오디오 필터: {filter_request.audioFilter.model_dump()}")
+        
+        return FilterResponse(
+            success=True,
+            message=f"세션 {session_id}의 필터 설정이 성공적으로 업데이트되었습니다.",
+            session_id=session_id,
+        )
+        
+    except Exception as e:
+        logger.error(f"세션 {session_id} 필터 설정 업데이트 실패: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"필터 설정 업데이트 실패: {str(e)}")
+
+
+
+
 
 if __name__ == "__main__":
     """
