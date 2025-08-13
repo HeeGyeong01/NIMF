@@ -1,16 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
+// Studio-Footer.simple.jsx
+import { useRef, useState } from 'react';
+import axios from 'axios';
+import { Button } from '@/components/ui/button';
 import { useBroadcastStore } from '@/stores/broadcastStore';
 import { useWebrtcStore } from '@/stores/webrtcStore';
-import axios from 'axios';
 
 import cameraOnIcon from '@/assets/icons/camera-on.svg';
 import cameraOffIcon from '@/assets/icons/camera-off.svg';
 import micOnIcon from '@/assets/icons/mic-on.svg';
 import micOffIcon from '@/assets/icons/mic-off.svg';
-
-import { Button } from '@/components/ui/button';
-
-export default function StudioFooter({ logs=[], enableLogExport = false }) {
+import { useEffect } from 'react';
+export default function StudioFooter({
+  youtubeConfig,
+  setYoutubeConfig,
+  setIsYouTubeSettingOpen,
+  logs = [],
+  enableLogExport = false,
+}) {
   // Zustand 상태
   const {
     isCameraOn,
@@ -29,73 +35,111 @@ export default function StudioFooter({ logs=[], enableLogExport = false }) {
   const [, forceUpdate] = useState(0); // 시간 업데이트용 리렌더
   const testKey = import.meta.env.VITE_TEST_KEY; // test용 stream key
   const AI_BASE = import.meta.env.VITE_AI_BASE_URL;
+
   const sessionId = useWebrtcStore((s) => s.sessionId);
 
-  // 디버깅: 환경변수 값 확인
-  console.log('🔍 환경변수 확인:', {
-    VITE_AI_BASE_URL: import.meta.env.VITE_AI_BASE_URL,
-    AI_BASE: AI_BASE,
-    VITE_TEST_KEY: import.meta.env.VITE_TEST_KEY
-  });
+  const [pending, setPending] = useState(false);
 
-  // 송출 axios
-  const startStreaming = async (streamKey)=>{
+  // ✅ 송출서버(5002) 루트. 절대 /api 붙이지 마세요.
+  const STREAM_BASE = import.meta.env.VITE_STREAM_BASE_URL || 'http://localhost:5002';
+
+  const getSelectedStream = () => {
+    const list = youtubeConfig?.streamList || [];
+    const id = youtubeConfig?.selectedStreamId;
+    if (!id) return null;
+    return list.find((s) => s.id === id) || null;
+  };
+  const extractStreamKey = () => getSelectedStream()?.cdn?.ingestionInfo?.streamName ?? null;
+
+  const maskKey = (k) =>
+    typeof k === 'string' && k.length > 8 ? `${k.slice(0, 4)}…${k.slice(-4)}` : k;
+
+  // 409일 때만 짧게 재시도하는 helper
+  const tryStartOnce = async (payload) => {
     try {
-      if (!sessionId) {
-        console.warn('세션 ID가 아직 없습니다. WebRTC 연결을 먼저 수립하세요.');
+      await axios.post(`${STREAM_BASE}/stream/start`, payload);
+      return { ok: true };
+    } catch (e) {
+      const status = e?.response?.status;
+      if (status === 409) return { ok: false, retry: true }; // 브릿지 미준비
+      const msg = e?.response?.data?.message || e?.response?.data || e?.message || 'unknown error';
+      return { ok: false, retry: false, msg };
+    }
+  };
+
+  const start = async () => {
+    if (!sessionId) {
+      alert('세션 ID가 없습니다. 먼저 연결(세션 생성)부터 해주세요.');
+      return;
+    }
+    const streamKey = extractStreamKey();
+    if (!streamKey) {
+      if (Array.isArray(youtubeConfig?.streamList) && youtubeConfig.streamList.length > 0) {
+        setYoutubeConfig?.((p) => ({ ...p, selectedStreamId: null }));
+        setIsYouTubeSettingOpen?.(true);
+        alert('방송 시작 전, 사용할 스트림을 선택하세요.');
+      } else {
+        alert('YouTube 스트림 목록을 먼저 불러오세요.');
+      }
+      return;
+    }
+
+    setPending(true);
+    const payload = { sessionId, streamKey, platform: 'youtube' };
+    console.log('▶️ /stream/start', { ...payload, streamKey: maskKey(streamKey) });
+
+    try {
+      // 1차 시도
+      let r = await tryStartOnce(payload);
+      // 409면 짧게 재시도 (예: 최대 8회, 총 6~7초)
+      for (let i = 0; i < 8 && !r.ok && r.retry; i++) {
+        await new Promise((res) => setTimeout(res, 800));
+        r = await tryStartOnce(payload);
+      }
+      if (!r.ok) {
+        alert(r.msg || '브릿지가 아직 준비되지 않았습니다. 잠시 후 다시 시도하세요.');
         return;
       }
-      const res = await axios.post(`${import.meta.env.VITE_AI_BASE_URL}/stream/start`, { 
-        streamKey,
-        sessionId,
-        platform: 'google', 
-      });
-      console.log(res.data);
-    } catch (err) {
-      console.error('송출 시작 실패:', err.response?.data || err.message);
+      console.log('✅ start ok');
+      toggleLive();
+    } finally {
+      setPending(false);
     }
   };
-  
-  const handleStreamStart = () => {
-    startStreaming(testKey);
-  }
 
-  const stopStreaming = async () => {
+  const stop = async () => {
+    if (!sessionId) return;
+    setPending(true);
     try {
-      if (!sessionId) return;
-      const res = await axios.post(`${import.meta.env.VITE_AI_BASE_URL}/stream/stop`, {
-        sessionId
-      });
-      console.log(res.data);  // 🛑 송출 종료됨
+      await axios.post(`${STREAM_BASE}/stream/stop`, { sessionId });
+      console.log('🛑 stop ok');
+      toggleLive();
     } catch (err) {
-      console.error('송출 종료 실패:', err.response?.data || err.message);
-    }
-  };
-
-  const handleLiveToggle = () => {
-    if (!isLive) {
-      // 방송 시작
-      startStreaming(testKey);
-    } else {
-      // 방송 종료
-      stopStreaming();
-      if (enableLogExport && Array.isArray(logs) && logs.length >0) {
+      console.error('송출 종료 실패:', err?.response?.data || err?.message);
+      // alert('송출 종료 실패');
+    } finally {
+      setPending(false);
+      if (enableLogExport && Array.isArray(logs) && logs.length > 0) {
         exportLogsTxt(logs);
       }
       clearLogs();
     }
+  };
 
-    toggleLive();
+  const handleLiveToggle = async () => {
+    if (pending) return;
+    if (!isLive) await start();
+    else await stop();
   };
 
   // 로그 초기화
-  const clearLogs = useWebrtcStore((s)=>s.clearLogs);
+  const clearLogs = useWebrtcStore((s) => s.clearLogs);
 
   // txt 내보내기
-  function exportLogsTxt(logArray){
+  function exportLogsTxt(logArray) {
     const ts = new Date().toISOString().replace(/[:.]/g, '-');
 
-        const header = [
+    const header = [
       '.                                 |￣￣￣￣￣￣|',
       '(＼ ∧♛∧          .+° °*.    |    NIMF가    |',
       '(ヾ( *･ω･)        °・  ꕥ      |   처리완료   |',
@@ -109,14 +153,16 @@ export default function StudioFooter({ logs=[], enableLogExport = false }) {
       '',
     ].join('\n');
 
-        const body = logArray.map((l, i) => {
-      const idx = String(i + 1).padStart(3, '0');
-      const time = l?.time ?? '-';
-      const type = l?.type ?? '-';
-      const category = l?.category ?? '-';
-      const detail = l?.detail ? ` (${l.detail})` : '';
-      return `[${idx}] ${time} | ${type} | ${category}${detail}`;
-    }).join('\n');
+    const body = logArray
+      .map((l, i) => {
+        const idx = String(i + 1).padStart(3, '0');
+        const time = l?.time ?? '-';
+        const type = l?.type ?? '-';
+        const category = l?.category ?? '-';
+        const detail = l?.detail ? ` (${l.detail})` : '';
+        return `[${idx}] ${time} | ${type} | ${category}${detail}`;
+      })
+      .join('\n');
 
     const blob = new Blob([header, body, '\n'], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -177,51 +223,51 @@ export default function StudioFooter({ logs=[], enableLogExport = false }) {
     return `${h}:${m}:${s}`;
   };
 
+  const selected = getSelectedStream();
+  const selectedLabel =
+    selected?.snippet?.title || selected?.name || (selected ? selected.id : '선택 안됨');
+
   return (
     <footer className="w-full bg-zinc-800 px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap justify-between items-center gap-3">
-      {/* 왼쪽: 카메라/마이크 */}
+      {/* 좌: 카메라 / 마이크 */}
       <div className="flex flex-wrap items-center gap-3 min-w-[200px]">
-        {/* 카메라 버튼 */}
         <Button
           variant={isCameraOn ? 'secondary' : 'outline'}
           size="sm"
           onClick={toggleCamera}
-          className={`p-5 rounded-full flex items-center gap-2 cursor-pointer ${
+          disabled={pending}
+          className={`p-5 rounded-full flex items-center gap-2 ${
             isCameraOn
               ? 'bg-zinc-700 hover:bg-zinc-600'
               : 'bg-zinc-800 hover:bg-zinc-900 border-zinc-500'
           }`}
         >
-          <img
-            src={isCameraOn ? cameraOnIcon : cameraOffIcon}
-            className="w-5 h-5"
-            alt="camera icon"
-          />
+          <img src={isCameraOn ? cameraOnIcon : cameraOffIcon} className="w-5 h-5" alt="camera" />
           <span className="text-zinc-400 text-sm sm:text-base font-semibold">
             {isCameraOn ? '카메라끄기' : '카메라켜기'}
           </span>
         </Button>
 
-        {/* 마이크 버튼 */}
         <Button
           variant={isMicOn ? 'secondary' : 'outline'}
           size="sm"
           onClick={toggleMic}
-          className={`p-5 rounded-full flex items-center gap-2 cursor-pointer ${
+          disabled={pending}
+          className={`p-5 rounded-full flex items-center gap-2 ${
             isMicOn
               ? 'bg-zinc-700 hover:bg-zinc-600'
               : 'bg-zinc-800 hover:bg-zinc-900 border-zinc-500'
           }`}
         >
-          <img src={isMicOn ? micOnIcon : micOffIcon} className="w-5 h-5" alt="mic icon" />
+          <img src={isMicOn ? micOnIcon : micOffIcon} className="w-5 h-5" alt="mic" />
           <span className="text-zinc-400 text-sm sm:text-base font-semibold">
             {isMicOn ? '마이크끄기' : '마이크켜기'}
           </span>
         </Button>
       </div>
 
-      {/* 오른쪽: LIVE / 녹화 */}
-      <div className="flex flex-wrap items-center sm:gap-5 min-w-[280px] justify-end">
+      {/* 우: 선택 상태 / LIVE / 시작/종료 */}
+      <div className="flex flex-wrap items-center sm:gap-5 min-w-[320px] justify-end">
         {/* LIVE 상태 표시 */}
         <div className="flex items-center gap-2 w-28">
           <span
@@ -239,32 +285,32 @@ export default function StudioFooter({ logs=[], enableLogExport = false }) {
             {formatTime(liveTime.current)}
           </span>
         </div>
-
-        {/* 방송 / 녹화 버튼 */}
-        <div className="flex items-center gap-2 flex-wrap">
+        S
+        <div className="hidden sm:flex flex-col items-end mr-3">
+          <span className="text-xs text-zinc-500">선택된 스트림</span>
+          <button
+            type="button"
+            className="text-xs text-emerald-300 underline text-right"
+            onClick={() => setIsYouTubeSettingOpen?.(true)}
+            title="스트림 선택/변경"
+          >
+            {selectedLabel}
+          </button>
+        </div>
+        <div className="flex items-center gap-2">
           <Button
             onClick={handleLiveToggle}
             variant="default"
+            disabled={!sessionId || pending}
             className={`px-7 py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
               isLive
                 ? 'bg-rose-500 text-white hover:bg-rose-600'
                 : 'bg-emerald-300 text-zinc-900 hover:bg-emerald-400'
             }`}
+            title={!sessionId ? '세션 없음 (먼저 연결)' : pending ? '처리 중...' : ''}
           >
-            {isLive ? '방송 종료' : '방송 시작'}
+            {pending ? '처리 중…' : isLive ? '방송 종료' : '방송 시작'}
           </Button>
-
-          {/* <Button
-            onClick={toggleRecording}
-            variant="default"
-            className={`px-5 py-3 sm:px-7 sm:py-5 rounded-xl flex items-center text-md sm:text-lg font-bold ${
-              isRecording
-                ? 'bg-zinc-600 text-white hover:bg-zinc-700'
-                : 'bg-neutral-50 hover:bg-neutral-200 text-zinc-900'
-            }`}
-          >
-            {isRecording ? '녹화 종료' : '녹화 시작'}
-          </Button> */}
         </div>
       </div>
     </footer>

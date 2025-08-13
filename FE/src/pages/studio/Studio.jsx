@@ -1,14 +1,14 @@
 // Studio.jsx
 // 메인 서비스 페이지
 // Author: Junghyun Park
-// Date: 2025-07-28
+// Update: 2025-08-08
 
 import React, { useRef, useEffect, useState, useLayoutEffect } from 'react';
 import { useBroadcastStore } from '@/stores/broadcastStore';
 import { useAuthStore } from '@/stores/authStore';
-
 import { useWebrtcStore } from '@/stores/webrtcStore';
 import { connect, disconnect } from '@/services/webrtc/webrtcService';
+
 import StudioVideoSettingModal from '@/pages/studio/StudioVideoSettingModal';
 import StudioVoiceSettingModal from '@/pages/studio/StudioVoiceSettingModal';
 import StudioLogModal from '@/pages/studio/StudioLogModal';
@@ -28,16 +28,12 @@ function useScrollDirection(throttleDelay = 200) {
   useEffect(() => {
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
-      if (currentScrollY > lastScrollY.current) {
-        setShowHeader(false);
-      } else {
-        setShowHeader(true);
-      }
+      setShowHeader(currentScrollY <= lastScrollY.current);
       lastScrollY.current = currentScrollY;
     };
 
     const throttledScroll = () => {
-      if (throttleTimeout.current === null) {
+      if (!throttleTimeout.current) {
         throttleTimeout.current = setTimeout(() => {
           handleScroll();
           throttleTimeout.current = null;
@@ -53,57 +49,50 @@ function useScrollDirection(throttleDelay = 200) {
 }
 
 function Studio() {
-
   //알림(로그) (on/off) 플래그
-  const videoAlert = useSettingStore((s)=>s.video?.action?.alert ?? false);
-  const audioAlert = useSettingStore((s)=>s.audio?.action?.alert ?? false);
+  const videoAlert = useSettingStore((s) => s.video?.action?.alert ?? false);
+  const audioAlert = useSettingStore((s) => s.audio?.action?.alert ?? false);
   const shouldShowLog = videoAlert || audioAlert;
 
   const localVideoRef = useRef(null); // 원본 화면
   const remoteVideoRef = useRef(null); // 미리보기 화면 (서버 통신으로 받은 화면)
-  
+
   // 원본 영상 로컬 저장용 변수
   const mediaRecorderRef = useRef(null);
   const recordedChunksRef = useRef([]);
-  const isRecording = useBroadcastStore((state) => state.isRecording);
-  
-  // 사이즈 확인용 변수
+
+  const isRecording = useBroadcastStore((s) => s.isRecording);
+
   const headerRef = useRef(null);
   const footerRef = useRef(null);
   const logSectionRef = useRef(null);
   const labelBarRef = useRef(null);
-  
+
   // 사이즈 확인용 변수
   const [headerHeight, setHeaderHeight] = useState(0);
   const [footerHeight, setFooterHeight] = useState(0);
   const [logSectionHeight, setLogSectionHeight] = useState(0);
   const [labelBarHeight, setLabelBarHeight] = useState(0);
-  
+
   // 로그 내보내기 ON/OFF
-  const videoLogging = useSettingStore((s)=>s.video?.action?.logging ?? false);
-  const audioLogging = useSettingStore((s)=>s.audio?.action?.logging ?? false);
+  const videoLogging = useSettingStore((s) => s.video?.action?.logging ?? false);
+  const audioLogging = useSettingStore((s) => s.audio?.action?.logging ?? false);
   const enableLogExport = videoLogging || audioLogging;
-  
+
   // 로그용
   const logs = useWebrtcStore((s) => s.logs);
   const lastLogKey = useWebrtcStore((s) => s.lastLogKey);
-  
+
   // 카메라 관련 상태
   const isCameraOn = useBroadcastStore((state) => state.isCameraOn);
   // 마이크 관련 상태
-  const isMicOn = useBroadcastStore((state)=>state.isMicOn);
-  
+  const isMicOn = useBroadcastStore((state) => state.isMicOn);
+
   // WebRTC 관련 상태들
-  const {
-    remoteStream,
-    localStream,
-  } = useWebrtcStore();
-  
+  const { remoteStream, localStream } = useWebrtcStore();
+
   // WebRTC 관련 액션들
-  const {
-    clearStreams,
-    reset: resetWebrtc,
-  } = useWebrtcStore();
+  const { clearStreams, reset: resetWebrtc } = useWebrtcStore();
 
   // 새 유저인지 확인
   const isNewUser = useAuthStore((s) => s.isNewUser);
@@ -124,7 +113,7 @@ function Studio() {
   const [isStreamingConfirmOpen, setIsStreamingConfirmOpen] = useState(false); // 두 번째 확인 모달
 
   // 로컬 저장 confirm 모달
-  const [saveConfirmModalOpen, setSaveConfirmModalOpen] = useState(false)
+  const [saveConfirmModalOpen, setSaveConfirmModalOpen] = useState(false);
   const [saveConfirmModalProps, setSaveConfirmModalProps] = useState({
     title: '원본 영상 저장',
     body: '방송이 종료된 후 원본 영상을 저장할까요?',
@@ -132,15 +121,9 @@ function Studio() {
     cancelText: '취소',
     onConfirm: () => {},
     onCancel: () => {},
-  })
+  });
 
-  const openSaveConfirmModal = ({
-    title,
-    body,
-    confirmText,
-    cancelText,
-    onConfirm,
-  }) => {
+  const openSaveConfirmModal = ({ title, body, confirmText, cancelText, onConfirm }) => {
     setSaveConfirmModalProps({
       title,
       body,
@@ -148,20 +131,27 @@ function Studio() {
       cancelText,
       onConfirm,
       onCancel: () => setSaveConfirmModalOpen(false),
-    })
-    setSaveConfirmModalOpen(true)
-  }
+    });
+    setSaveConfirmModalOpen(true);
+  };
+
+  // 유튜브 송출 관련 로컬 상태
+  const [youtubeConfig, setYoutubeConfig] = useState({
+    streamList: null,
+    selectedStreamId: null,
+    title: '',
+    description: '',
+    category: '',
+    isMadeForKids: false,
+    accessToken: '',
+  });
 
   // 헤더 스크롤하면 닫히도록
   const showHeader = useScrollDirection();
   // 모바일 환경인지 확인
   const [isMobileLandscape, setIsMobileLandscape] = useState(false);
 
-  // const videoAreaHeight = calc(100vh - ${headerHeight + footerHeight + logSectionHeight + labelBarHeight}px);
-  
-  // WebRTC 초기화
-  
-  // preset 모달, 새로운 유저면 preset 모달 열기
+  // Preset 모달 열기
   useEffect(() => {
     if (isNewUser) {
       setIsPresetOpen(true);
@@ -169,15 +159,11 @@ function Studio() {
     }
   }, [isNewUser]);
 
-  
-
-  // 헤더 높이 재기
   useLayoutEffect(() => {
     if (headerRef.current) setHeaderHeight(headerRef.current.offsetHeight);
     if (labelBarRef.current) setLabelBarHeight(labelBarRef.current.offsetHeight);
   }, []);
 
-  // 푸터 높이 재기
   useLayoutEffect(() => {
     const resizeFooter = new ResizeObserver(() => {
       if (footerRef.current) setFooterHeight(footerRef.current.offsetHeight);
@@ -186,7 +172,6 @@ function Studio() {
     return () => resizeFooter.disconnect();
   }, []);
 
-  // 로그 높이 재기
   useLayoutEffect(() => {
     const resizeLog = new ResizeObserver(() => {
       if (logSectionRef.current) setLogSectionHeight(logSectionRef.current.offsetHeight);
@@ -195,19 +180,28 @@ function Studio() {
     return () => resizeLog.disconnect();
   }, []);
 
-  // WebRTC 초기화
   useEffect(() => {
-    const initWebRTC = async () => {
+    // 1) sessionId 변경 로깅 (subscribeWithSelector 없이 수동 비교)
+    let prevSid = useWebrtcStore.getState().sessionId;
+    const unsub = useWebrtcStore.subscribe((state) => {
+      if (state.sessionId !== prevSid) {
+        prevSid = state.sessionId;
+        console.log('🪪 sessionId 업데이트:', state.sessionId);
+      }
+    });
+
+    // 2) WebRTC 연결 시작
+    (async () => {
       try {
         await connect();
       } catch (error) {
         console.error('WebRTC 연결 실패:', error);
       }
-    };
-    
-    initWebRTC();
-    
+    })();
+
+    // 3) 정리
     return () => {
+      unsub();
       disconnect();
       clearStreams();
       resetWebrtc();
@@ -215,33 +209,33 @@ function Studio() {
   }, []);
 
   // 로컬 비디오 요소에 localStream 연결
-  useEffect(()=>{
+  useEffect(() => {
     if (!localVideoRef.current) return;
     localVideoRef.current.srcObject = localStream ?? null;
   }, [localStream]);
 
   // 원격 비디오 연결
-  useEffect(()=>{
+  useEffect(() => {
     if (!remoteVideoRef.current) return;
     remoteVideoRef.current.srcObject = remoteStream ?? null;
   }, [remoteStream]);
 
   // 카메라 on/off
-  useEffect(()=>{
+  useEffect(() => {
     if (!localStream) return;
-    localStream.getVideoTracks().forEach((t)=>(t.enabled = isCameraOn));
+    localStream.getVideoTracks().forEach((t) => (t.enabled = isCameraOn));
   }, [isCameraOn, localStream]);
 
   // 마이크 on/off
-  useEffect(()=>{
+  useEffect(() => {
     if (!localStream) return;
-    localStream.getAudioTracks().forEach((t)=>(t.enabled = isMicOn));
+    localStream.getAudioTracks().forEach((t) => (t.enabled = isMicOn));
   }, [isMicOn, localStream]);
-  
+
   // 모바일환경인지 확인 (가로모드 특화)
   useEffect(() => {
-    const MOBILE_MAX_WIDTH = 1024;        // 모바일로 간주할 최대 폭
-    const LANDSCAPE_MAX_HEIGHT = 520;     // 가로모드에서의 최대 높이 (필요시 조정)
+    const MOBILE_MAX_WIDTH = 1024; // 모바일로 간주할 최대 폭
+    const LANDSCAPE_MAX_HEIGHT = 520; // 가로모드에서의 최대 높이 (필요시 조정)
 
     const checkOrientation = () => {
       const w = window.innerWidth;
@@ -265,21 +259,16 @@ function Studio() {
 
   useEffect(() => {
     if (!localStream) return;
-
     if (isRecording) {
-      // 🔴 녹화 시작
       const recorder = new MediaRecorder(localStream, {
         mimeType: 'video/webm;codecs=vp9,opus',
       });
-
       recordedChunksRef.current = [];
-
       recorder.ondataavailable = (e) => {
         if (e.data.size > 0) {
           recordedChunksRef.current.push(e.data);
         }
       };
-
       recorder.onstop = () => {
         const blob = new Blob(recordedChunksRef.current, { type: 'video/webm' });
         const url = URL.createObjectURL(blob);
@@ -289,19 +278,14 @@ function Studio() {
         a.click();
         URL.revokeObjectURL(url);
       };
-
       recorder.start();
       mediaRecorderRef.current = recorder;
-      console.log('📽️ 녹화 시작됨');
     } else {
-      // 🔴 녹화 종료
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
-        console.log('🛑 녹화 종료됨');
       }
     }
   }, [isRecording, localStream]);
-
 
   return (
     <div className="min-h-screen bg-zinc-900 text-white flex flex-col relative overflow-x-hidden overflow-y-auto">
@@ -312,85 +296,64 @@ function Studio() {
           showHeader ? 'translate-y-0' : '-translate-y-full'
         } bg-zinc-800`}
       >
-        <StudioHeader onOpenSettingModal={()=>setIsSettingOpen(true)}/>
+        <StudioHeader
+          onOpenSettingModal={() => setIsSettingOpen(true)}
+          youtubeConfig={youtubeConfig}
+          setYoutubeConfig={setYoutubeConfig}
+          setIsYouTubeSettingOpen={setIsYoutubeModalOpen}
+        />
       </div>
 
-      {/* 본문 전체 scroll 대상 */}
-      <div className="flex-1 flex flex-col" style={{ minHeight: `calc(100vh - ${footerHeight}px)` }}>
-        {/* 제목줄 */}
+      {/* 본문 */}
+      <div
+        className="flex-1 flex flex-col"
+        style={{ minHeight: `calc(100vh - ${footerHeight}px)` }}
+      >
         <div ref={labelBarRef} className="flex w-full gap-x-6 items-center h-12 px-2">
           <div className="w-full text-center text-xl font-bold text-zinc-500">원본 화면</div>
           <div className="w-full text-center text-xl font-bold text-zinc-500">송출될 화면</div>
         </div>
 
-      {/* 비디오 영역 */}
-      <div
-        className="flex w-full items-center justify-center gap-x-6 px-3">
-      {/* 로컬 비디오 */}
-      <div
-        className="w-full flex items-center justify-center"
-        style={
-          isMobileLandscape
-            ? undefined
-            : {
-                height: `calc(100vh - ${headerHeight + footerHeight + logSectionHeight + labelBarHeight}px)`,
+        {/* 영상 */}
+        <div className="flex w-full items-center justify-center gap-x-6 px-3">
+          {[localVideoRef, remoteVideoRef].map((ref, i) => (
+            <div
+              key={i}
+              className="w-full flex items-center justify-center"
+              style={
+                isMobileLandscape
+                  ? undefined
+                  : {
+                      height: `calc(100vh - ${
+                        headerHeight + footerHeight + logSectionHeight + labelBarHeight
+                      }px)`,
+                    }
               }
-        }
-      >
-        <div
-          style={{
-            aspectRatio: '16 / 9',
-            width: '100%',
-            maxHeight: '100%',
-            backgroundColor: 'black', // 영상 없을 때도 검은 화면 유지
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}
-        >
-          <video
-            ref={localVideoRef}
-            autoPlay
-            muted
-            playsInline
-            className="w-full h-full object-contain"
-          />
+            >
+              <div
+                style={{
+                  aspectRatio: '16 / 9',
+                  width: '100%',
+                  maxHeight: '100%',
+                  backgroundColor: 'black',
+                  display: 'flex',
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                <video
+                  ref={ref}
+                  autoPlay
+                  muted={ref === localVideoRef}
+                  playsInline
+                  className="w-full h-full object-contain"
+                />
+              </div>
+            </div>
+          ))}
         </div>
-      </div>
 
-      {/* 원격 비디오 */}
-      <div
-        className="w-full flex items-center justify-center"
-        style={
-          isMobileLandscape
-            ? undefined
-            : {
-                height: `calc(100vh - ${headerHeight + footerHeight + logSectionHeight + labelBarHeight}px)`,
-              }
-        }
-      >
-        <div
-          style={{
-            aspectRatio: '16 / 9',
-            width: '100%',
-            maxHeight: '100%',
-            backgroundColor: 'black', // 영상 없을 때도 검은 화면 유지
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-          }}
-        >
-          <video
-            ref={remoteVideoRef}
-            autoPlay
-            playsInline
-            className="w-full h-full object-contain bg-black"
-          />
-        </div>
-      </div>
-      </div>
-
-        {/* 설정/로그 섹션 */}
+        {/* 설정 및 로그 */}
         <div
           ref={logSectionRef}
           className={`mt-4 px-3 py-3 bg-zinc-900 z-40 w-full ${
@@ -407,9 +370,10 @@ function Studio() {
                 <StudioVoiceSettingModal />
               </div>
             </div>
-            {shouldShowLog && (<div className="w-full">
-              <StudioLogModal logs={logs} lastLogKey={lastLogKey}/>
-            </div>
+            {shouldShowLog && (
+              <div className="w-full">
+                <StudioLogModal logs={logs} lastLogKey={lastLogKey} />
+              </div>
             )}
           </div>
         </div>
@@ -417,44 +381,42 @@ function Studio() {
 
       {/* 푸터 */}
       <div ref={footerRef} className="fixed bottom-0 left-0 w-full z-40">
-        <StudioFooter logs={logs} enableLogExport={enableLogExport}/>
+        <StudioFooter
+          youtubeConfig={youtubeConfig}
+          setYoutubeConfig={setYoutubeConfig}
+          setIsYouTubeSettingOpen={setIsYoutubeModalOpen}
+          logs={logs}
+          enableLogExport={enableLogExport}
+        />
       </div>
 
-      {/* Preset  모달 */}
+      {/* 모달들 */}
       <PresetModal
         isOpen={isPresetOpen}
-        onClose={handlePresetClose}
+        onClose={() => setIsPresetOpen(false)}
         name={user?.first_name || '방송인'}
       />
-
-      {/* Filtering Setting  모달 */}
       <FilteringSettingModal
-        isOpen={ isSettingOpen }
-        onClose={handleSettingClose}
+        isOpen={isSettingOpen}
+        onClose={() => setIsSettingOpen(false)}
         name={user?.first_name || '방송인'}
       />
-      
-      {/* Youtube Setting 모달 */}
       <YouTubeSettingModal
         isOpen={isYoutubeModalOpen}
         onClose={() => setIsYoutubeModalOpen(false)}
+        youtubeConfig={youtubeConfig}
+        setYoutubeConfig={setYoutubeConfig}
+        streamList={youtubeConfig?.streamList ?? []}
         onConfirm={() => {
-          if (isReadyToStream) {
-            setIsYoutubeModalOpen(false);
-            setIsStreamingConfirmOpen(true);
-          } else {
-            setIsYoutubeModalOpen(false);
-          }
+          setIsYoutubeModalOpen(false);
+          setIsStreamingConfirmOpen(true); // 송출 확인 단계로 넘어감
         }}
       />
-
-      {/* 녹화 confirm 모달 */}
       <ConfirmModal
-        isOpen = {saveConfirmModalOpen}
-        onClose={()=>setSaveConfirmModalOpen(false)}
+        isOpen={saveConfirmModalOpen}
+        onClose={() => setSaveConfirmModalOpen(false)}
         {...saveConfirmModalProps}
       />
-
     </div>
   );
 }

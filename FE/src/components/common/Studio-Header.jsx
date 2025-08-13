@@ -5,19 +5,13 @@ import YouTubeLogo from '@/assets/logos/YouTube_logo.svg';
 import TwitchLogo from '@/assets/logos/Twitch_logo.svg';
 import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
 import nimfIcon from '@/assets/icons/nimf.svg';
-import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
-import YouTubeSettingModal from '@/modals/YoutubeSettingModal';
 
-export default function StudioHeader({ onOpenSettingModal }) {
+export default function StudioHeader({ onOpenSettingModal, youtubeConfig, setYoutubeConfig }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const { user } = useAuthStore();
 
-  // 필터링 설정 모달 열림 여부 상태
-  const [isFilteringSettingOpen, setIsFilteringSettingOpen] = useState(false);
-  const [isYouTubeSettingOpen, setIsYouTubeSettingOpen] = useState(false);
-  const [streamList, setStreamList] = useState([]);
-
+  // 유튜브 로그인 및 streamList 가져오기
   const handleOpenYouTubeModal = () => {
     const width = 500;
     const height = 600;
@@ -41,9 +35,11 @@ export default function StudioHeader({ onOpenSettingModal }) {
       const { type, data } = event.data;
 
       if (type === 'YOUTUBE_STREAM_LIST') {
-        setStreamList(data); // 받아온 스트림 리스트 저장
+        setYoutubeConfig((prev) => ({
+          ...prev,
+          streamList: Array.isArray(data) ? data : [], // ✅ null→[] 또는 목록
+        }));
         console.log('받은 스트림 리스트:', data);
-        setIsYouTubeSettingOpen(true); // 모달 열기
         window.removeEventListener('message', handleMessage);
         popup.close();
       }
@@ -87,7 +83,7 @@ export default function StudioHeader({ onOpenSettingModal }) {
               src={YouTubeLogo}
               alt="YouTube"
               className="h-10 hover:underline cursor-pointer"
-              onClick={handleOpenYouTubeModal} //  클릭 시 API 호출 + 모달 열기
+              onClick={handleOpenYouTubeModal}
             />
             <img
               src={TwitchLogo}
@@ -116,7 +112,7 @@ export default function StudioHeader({ onOpenSettingModal }) {
 
         {/* 필터링 설정 버튼 */}
         <div
-          onClick={onOpenSettingModal} //모달 열기
+          onClick={onOpenSettingModal}
           className="px-4 py-2 rounded-full outline outline-1 outline-offset-[-1px] outline-zinc-400 flex items-center gap-2.5 cursor-pointer"
         >
           <div className="text-base font-semibold">필터링 설정</div>
@@ -170,23 +166,6 @@ export default function StudioHeader({ onOpenSettingModal }) {
             <span>CHZZK</span>
           </div>
         </div>
-      )}
-
-      {/* 필터링 설정 모달 */}
-      {/* {isFilteringSettingOpen && (
-        <FilteringSettingModal
-          isOpen={isFilteringSettingOpen}
-          onClose={() => setIsFilteringSettingOpen(false)}
-        />
-      )} */}
-
-      {/* 유튜브 설정 모달 */}
-      {isYouTubeSettingOpen && (
-        <YouTubeSettingModal
-          isOpen={isYouTubeSettingOpen}
-          onClose={() => setIsYouTubeSettingOpen(false)}
-          streamList={streamList}
-        />
       )}
     </div>
   );
