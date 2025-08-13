@@ -1,4 +1,4 @@
-// Studio-Footer.simple.jsx
+// Studio-Footer.jsx
 import { useRef, useState } from 'react';
 import axios from 'axios';
 import { Button } from '@/components/ui/button';
@@ -16,6 +16,9 @@ export default function StudioFooter({
   setIsYouTubeSettingOpen,
   logs = [],
   enableLogExport = false,
+  openSaveConfirmModal,
+  recordDecision = null,
+  clearRecordDecision,
 }) {
   // Zustand 상태
   const {
@@ -114,6 +117,7 @@ export default function StudioFooter({
       await axios.post(`${STREAM_BASE}/stream/stop`, { sessionId });
       console.log('🛑 stop ok');
       toggleLive();
+      if (isRecording) toggleRecording();
     } catch (err) {
       console.error('송출 종료 실패:', err?.response?.data || err?.message);
       // alert('송출 종료 실패');
@@ -128,9 +132,29 @@ export default function StudioFooter({
 
   const handleLiveToggle = async () => {
     if (pending) return;
-    if (!isLive) await start();
-    else await stop();
+    if(!isLive) {
+      openSaveConfirmModal?.();
+    } else {
+      await stop();
+    }
   };
+
+  // ✅ 부모가 결정(true/false) 내려주면 여기서 실제로 송출/녹화를 처리
+  useEffect(() => {
+    if (recordDecision === null) return; // 아직 결정 없음
+    (async () => {
+      try {
+        // 녹화 여부 반영
+        if (recordDecision && !isRecording) toggleRecording();
+        if (!recordDecision && isRecording) toggleRecording(); // 보수적: 시작 전에 꺼두기
+        await start(); // 송출 공통
+      } finally {
+        // 한 번 처리했으면 플래그 리셋하여 재트리거 방지
+        clearRecordDecision?.();
+      }
+    })();
+  }, [recordDecision]);
+
 
   // 로그 초기화
   const clearLogs = useWebrtcStore((s) => s.clearLogs);
@@ -285,7 +309,7 @@ export default function StudioFooter({
             {formatTime(liveTime.current)}
           </span>
         </div>
-        S
+        
         <div className="hidden sm:flex flex-col items-end mr-3">
           <span className="text-xs text-zinc-500">선택된 스트림</span>
           <button
