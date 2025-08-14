@@ -197,6 +197,7 @@ pipeline {
                             -e AI_BASE_URL="ws://ai-server:8000/ws" \\
                             -e ACCOUNT_SID="\$ACCOUNT_SID" \\
                             -e AUTH_TOKEN="\$AUTH_TOKEN" \\
+                            -e YOUTUBE_REDIRECT_URI="http://backend:3000/auth/youtube/callback" \\
                             ${BE_IMAGE}:${DOCKER_TAG}
                         
                         # 프론트엔드 컨테이너 시작
