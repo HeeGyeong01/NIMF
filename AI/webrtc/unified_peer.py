@@ -63,7 +63,7 @@ def create_unified_peer_connection(websocket, manager, session_id):
         
         if track.kind == "audio":
             # print("🎧 오디오 트랙 수신: ", track)
-            echo_track = AudioProcessor(track)
+            echo_track = AudioProcessor(track, session_id)
 
             # 음성 인식 시작
             echo_track.start_speech_recognition()

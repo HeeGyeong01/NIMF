@@ -17,7 +17,8 @@ const formatMessage = (type, category, detail) => {
   } else {
     return (
       <>
-        <span className="font-semibold">{category}</span>
+        <span className="font-semibold">{category} </span>
+        {detail && <span className="text-zinc-400"> ({detail})</span>}
         <span> 이 감지되었습니다.</span>
       </>
     );
