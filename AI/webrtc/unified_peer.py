@@ -104,30 +104,17 @@ def create_unified_peer_connection(websocket, manager, session_id):
             
         elif track.kind == "video":
             print("📹 비디오 트랙 수신: ", track)
+            echo_track = VideoEchoTrack(track)
+            # echo_track = track
+            pc.addTrack(echo_track)
 
-            # 수신된 트랙을 처리 완료한 트랙 (현재는 그대로)
-            track_processed = VideoEchoTrack(track)
-
-            # 클라이언트와 스트리밍 서버의 트랙 분리
-            client_track = relay.subscribe(track_processed)
-            streaming_track = relay.subscribe(track_processed)
-            
             # 트랙 저장 -> 스트리밍 서버에도 추가하기
-            manager.added_tracks[session_id]['video'] = streaming_track
-
-            # 방법 3: 첫 연결 시에 만든 video 트랜시버 가져와서 replace 하기
-            video_transceiver = next(
-                (t for t in pc.getTransceivers() if t.kind == "video"), None
-            )
-
-            if video_transceiver:
-                video_transceiver.sender.replaceTrack(client_track)
-                print("🎤 비디오 트랙을 트랜시버에 설정 완료")
+            manager.added_tracks[session_id]['video'] = echo_track
             
             # source_tracks에도 저장 (main.py에서 사용)
             if session_id not in manager.source_tracks:
                 manager.source_tracks[session_id] = {}
-            manager.source_tracks[session_id]['video'] = client_track
+            manager.source_tracks[session_id]['video'] = echo_track
             
         else:
             print(f"🚨 알 수 없는 트랙 타입: {track.kind}")
