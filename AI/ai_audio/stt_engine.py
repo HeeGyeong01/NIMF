@@ -170,10 +170,10 @@ class StreamingSpeechRecognizer:
             # CPU 사용
             self.model = WhisperModel(
                 self.model_size,
-                # device="cpu",
-                device="cuda",
+                device="cpu",
+                # device="cuda",
                 compute_type="int8",  # CPU 최적화
-                # cpu_threads=4,
+                cpu_threads=4,
                 download_root="./models"
             )                
             print(f"✅ Whisper {self.model_size} 모델 로딩 완료!")

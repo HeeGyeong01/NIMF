@@ -1,6 +1,7 @@
 pipeline {
     agent any
-    
+    options { skipDefaultCheckout(true) }
+
     environment {        
         // Git 관련
         GIT_REPO = credentials('gitlab-repo-url')
@@ -50,7 +51,57 @@ pipeline {
         VITE_TEST_KEY = credentials('VITE_TEST_KEY')
     }
     
-    stages {       
+    stages {
+        stage('Checkout') {
+            steps {
+                // Git LFS를 포함한 코드 체크아웃
+                checkout([
+                    $class: 'GitSCM',
+                    branches: [[name: "${GIT_BRANCH}"]],
+                    doGenerateSubmoduleConfigurations: false,
+                    extensions: [
+                        [$class: 'GitLFSPull'],
+                        [$class: 'CleanBeforeCheckout'],
+                        [$class: 'CleanCheckout']
+                    ],
+                    submoduleCfg: [],
+                    userRemoteConfigs: [[
+                        credentialsId: 'gitlab_token_username_with_password',
+                        url: "${GIT_REPO}"
+                    ]]
+                ])
+                
+                // Git LFS 초기화 및 파일 pull
+                sh '''
+                    # Git LFS 설치 시도 (오류 무시하고 계속 진행)
+                    echo "Git LFS 설치 시도..."
+                    git lfs install --skip-smudge 2>/dev/null || echo "LFS install 실패, 계속 진행..."
+                    
+                    # LFS 파일 pull 시도
+                    echo "Git LFS pull 시도..."
+                    git lfs pull 2>/dev/null || echo "LFS pull 실패, 계속 진행..."
+                    
+                    # LFS 파일 확인
+                    echo "=== LFS 파일 목록 ==="
+                    git lfs ls-files 2>/dev/null | head -20 || echo "LFS 파일 목록 조회 실패"
+                    
+                    # 전체 파일 크기 확인
+                    echo "=== 전체 파일 크기 확인 ==="
+                    du -sh .
+                    
+                    # AI 모델 파일들이 있는지 확인
+                    echo "=== AI 모델 파일 확인 ==="
+                    find . -name "*.onnx" -o -name "*.pt" -o -name "*.pth" 2>/dev/null | head -10 || echo "AI 모델 파일을 찾을 수 없습니다"
+                    
+                    # 디렉토리 구조 확인
+                    echo "=== 디렉토리 구조 확인 ==="
+                    ls -la
+                    echo "=== AI 디렉토리 확인 ==="
+                    ls -la AI/ 2>/dev/null || echo "AI 디렉토리가 없습니다"
+                '''
+            }
+        }
+        
         stage('Build Backend') {
             steps {
                 dir('BE') {
@@ -146,6 +197,7 @@ pipeline {
                             -e AI_BASE_URL="ws://ai-server:8000/ws" \\
                             -e ACCOUNT_SID="\$ACCOUNT_SID" \\
                             -e AUTH_TOKEN="\$AUTH_TOKEN" \\
+                            -e YOUTUBE_REDIRECT_URI="https://www.nimf.shop/api/auth/youtube/callback" \\
                             ${BE_IMAGE}:${DOCKER_TAG}
                         
                         # 프론트엔드 컨테이너 시작
@@ -190,6 +242,7 @@ pipeline {
             }
         }
     }
+    
     post {
         always {
             // 워크스페이스 정리 (디스크 공간 절약)

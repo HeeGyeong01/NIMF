@@ -23,8 +23,7 @@ from session_state_manager import session_state_manager
 
 
 
-
-
+# 비디오 처리 비활성화를 위한 더미 함수들
 from config import config
 import json
 import asyncio

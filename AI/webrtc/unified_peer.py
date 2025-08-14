@@ -12,12 +12,14 @@ import os
 # 현재 디렉토리를 Python 경로에 추가
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+import asyncio
 from aiortc import RTCPeerConnection, RTCIceServer, RTCConfiguration
-# 음성 테스트를 위해 비디오 관련 import 비활성화
-from unified_track import UnifiedMediaTrack
+from aiortc.contrib.media import MediaRelay
+from unified_track import UnifiedMediaTrack, VideoEchoTrack
 from ai_audio.audio_processor import AudioProcessor
-from unified_track import VideoEchoTrack
-import json
+from webrtc.audio_processor import AudioEchoTrack
+
+
 from aiortc.contrib.media import MediaRelay
 
 def create_unified_peer_connection(websocket, manager, session_id):
@@ -42,19 +44,20 @@ def create_unified_peer_connection(websocket, manager, session_id):
 
     # 사전 트랜시버 추가로 초기 SDP 방향성 안정화 (브라우저 offer의 sendrecv 대응)
     try:
-        pc.addTransceiver("audio", direction="recvonly")
+        pc.addTransceiver("audio", direction="sendrecv")
     except Exception as e:
         print(f"transceiver(audio) 추가 실패: {e}")
     try:
-        pc.addTransceiver("video", direction="recvonly")
+        pc.addTransceiver("video", direction="sendrecv")
     except Exception as e:
         print(f"transceiver(video) 추가 실패: {e}")
 
     # 통합 미디어 트랙 처리기 생성
     unified_processor = UnifiedMediaTrack()
-
+    
+    # MediaRelay 생성 (안정적인 미디어 전송을 위해)
     relay = MediaRelay()
-
+    
     @pc.on("track")
     def on_track(track):
         """
@@ -147,5 +150,11 @@ def create_unified_peer_connection(websocket, manager, session_id):
             print("❌ WebRTC 연결 실패 - ICE 후보 확인 필요")
         elif pc.connectionState == "connected":
             print("✅ WebRTC 연결 성공!")
+            
+            # 송신자/수신자 정보 출력
+            print(f"📤 Senders: {len(pc.getSenders())}")
+            print(f"📥 Receivers: {len(pc.getReceivers())}")
+            for i, transceiver in enumerate(pc.getTransceivers()):
+                print(f"🔄 Transceiver {i}: {transceiver.direction} - {transceiver.kind}")
 
     return pc
