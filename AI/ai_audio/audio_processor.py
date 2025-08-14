@@ -22,8 +22,12 @@ import time as pytime
 
 # AI 루트 디렉토리를 Python 경로에 추가 (한 단계 위로)
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# curse_words_severity.json 파일 경로
+curse_file_path = os.path.join(os.path.dirname(__file__), 'data', 'curse_words_severity.json')
 
 from ai_audio.stt_engine import StreamingSpeechRecognizer
+from session_state_manager import session_state_manager
+
 
 class AudioProcessor(MediaStreamTrack):
     """
@@ -34,14 +38,17 @@ class AudioProcessor(MediaStreamTrack):
     kind = "audio"
     data_channel = None
 
-    def __init__(self, track):
+    def __init__(self, track=None, session_id: str = None):  # ← track과 session_id 매개변수
         """
         AudioProcessor 초기화
         
         @param {MediaStreamTrack} track - 원본 오디오 트랙
+        @param {str} session_id - 세션 ID
         """
         super().__init__()
-        self.track = track
+        self.track = track  # ← 원본 트랙 저장
+        self.session_id = session_id  # ← 인스턴스 변수로 저장
+        print(f"🎧 AudioProcessor 생성됨 (세션: {session_id})")
         
         # 오디오 버퍼링 관련
         self.audio_buffer = []
@@ -75,6 +82,15 @@ class AudioProcessor(MediaStreamTrack):
         self.recognition_results = []
         self._initialize_speech_recognition()
 
+        # 욕설 단어 사전 로드 
+        try:
+            curse_file_path = os.path.join(os.path.dirname(__file__), 'data', 'curse_words_severity.json')
+            with open(curse_file_path, 'r', encoding='utf-8') as f:
+                self.curse_words = json.load(f)
+            print(f"✅ 욕설 단어 사전 로드 완료: {len(self.curse_words)}개 카테고리")
+        except Exception as e:
+            print(f"❌ 욕설 단어 사전 로드 실패: {e}")
+
         # 🔥 스레드 안전한 큐 (asyncio가 아닌 threading 큐 사용)
         self.stt_result_queue = queue.Queue()
     
@@ -103,7 +119,8 @@ class AudioProcessor(MediaStreamTrack):
         
         try:
             self.speech_recognizer = StreamingSpeechRecognizer(
-                model_size="small",  # CPU에서 최적
+                model_size="small",  
+                # model_size="tiny",  
                 language="ko",
                 on_result=on_recognition_result
             )
@@ -396,20 +413,19 @@ class AudioProcessor(MediaStreamTrack):
                 # 욕설 단어 감지 및 카테고리 할당
                 curse_info = self._detect_curse_words(text)
                 
-                # STT 결과를 JSON 형태로 구성
-                message = {
-                    "type": "voice",
-                    "category": curse_info['category'],
-                    "detail": curse_info['detected'],
-                    "time": datetime.fromtimestamp(timestamp).strftime("%H:%M:%S"),
-                    'detections': text,
-                }
-                # JSON으로 직렬화하여 전송
-                json_message = json.dumps(message, ensure_ascii=False)
-                self.data_channel.send(json_message)
-                print(f"📤 Data Channel로 STT 결과 전송: {text}")
+                # 욕설/금지어가 감지된 경우 -> STT 결과를 JSON 형태로 구성 -> Data Channel로 전송
                 if curse_info['detected']:
-                    print(f"🚨 욕설 감지: {curse_info['category']} - {curse_info['detail']}")
+                    message = {
+                        "type": "voice",
+                        "category": curse_info['category'], # '욕설-수위 중간' or '금지어'
+                        "detail": curse_info['detail'], # '개새끼'
+                        "time": datetime.fromtimestamp(timestamp).strftime("%H:%M:%S"),
+                    }
+                    # JSON으로 직렬화하여 전송
+                    json_message = json.dumps(message, ensure_ascii=False)
+                    self.data_channel.send(json_message)
+                    print(f"🚨 욕설/금지어 감지: {curse_info['category']} - {curse_info['detail']}")
+                    print(f"📤 Data Channel로 STT 결과 전송: {text}")
             except Exception as e:
                 print(f"❌ Data Channel 전송 실패: {e}")
         else:
@@ -470,35 +486,70 @@ class AudioProcessor(MediaStreamTrack):
         """
         return self.recognition_results.copy()
     
+
+
     def _detect_curse_words(self, text: str) -> dict:
         """
         텍스트에서 욕설 단어를 감지하고 카테고리를 할당합니다.
         
         @param text: 검사할 텍스트
         @returns: 욕설 감지 정보가 포함된 딕셔너리
-        """
+
+        # 현재 category_info 구조 (get_audio_filter 반환값)
+        {
+            "profanity": "mid",
+            "hateSpeech": false,
+            "bannedWords": ["빨리", "느려"]
+        }
+        """     
         try:
-            # curse_words_severity.json 파일 경로
-            curse_file_path = os.path.join(os.path.dirname(__file__), 'data', 'curse_words_severity.json')
+            # session_id가 있는 경우 해당 세션의 필터 설정 확인
+            if self.session_id:
+                category_info = session_state_manager.get_audio_filter(self.session_id)
+                if category_info:
+                    print(f"🔧 세션 {self.session_id} 카테고리 정보: {category_info}")
+
+                    # ✅ 금지어 감지 추가
+                    banned_words = category_info.get('bannedWords', []) # 금지어 목록 없으면 빈 리스트 반환
+                    for banned_word in banned_words:
+                        if banned_word in text.replace(' ', ''):
+                            print(f"🚨 금지어 감지: {banned_word}")
+                            return {
+                                'detected': True,
+                                'category': '금지어',
+                                'detail': banned_word,
+                            }
+                    
+                    # profanity 수위 레벨 확인
+                    profanity_level = category_info.get('profanity')
+                    if profanity_level:
+                        print(f"🔍 세션 {self.session_id}: 욕설 수위 레벨 - {profanity_level}")
+                else:
+                    print(f"⚠️ 세션 {self.session_id}: 카테고리 정보 없음, 기본 필터링 적용")
+                    profanity_level = None
+            else:
+                print("⚠️ session_id 없음, 기본 필터링 적용")
+                profanity_level = None
             
-            # JSON 파일 읽기
-            with open(curse_file_path, 'r', encoding='utf-8') as f:
-                curse_words = json.load(f)
+            # profanity 수위에 따라 감지할 카테고리 결정
+            allowed_categories = self._get_allowed_categories_by_profanity_level(profanity_level)
+            print(f"🔍 감지 허용 카테고리: {allowed_categories}")
             
             detected_words = []
             detected_category = None
             
-            # 각 카테고리별로 욕설 단어 검사
-            for category, words in curse_words.items():
-                for word in words:
-                    if word in text:
-                        detected_words.append({
-                            'word': word,
-                            'category': category
-                        })
-                        # 가장 높은 우선순위 카테고리 선택 (high > mid > low)
-                        if detected_category is None or self._get_category_priority(category) > self._get_category_priority(detected_category):
-                            detected_category = category
+            # 허용된 카테고리만 검사
+            for category in allowed_categories:
+                if category in self.curse_words:
+                    for word in self.curse_words[category]:  # curse_words[category]로 수정
+                        if word in text:
+                            detected_words.append({
+                                'word': word,
+                                'category': category
+                            })
+                            # 가장 높은 우선순위 카테고리 선택 (high > mid > low)
+                            if detected_category is None or self._get_category_priority(category) > self._get_category_priority(detected_category):
+                                detected_category = category
             
             if detected_words:
                 # 가장 높은 우선순위의 단어 선택
@@ -506,13 +557,13 @@ class AudioProcessor(MediaStreamTrack):
                 return {
                     'detected': True,
                     'category': self._get_category_korean(highest_priority_word['category']),
-                    'detail': highest_priority_word['word']
+                    'detail': highest_priority_word['word'],
                 }
             else:
                 return {
                     'detected': False,
                     'category': None,
-                    'detail': None
+                    'detail': None,
                 }
                 
         except Exception as e:
@@ -520,8 +571,10 @@ class AudioProcessor(MediaStreamTrack):
             return {
                 'detected': False,
                 'category': None,
-                'detail': None
+                'detail': None,
             }
+
+       
     
     def _get_category_priority(self, category: str) -> int:
         """
@@ -550,3 +603,24 @@ class AudioProcessor(MediaStreamTrack):
             'low': '욕설-수위 낮음'
         }
         return korean_map.get(category, '알 수 없음')
+
+
+
+
+    def _get_allowed_categories_by_profanity_level(self, profanity_level: str) -> list:
+        """
+        profanity 수위 레벨에 따라 감지할 카테고리 목록 반환
+        
+        @param profanity_level: 'high', 'mid', 'low' 또는 None
+        @returns: 감지할 카테고리 목록
+        """
+        if not profanity_level:
+            return ['high', 'mid', 'low']  # 기본값: 모든 카테고리
+        
+        level_mapping = {
+            'high': ['high'],           # high만 감지
+            'mid': ['high', 'mid'],     # high, mid 감지
+            'low': ['high', 'mid', 'low']  # 모든 카테고리 감지
+        }
+        
+        return level_mapping.get(profanity_level, ['high', 'mid', 'low'])
