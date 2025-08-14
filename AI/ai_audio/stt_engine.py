@@ -126,7 +126,7 @@ class StreamingSpeechRecognizer:
         @param sample_rate: 샘플링 레이트
         @param on_result: 인식 결과 콜백 함수
         """
-        check_cuda_compatibility()
+        # check_cuda_compatibility()
         
         if not FASTER_WHISPER_AVAILABLE:
             raise ImportError("faster-whisper 패키지가 필요합니다")

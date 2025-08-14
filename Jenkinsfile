@@ -115,7 +115,6 @@ pipeline {
             }
         }
         
-        
         stage('Build Frontend') {
             steps {
                 dir('FE') {
