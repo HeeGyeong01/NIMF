@@ -2,7 +2,7 @@
 # FastAPI + WebRTC + 비디오/오디오 처리 서버
 
 # Python 3.10 베이스 이미지 사용
-FROM python:3.10-slim
+FROM python:3.10-bullseye
 
 # 작업 디렉토리 설정
 WORKDIR /app
