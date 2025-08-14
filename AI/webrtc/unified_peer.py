@@ -16,7 +16,8 @@ import asyncio
 from aiortc import RTCPeerConnection, RTCIceServer, RTCConfiguration
 from aiortc.contrib.media import MediaRelay
 from unified_track import UnifiedMediaTrack, VideoEchoTrack
-from ai_audio.audio_processor import AudioProcessor, AudioEchoTrack
+from ai_audio.audio_processor import AudioProcessor
+from webrtc.audio_processor import AudioEchoTrack
 
 
 
