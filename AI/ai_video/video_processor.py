@@ -130,7 +130,7 @@ class VideoProcessor:
         self.max_track_id = -1  # 지금까지 본 가장 큰 track_id
         
         # 물체 감지 관련 컴포넌트
-        self.enable_object_detection = False
+        self.enable_object_detection = True
         self.object_detector = None
         self.detection_filter = DetectionFilter()
         self.visualizer = DetectionVisualizer()

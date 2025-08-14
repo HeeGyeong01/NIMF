@@ -91,9 +91,11 @@ class YOLODetector(BaseObjectDetector):
         
         try:
             self.model = YOLO(self.model_path)
+            # CPU로 실행하도록 설정
+            self.model.to('cpu')
             self.class_names = self.model.names
             self.is_initialized = True
-            logging.info(f"YOLO 모델이 초기화되었습니다: {self.model_path}")
+            logging.info(f"YOLO 모델이 CPU로 초기화되었습니다: {self.model_path}")
             return True
         except Exception as e:
             logging.error(f"YOLO 모델 초기화 실패: {e}")
@@ -113,8 +115,8 @@ class YOLODetector(BaseObjectDetector):
         start_time = time()
         
         try:
-            # YOLO 추론 실행 (ByteTrack 적용)
-            results = self.model.track(image, conf=self.confidence_threshold, tracker="bytetrack.yaml", verbose=False)
+            # YOLO 추론 실행 (ByteTrack 적용, CPU 사용)
+            results = self.model.track(image, conf=self.confidence_threshold, tracker="bytetrack.yaml", verbose=False, device='cpu')
             
             detections = []
             
