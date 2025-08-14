@@ -149,8 +149,8 @@ class VideoProcessor:
         self._initialize_object_detection()
         
         # 블러 기능 활성화 (강한 블러)
-        self.visualizer.enable_object_blur(enable=True, blur_classes=None, blur_strength=25)
-        print("🔒 강한 블러 기능이 활성화되었습니다. (강도: 25)")
+        self.visualizer.enable_object_blur(enable=True, blur_classes=None, blur_strength=self.visualizer.blur_strength)
+        print(f"🔒 강한 블러 기능이 활성화되었습니다. (강도: {self.visualizer.blur_strength})")
         
         # 별도 스레드 시작
         self._start_processing_thread()
@@ -191,7 +191,7 @@ class VideoProcessor:
                     if detections:
                         print(f"✅ {len(detections)}개 물체 감지됨")
                         img = self.visualizer.draw_detections(img, detections)
-                        img = self.visualizer.draw_detection_count(img, detections)
+                        # img = self.visualizer.draw_detection_count(img, detections)
                     else:
                         print("📭 물체 감지 결과 없음")
                 
@@ -211,7 +211,7 @@ class VideoProcessor:
                 # 마지막 처리된 프레임 업데이트
                 self.last_processed_frame = processed_frame
                 
-                print(f"🔄 프레임 처리 완료 (스레드): {self.frame_count}")
+                # print(f"🔄 프레임 처리 완료 (스레드): {self.frame_count}")
                 
             except queue.Empty:
                 continue  # 타임아웃 시 계속 대기
@@ -301,7 +301,7 @@ class VideoProcessor:
                         pass
                 
                 self.processed_frame_queue.put_nowait((img, frame))
-                print(f"📤 프레임을 별도 스레드에 전달: {self.frame_count}")
+                # print(f"📤 프레임을 별도 스레드에 전달: {self.frame_count}")
             except queue.Full:
                 print(f"⚠️ 프레임 큐가 가득 참, 프레임 스킵: {self.frame_count}")
             
@@ -401,7 +401,7 @@ class VideoProcessor:
         self.processing_stats['detection_time'] = 0.0
         self.processing_stats['objects_detected'] = 0
     
-    def enable_object_blur(self, enable: bool = True, blur_classes: Optional[List[int]] = None, blur_strength: int = 15):
+    def enable_object_blur(self, enable: bool = True, blur_classes: Optional[List[int]] = None, blur_strength: int = 50):
         """
         물체 블러 기능을 설정합니다.
         
@@ -719,7 +719,7 @@ class VideoEchoTrack(MediaStreamTrack):
             # 메인 스레드에서 감지 결과 처리
             self.video_processor.process_detection_results()
             
-            print(f"📤 처리된 프레임 전송: {self.video_processor.frame_count}")
+            # print(f"📤 처리된 프레임 전송: {self.video_processor.frame_count}")
             return processed_frame
         else:
             # 처리된 프레임이 없으면 원본 프레임 사용

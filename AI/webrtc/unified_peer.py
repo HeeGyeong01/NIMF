@@ -67,7 +67,8 @@ def create_unified_peer_connection(websocket, manager, session_id):
         if track.kind == "audio":
             print("🎧 오디오 트랙 수신: ", track)
 
-            echo_track = AudioEchoTrack(track)
+            echo_track = AudioProcessor(track)
+            echo_track.start_speech_recognition()
 
             # 클라이언트와 스트리밍 서버의 트랙 분리
             client_track = relay.subscribe(echo_track)
@@ -83,8 +84,6 @@ def create_unified_peer_connection(websocket, manager, session_id):
             if session_id not in manager.source_tracks:
                 manager.source_tracks[session_id] = {}
             manager.source_tracks[session_id]['audio'] = client_track
-
-
             
         elif track.kind == "video":
             print("📹 비디오 트랙 수신: ", track)

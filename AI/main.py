@@ -19,12 +19,6 @@ from server.websocket_handler import handle_webrtc_message
 # 음성 테스트를 위해 비디오 프로세서 import 비활성화
 # from ai_video.video_processor import initialize_global_yolo_model, is_global_yolo_initialized
 
-# 비디오 처리 비활성화를 위한 더미 함수들
-def initialize_global_yolo_model():
-    return False
-
-def is_global_yolo_initialized():
-    return False
 from config import config
 import json
 import asyncio
@@ -32,6 +26,7 @@ import httpx
 from aiortc import RTCPeerConnection, RTCSessionDescription, RTCConfiguration, RTCIceServer
 from aiortc.contrib.media import MediaRelay
 from typing import Optional
+from ai_video.video_processor import initialize_global_yolo_model
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
