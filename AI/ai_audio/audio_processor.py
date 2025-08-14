@@ -119,7 +119,8 @@ class AudioProcessor(MediaStreamTrack):
         
         try:
             self.speech_recognizer = StreamingSpeechRecognizer(
-                model_size="small",  # CPU에서 최적
+                model_size="small",  
+                # model_size="tiny",  
                 language="ko",
                 on_result=on_recognition_result
             )
