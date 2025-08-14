@@ -42,7 +42,9 @@ export default function StudioHeader({ onOpenSettingModal, youtubeConfig, setYou
           streamList: Array.isArray(data) ? data : [], // ✅ null→[] 또는 목록
         }));
         console.log('받은 스트림 리스트:', data);
-        window.removeEventListener('message', handleMessage);
+        console.log('저장한 스트림 리스트1: ', youtubeConfig);
+        console.log('저장한 유튜브 id: ', youtubeConfig.streamList[0].id);
+        console.log('저장한 유튜브 channel id: ', youtubeConfig.streamList[0].snippet.channelId);
         popup.close();
       }
     };
