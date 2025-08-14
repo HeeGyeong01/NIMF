@@ -10,31 +10,32 @@ const { spawn } = require('child_process');
 const os = require('os');
 const router = express.Router();
 const path = require('path');
-const { RTCPeerConnection, nonstandard: { RTCAudioSink, RTCVideoSink } } = require('wrtc');
+const {
+  RTCPeerConnection,
+  nonstandard: { RTCAudioSink, RTCVideoSink },
+} = require('wrtc');
 
 const { handleStream } = require('../socket/stream-handler');
 const { sessionToStream } = require('../socket/handler');
 
 const isWindows = os.platform() === 'win32';
 
-const ffmpegPath = isWindows
-  ? path.resolve(__dirname, '../bin/ffmpeg.exe')
-  : 'ffmpeg'; // ffmpeg를 서버에 다운받지 않아도 exe로 굴러감, linux의 경우 달라져야함
+const ffmpegPath = isWindows ? path.resolve(__dirname, '../bin/ffmpeg.exe') : 'ffmpeg'; // ffmpeg를 서버에 다운받지 않아도 exe로 굴러감, linux의 경우 달라져야함
 
-  // const ffmpegProcess = spawn(ffmpegPath, [...]);
+// const ffmpegProcess = spawn(ffmpegPath, [...]);
 let ffmpegProcess = null;
 const sessions = new Map(); // sessionId -> { pc, audioSink, videoSink, ffmpeg }
 
-router.post('/start', (req, res)=>{
+router.post('/start', (req, res) => {
   const { sessionId, streamKey, platform } = req.body;
-  
+  console.log('🧪 등록된 세션 목록:', [...sessionToStream.keys()]);
   if (!sessionId) return res.status(400).json({ success: false, message: 'sessionId is required' });
   if (!streamKey) return res.status(400).json({ success: false, message: 'streamKey is required' });
 
   console.log(`📡 스트리밍 시작 요청: ${sessionId}, ${platform || 'youtube'}`);
-  
+
   const result = handleStream(sessionId, streamKey, platform || 'youtube');
-  
+
   if (result.success) {
     res.json({ success: true, message: result.message });
   } else {
@@ -77,10 +78,10 @@ module.exports = router;
 //     '-ac', '1',
 //     '-i', 'pipe:4',
 //     // 저지연 인코딩 옵션
-//     '-c:v', 'libx264', 
+//     '-c:v', 'libx264',
 //     '-preset', 'ultrafast',  // veryfast -> ultrafast로 변경
 //     '-tune', 'zerolatency',   // 지연 최소화
-//     '-pix_fmt', 'yuv420p', 
+//     '-pix_fmt', 'yuv420p',
 //     '-g', '30',              // GOP 크기 줄임 (60 -> 30)
 //     '-keyint_min', '30',     // 최소 키프레임 간격
 //     '-sc_threshold', '0',    // 장면 변화 감지 비활성화
@@ -129,12 +130,11 @@ module.exports = router;
 //   let videoSink = null;
 //   let audioSink = null;
 
-
 //   // 세션 초기 엔트리 준비 (티커/버퍼 포함)
-//   sessions.set(sessionId, { 
-//     pc, 
-//     audioSink: null, 
-//     videoSink: null, 
+//   sessions.set(sessionId, {
+//     pc,
+//     audioSink: null,
+//     videoSink: null,
 //     ffmpeg: ff,
 //   });
 
@@ -147,7 +147,7 @@ module.exports = router;
 //       videoSink = new RTCVideoSink(event.track);
 //       const targetFps = 30;  // FFmpeg와 동일하게 30fps로 설정
 //       const intervalMs = Math.floor(1000 / targetFps);  // 33.33ms
-      
+
 //       let frameCounter = 0;
 //       let lastWriteTime = Date.now();
 
@@ -155,7 +155,7 @@ module.exports = router;
 //         try {
 //           const sess = sessions.get(sessionId);
 //           if (!sess) return;
-          
+
 //           // Otherwise, compose from planes (y/u/v) with stride
 //           const { width, height } = frame || {};
 //           const y = frame && (frame.y || frame.Y || frame.planeY);
@@ -240,38 +240,37 @@ module.exports = router;
 //   }
 // });
 
-
 router.post('/stop', (req, res) => {
   const { sessionId } = req.body;
-  
+
   console.log(`🛑 스트리밍 종료 요청: ${sessionId}`);
-  
+
   const streamInfo = sessionToStream.get(sessionId);
-  
+
   // 1. streamInfo 존재 여부 확인
   if (!streamInfo) {
     console.log(`⚠️ 세션 정보 없음: ${sessionId}`);
     return res.status(400).send('세션 정보를 찾을 수 없음');
   }
-  
+
   // 2. FFmpeg 프로세스 존재 여부 확인
   if (!streamInfo.ffmpegProcess) {
     console.log(`⚠️ FFmpeg 프로세스 없음: ${sessionId}`);
     return res.status(400).send('송출 중이 아님');
   }
-  
+
   // 3. 이미 종료된 프로세스인지 확인
   if (streamInfo.ffmpegProcess.killed) {
     console.log(`⚠️ FFmpeg 프로세스 이미 종료됨: ${sessionId}`);
     streamInfo.ffmpegProcess = null;
     return res.send('🛑 송출 이미 종료됨');
   }
-  
+
   console.log(`🛑 FFmpeg 종료 중: ${sessionId}`);
-  
+
   // 4. 정상 종료 시도
   streamInfo.ffmpegProcess.kill('SIGTERM');
-  
+
   // 5. 강제 종료 타이머 설정
   const forceKillTimer = setTimeout(() => {
     if (streamInfo.ffmpegProcess && !streamInfo.ffmpegProcess.killed) {
@@ -279,16 +278,21 @@ router.post('/stop', (req, res) => {
       streamInfo.ffmpegProcess.kill('SIGKILL');
     }
   }, 5000);
-  
+
   // 6. 프로세스 종료 이벤트 리스너
   streamInfo.ffmpegProcess.once('exit', (code, signal) => {
     console.log(`✅ FFmpeg 종료 완료: ${sessionId} (코드: ${code}, 시그널: ${signal})`);
-    clearTimeout(forceKillTimer);  // 타이머 정리
+    clearTimeout(forceKillTimer); // 타이머 정리
     streamInfo.ffmpegProcess = null;
     streamInfo.streamKey = null;
     streamInfo.platform = null;
     streamInfo.isStreaming = false;
   });
-  
+
   return res.send('🛑 송출 종료 중...');
+});
+
+router.get('/debug/sessions', (req, res) => {
+  const { sessionToStream } = require('../socket/session-store');
+  res.json([...sessionToStream.keys()]);
 });

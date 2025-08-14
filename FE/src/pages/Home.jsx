@@ -27,47 +27,26 @@ import { Card, CardContent } from '@/components/ui/card';
 function Home() {
   const navigate = useNavigate();
   const { isLoggedIn } = useAuthStore();
-  const [isPresetOpen, setIsPresetOpen] = useState(false);
-  const [isFilteringSettingOpen, setIsFilteringSettingOpen] = useState(false);
-  const [isYouTubeSettingOpen, setIsYouTubeSettingOpen] = useState(false);
 
   return (
     <div className="w-full relative flex flex-col items-center overflow-hidden pt-[108px] pb-[108px]">
-      {/* 테스트용 버튼 및 모달 열기 */}
-      <h1 className="text-4xl text-red-500">Home Page</h1>
-      <button onClick={() => navigate('/studio')}>Go to Studio</button>
-      <button onClick={() => navigate('/login')}>Go to Login</button>
-      <button onClick={() => setIsPresetOpen(true)}>모달 열기</button>
-      <PresetModal isOpen={isPresetOpen} onClose={() => setIsPresetOpen(false)} name="SSAFY" />
-      <button onClick={() => setIsYouTubeSettingOpen(true)}>YouTube 설정 열기</button>
-      <YouTubeSettingModal
-        isOpen={isYouTubeSettingOpen}
-        onClose={() => setIsYouTubeSettingOpen(false)}
-      />
-      <button onClick={() => setIsFilteringSettingOpen(true)}>filtering setting 열기</button>
-      <FilteringSettingModal
-        isOpen={isFilteringSettingOpen}
-        onClose={() => setIsFilteringSettingOpen(false)}
-        name="SSAFY"
-      />
-
       {/* 배경 이미지 */}
       <img
         src={backgroundImg}
         className="w-[807px] h-[807px] absolute top-[190px] left-1/2 -translate-x-1/2 origin-center rotate-0 opacity-100 pointer-events-none z-[-10]"
         alt="background"
       />
-
+      
       {/* Hero Section */}
-      <div className="w-full max-w-[1200px] px-4 h-auto flex flex-col items-center justify-between gap-8">
+      <div className="w-full max-w-[1200px] px-4 h-auto flex flex-col items-center justify-between gap-6">
         <div className="text-3xl font-bold text-neutral-50 text-center">싫은 건 프레임 밖으로!</div>
         <div className="flex flex-col items-center gap-6">
           <div className="flex flex-wrap justify-center items-center gap-2 text-center font-['Orbitron'] leading-snug">
-            <span className="text-4xl sm:text-5xl md:text-6xl font-extrabold text-neutral-50 whitespace-nowrap">
-              Not In My Frame
+            <span className="text-4xl sm:text-5xl md:text-[72px] font-extrabold text-neutral-50 whitespace-nowrap">
+              Not In My Frame - 
             </span>
-            <span className="text-6xl font-extrabold text-emerald-400 whitespace-nowrap">
-              - NIMF
+            <span className="text-[72px] font-extrabold text-emerald-400 whitespace-nowrap ml-2">
+              NIMF
             </span>
           </div>
           <div className="text-base font-medium leading-normal text-neutral-50 text-center">
@@ -77,10 +56,10 @@ function Home() {
             NIMF와 함께 걱정 없이 방송하세요!
           </div>
         </div>
-        <div className="px-5 py-2.5 bg-neutral-50 rounded-full inline-flex justify-center items-center gap-2">
+        <div className="pl-6 pr-7 py-3 mt-6 bg-neutral-50 rounded-full inline-flex justify-center items-center">
           <div
-            className="text-zinc-900 text-base font-semibold leading-normal cursor-pointer"
-            onClick={() => navigate(isLoggedIn ? '/pricing' : '/login')}
+            className="text-zinc-900 text-[22px] font-extrabold leading-normal cursor-pointer"
+            onClick={() => navigate(isLoggedIn ? '/studio' : '/login')}
           >
             사용하러 가기
           </div>
@@ -88,7 +67,7 @@ function Home() {
       </div>
 
       {/* 서비스 지표 섹션 */}
-      <div className="w-full max-w-[1200px] px-4 mt-[108px] flex flex-wrap justify-center gap-4">
+      <div className="w-full max-w-[1200px] px-4 mt-[144px] flex flex-wrap justify-center gap-4">
         {[
           { title: '100M', desc: 'Service Users' },
           { title: '4.75+', desc: 'Rating' },

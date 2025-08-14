@@ -15,9 +15,8 @@ sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 import asyncio
 from aiortc import RTCPeerConnection, RTCIceServer, RTCConfiguration
 from aiortc.contrib.media import MediaRelay
-from typing import Optional
-from unified_track import AudioEchoTrack, VideoEchoTrack, UnifiedMediaTrack
-import json
+from unified_track import UnifiedMediaTrack, VideoEchoTrack
+from ai_audio.audio_processor import AudioProcessor, AudioEchoTrack
 
 
 
@@ -67,10 +66,16 @@ def create_unified_peer_connection(websocket, manager, session_id):
         print(f"📥 통합 서버에서 수신된 트랙: {track.kind}")
         
         if track.kind == "audio":
-            print("🎧 오디오 트랙 수신: ", track)
+            # print("🎧 오디오 트랙 수신: ", track)
+            echo_track = AudioProcessor(track)
+
+            # 음성 인식 시작
+            echo_track.start_speech_recognition()
+            pc.addTrack(echo_track)
 
             # 수신된 트랙을 처리 완료한 트랙 (현재는 그대로)
             track_processed = AudioEchoTrack(track)
+            # track_processed = track
 
             # 클라이언트와 스트리밍 서버의 트랙 분리
             client_track = relay.subscribe(track_processed)
@@ -135,7 +140,7 @@ def create_unified_peer_connection(websocket, manager, session_id):
         print(f"📡 Data Channel 상태: {channel.readyState}")
         print(f"📡 Data Channel 라벨: {channel.label}")
         print(f"📡 Data Channel ID: {channel.id}")
-        channel.send("Hello from server")
+        # channel.send("Hello from server")
         print(pc.getSenders())
         print(pc.getReceivers())
         print(pc.getTransceivers())

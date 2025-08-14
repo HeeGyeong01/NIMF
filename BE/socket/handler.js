@@ -28,16 +28,13 @@ const handleSocketConnection = async (socket) => {
   console.log('클라이언트 연결됨:', socket.id);
 
   // ✅ 쿠키 파싱
-  const rawCookie = socket.handshake.headers.cookie;
-  if (!rawCookie) return next(new Error("No cookie provided"));
-
-  const cookies = cookie.parse(rawCookie);
-
-  // 1. 소켓 연결 시 전달된 JWT 토큰 확인
-  const token = cookies.token;
+  const rawCookie = socket.handshake.headers?.cookie;
+  //if (!rawCookie) return next(new Error('No cookie provided'));
+  const cookies = rawCookie ? cookie.parse(rawCookie) : {};
+  const token = cookies.token || socket.handshake.auth?.token;
   if (!token) {
     console.log('❌ 토큰 없음');
-    return socket.disconnect();
+    return socket.disconnect(true);
   }
 
   // 2. 소켓별로 서버 소켓 객체 및 연결 상태 변수 초기화
@@ -47,12 +44,12 @@ const handleSocketConnection = async (socket) => {
   try {
     // 3. 토큰 인증 및 세션 생성
     const { userInfo, sessionId } = await authenticateAndCreateSession(token);
-    console.log("✅ 인증 성공:", userInfo);
+    console.log('✅ 인증 성공:', userInfo);
 
     // 3-1. ICE 서버 토큰 생성(TURN 서버용)
     const client = twilio(accountSid, authToken);
     let turnToken = null;
-    
+
     try {
       turnToken = await client.tokens.create();
       console.log('ICE Servers:', turnToken.iceServers);
@@ -60,15 +57,13 @@ const handleSocketConnection = async (socket) => {
       console.error('TURN 서버 토큰 생성 Error:', error);
       // TURN 서버 토큰 생성 실패 시에도 기본 STUN 서버 제공
       turnToken = {
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' }
-        ]
+        iceServers: [{ urls: 'stun:stun.l.google.com:19302' }],
       };
     }
 
     // 4. 세션 ID를 클라이언트에 전달
-    socket.emit("session_created", {
-      type: "session_id",
+    socket.emit('session_created', {
+      type: 'session_id',
       turnToken,
       sessionId,
       message: `세션 생성 완료: ${sessionId}`,
@@ -82,16 +77,15 @@ const handleSocketConnection = async (socket) => {
 
     // 7. 클라이언트와 WebRTC 시그널링 처리
     bindWebRTCEvents(socket, serverSockets, socketConnected, sessionId, cleanUpConnections);
-
   } catch (err) {
-    console.error("❌ 오류:", err.message);
+    console.error('❌ 오류:', err.message);
 
     // 오류 발생 시 소켓 및 서버 소켓 정리
     cleanUpConnections(socket, serverSockets);
   }
 
   // 8. 클라이언트 소켓 연결 해제 이벤트
-  socket.on("disconnect", () => {
+  socket.on('disconnect', () => {
     console.log('클라이언트 연결 종료:', socket.id);
   });
 };
