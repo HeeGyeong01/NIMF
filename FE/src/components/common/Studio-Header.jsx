@@ -27,7 +27,7 @@ export default function StudioHeader({ onOpenSettingModal, youtubeConfig, setYou
     // 팝업에서 보내는 메시지 수신
     const handleMessage = (event) => {
       if (
-        event.origin !== 'http://localhost:3000' &&
+        event.origin !== import.meta.env.VITE_API_BASE_URL &&
         event.origin !== 'https://accounts.google.com'
       )
         return;

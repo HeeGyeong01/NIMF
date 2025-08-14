@@ -44,7 +44,7 @@ export default function StudioFooter({
   const [pending, setPending] = useState(false);
 
   // ✅ 송출서버(5002) 루트. 절대 /api 붙이지 마세요.
-  const STREAM_BASE = import.meta.env.VITE_STREAM_BASE_URL || 'http://localhost:5002';
+  const STREAM_BASE = import.meta.env.VITE_AI_BASE_URL;
 
   const getSelectedStream = () => {
     const list = youtubeConfig?.streamList || [];
