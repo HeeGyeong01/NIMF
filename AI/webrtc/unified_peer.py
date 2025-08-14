@@ -18,6 +18,7 @@ from unified_track import UnifiedMediaTrack
 from ai_audio.audio_processor import AudioProcessor
 from unified_track import VideoEchoTrack
 import json
+from aiortc.contrib.media import MediaRelay
 
 def create_unified_peer_connection(websocket, manager, session_id):
     """
@@ -52,6 +53,8 @@ def create_unified_peer_connection(websocket, manager, session_id):
     # 통합 미디어 트랙 처리기 생성
     unified_processor = UnifiedMediaTrack()
 
+    relay = MediaRelay()
+
     @pc.on("track")
     def on_track(track):
         """
@@ -67,21 +70,26 @@ def create_unified_peer_connection(websocket, manager, session_id):
 
             # 음성 인식 시작
             echo_track.start_speech_recognition()
-            pc.addTrack(echo_track)
 
-            # 트랙 저장 -> 스트리밍 서버에도 추가하기
-            manager.added_tracks[session_id]['audio'] = echo_track
-            
+            # 클라이언트와 스트리밍 서버의 트랙 분리
+            client_track = relay.subscribe(echo_track)
+            streaming_track = relay.subscribe(echo_track)
+
+            # 클라이언트 pc트랙 추가
+            pc.addTrack(client_track)
+
+            # 같은 트랙 저장 -> 스트리밍 서버에도 추가하기
+            manager.added_tracks[session_id]['audio'] = streaming_track
+
             # source_tracks에도 저장 (main.py에서 사용)
             if session_id not in manager.source_tracks:
                 manager.source_tracks[session_id] = {}
-            manager.source_tracks[session_id]['audio'] = echo_track
-
+            manager.source_tracks[session_id]['audio'] = client_track
             
         elif track.kind == "video":
             print("📹 비디오 트랙 수신: ", track)
             echo_track = VideoEchoTrack(track)
-            # echo_track = track
+            
             pc.addTrack(echo_track)
 
             # 트랙 저장 -> 스트리밍 서버에도 추가하기

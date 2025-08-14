@@ -23,12 +23,8 @@ from session_state_manager import session_state_manager
 
 
 
-# 비디오 처리 비활성화를 위한 더미 함수들
-def initialize_global_yolo_model():
-    return False
 
-def is_global_yolo_initialized():
-    return False
+
 from config import config
 import json
 import asyncio
@@ -41,6 +37,7 @@ import logging
 # 로깅 설정
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+from ai_video.video_processor import initialize_global_yolo_model
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
