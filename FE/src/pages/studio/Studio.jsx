@@ -174,8 +174,11 @@ function Studio() {
     // 3) 정리
     return () => {
       unsub();
+      // 녹화 중이면 먼저 종료
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
       disconnect();
-      clearStreams();
       resetWebrtc();
     };
   }, []);
