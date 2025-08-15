@@ -16,6 +16,7 @@ class Config:
     
     # YOLO 모델 설정
     YOLO_MODEL_PATH: str = os.getenv("YOLO_MODEL_PATH", "best.pt")
+    YOLO_DEVICE: str = os.getenv("YOLO_DEVICE", "cpu")  # cpu 또는 cuda
     
     # 서버 설정
     HOST: str = os.getenv("HOST", "0.0.0.0")
@@ -45,6 +46,15 @@ class Config:
         return cls.YOLO_MODEL_PATH
     
     @classmethod
+    def get_yolo_device(cls) -> str:
+        """
+        YOLO 디바이스를 반환합니다.
+        
+        @returns {str} YOLO 디바이스 (cpu 또는 cuda)
+        """
+        return cls.YOLO_DEVICE
+    
+    @classmethod
     def set_yolo_model_path(cls, model_path: str):
         """
         YOLO 모델 경로를 설정합니다.
@@ -61,6 +71,7 @@ class Config:
         """
         print("📋 AI 서버 설정:")
         print(f"   YOLO 모델: {cls.YOLO_MODEL_PATH}")
+        print(f"   YOLO 디바이스: {cls.YOLO_DEVICE}")
         print(f"   서버 주소: {cls.HOST}:{cls.PORT}")
         print(f"   스트리밍 서버: {cls.STREAMING_SERVER_URL}")
         print(f"   물체 감지: {'활성화' if cls.OBJECT_DETECTION_ENABLED else '비활성화'}")

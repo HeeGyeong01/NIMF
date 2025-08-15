@@ -28,6 +28,82 @@ except ImportError:
     print("⚠️ faster-whisper가 설치되지 않았습니다. pip install faster-whisper")
     FASTER_WHISPER_AVAILABLE = False
 
+def check_cuda_compatibility():
+    """
+    CUDA 호환성을 자세히 확인합니다.
+    """
+    print("�� CUDA 호환성 상세 확인:")
+    print("-" * 40)
+    
+    # 1. PyTorch CUDA 상태
+    try:
+        import torch
+        print(f"�� PyTorch 버전: {torch.__version__}")
+        
+        if torch.cuda.is_available():
+            print("✅ PyTorch CUDA 사용 가능")
+            
+            # GPU 상세 정보
+            device = torch.cuda.current_device()
+            gpu_props = torch.cuda.get_device_properties(device)
+            
+            print(f"🎮 GPU: {gpu_props.name}")
+            print(f"�� CUDA Capability: {gpu_props.major}.{gpu_props.minor}")
+            print(f"💾 GPU 메모리: {gpu_props.total_memory / 1024**3:.1f}GB")
+            print(f"�� 멀티프로세서: {gpu_props.multi_processor_count}")
+            
+            # 메모리 테스트
+            try:
+                test_tensor = torch.randn(1000, 1000).cuda()
+                memory_used = torch.cuda.memory_allocated()
+                print(f"🧪 GPU 메모리 테스트 성공: {memory_used / 1024**2:.1f}MB 사용")
+                del test_tensor
+                torch.cuda.empty_cache()
+            except Exception as e:
+                print(f"❌ GPU 메모리 테스트 실패: {e}")
+                
+        else:
+            print("❌ PyTorch CUDA 사용 불가능")
+            
+    except ImportError:
+        print("❌ PyTorch 설치되지 않음")
+    
+    # 2. Faster-Whisper CUDA 지원
+    print("\n🎤 Faster-Whisper CUDA 지원:")
+    try:
+        # GPU 모드로 모델 로드 테스트
+        print("🔍 GPU 모드 모델 로드 테스트...")
+        
+        test_model = WhisperModel(
+            "tiny",
+            device="cuda",
+            compute_type="int8",
+            download_root="./models"
+        )
+        
+        print("✅ GPU 모드 모델 로드 성공!")
+        
+        # 간단한 추론 테스트
+        try:
+            import numpy as np
+            test_audio = np.random.randn(16000).astype(np.float32)  # 1초 테스트 오디오
+            
+            print("🧪 GPU 추론 테스트...")
+            segments, _ = test_model.transcribe(test_audio, language="ko")
+            print("✅ GPU 추론 테스트 성공!")
+            
+        except Exception as e:
+            print(f"❌ GPU 추론 테스트 실패: {e}")
+        
+        del test_model
+        
+    except Exception as e:
+        print(f"❌ GPU 모드 모델 로드 실패: {e}")
+        print("   → CPU fallback 필요")
+    
+    print("-" * 40)
+
+
 class StreamingSpeechRecognizer:
     """
     실시간 스트리밍 음성 인식 클래스
@@ -50,6 +126,7 @@ class StreamingSpeechRecognizer:
         @param sample_rate: 샘플링 레이트
         @param on_result: 인식 결과 콜백 함수
         """
+        check_cuda_compatibility()
         
         if not FASTER_WHISPER_AVAILABLE:
             raise ImportError("faster-whisper 패키지가 필요합니다")
@@ -94,10 +171,37 @@ class StreamingSpeechRecognizer:
             self.model = WhisperModel(
                 self.model_size,
                 device="cpu",
+                # device="cuda",
                 compute_type="int8",  # CPU 최적화
+                cpu_threads=4,
                 download_root="./models"
             )                
             print(f"✅ Whisper {self.model_size} 모델 로딩 완료!")
+            
+            
+            # 실제 사용 중인 디바이스 확인
+            try:
+                # faster-whisper 모델의 실제 디바이스 정보 확인
+                if hasattr(self.model, 'model'):
+                    print(f"🔍 내부 모델 로드됨")
+                    
+                # CUDA 사용 가능 여부 및 GPU 정보 확인
+                try:
+                    import torch
+                    if torch.cuda.is_available():
+                        print(f"✅ CUDA 사용 가능: {torch.cuda.get_device_name(0)}")
+                        print(f"🔍 CUDA 버전: {torch.version.cuda}")
+                        print(f"🔍 GPU 메모리: {torch.cuda.get_device_properties(0).total_memory / 1024**3:.1f}GB")
+                        print(f"🎯 GPU 모드로 실행 중")
+                    else:
+                        print("❌ CUDA 사용 불가능 - CPU로 fallback됨")
+                        print(f"🎯 CPU 모드로 실행 중")
+                except ImportError:
+                    print("⚠️ PyTorch가 설치되지 않음 - CUDA 상태 확인 불가")
+                    print(f"🎯 설정된 디바이스: cuda (실제 상태는 faster-whisper에 의해 결정됨)")
+                    
+            except Exception as debug_e:
+                print(f"⚠️ 디버그 정보 확인 중 오류: {debug_e}")
             
         except Exception as e:
             print(f"❌ Whisper 모델 초기화 실패: {e}")
@@ -220,7 +324,18 @@ class StreamingSpeechRecognizer:
             print(f"🎤 Whisper 처리 시작: {len(audio_np)} 샘플, 데이터 타입: {audio_np.dtype}")
             print(f"🔊 오디오 레벨: min={audio_np.min():.3f}, max={audio_np.max():.3f}, rms={np.sqrt(np.mean(audio_np**2)):.3f}")
             
-         
+            # GPU/CPU 사용 상태 모니터링
+            gpu_memory_before = 0  # 기본값 초기화
+            try:
+                import torch
+                if torch.cuda.is_available():
+                    gpu_memory_before = torch.cuda.memory_allocated()
+                    print(f"🔍 GPU 메모리 사용량 (처리 전): {gpu_memory_before / 1024**2:.1f}MB")
+                    print(f"🎯 GPU 모드로 음성 처리 중...")
+                else:
+                    print(f"🎯 CPU 모드로 음성 처리 중...")
+            except ImportError:
+                print(f"🎯 PyTorch 없음 - faster-whisper 설정에 따라 처리 중...")
 
             # Whisper로 음성 인식 (세그먼트 분할 비활성화)
             segments, _ = self.model.transcribe(
@@ -243,6 +358,21 @@ class StreamingSpeechRecognizer:
             text_result = " ".join(segment.text.strip() for segment in segments_list)
             
             processing_time = time.time() - start_time
+            
+            # GPU 메모리 변화 확인
+            try:
+                import torch
+                if torch.cuda.is_available():
+                    gpu_memory_after = torch.cuda.memory_allocated()
+                    gpu_memory_change = gpu_memory_after - gpu_memory_before
+                    print(f"🔍 GPU 메모리 사용량 (처리 후): {gpu_memory_after / 1024**2:.1f}MB")
+                    print(f"🔍 GPU 메모리 변화: {gpu_memory_change / 1024**2:.1f}MB")
+                    if gpu_memory_change > 0:
+                        print(f"🎯 GPU 메모리 사용 증가 - GPU 가속 활성화됨")
+                    else:
+                        print(f"🎯 GPU 메모리 변화 없음 - CPU 처리 가능성")
+            except (ImportError, NameError):
+                pass  # gpu_memory_before 변수가 정의되지 않은 경우 무시
             
             print(f"⏱️ Whisper 처리 시간: {processing_time:.2f}초")
             print(f"📝 인식된 텍스트: '{text_result}'")

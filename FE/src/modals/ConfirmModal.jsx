@@ -71,19 +71,19 @@ const ConfirmModal = ({
         <div className="flex flex-row gap-2 w-full">
             <Button
                 className="flex-1"
-                variant="confirmModal"
-                size="confirmModal"
-                onClick={onConfirm}    
-            >
-                {confirmText}
-            </Button>
-            <Button
-                className="flex-1"
-                variant="confirmModal"
+                variant="confirmModalCancel"
                 size="confirmModal"
                 onClick={onCancel}    
             >
                 {cancelText}
+            </Button>
+            <Button
+                className="flex-1"
+                variant="confirmModalConfirm"
+                size="confirmModal"
+                onClick={onConfirm}    
+            >
+                {confirmText}
             </Button>
         </div>
       </div>

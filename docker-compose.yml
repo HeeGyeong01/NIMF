@@ -35,6 +35,8 @@ services:
     container_name: ai-server
     ports:
       - "8000:8000"
+    environment:
+      - YOLO_DEVICE=cpu
     restart: unless-stopped
     networks:
       - app-network
