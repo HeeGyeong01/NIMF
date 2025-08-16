@@ -7,6 +7,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useNavigate } from 'react-router-dom';
 import CheckIcon from '@/assets/icons/check.svg?react';
 import XIcon from '@/assets/icons/x.svg?react';
+import ConfirmModal from '@/modals/ConfirmModal';
 
 const iconStyle = 'w-4 h-4 mr-2';
 
@@ -14,31 +15,43 @@ function Pricing() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const isLoggedIn = useAuthStore((s) => s.isLoggedIn);
-  const [ selectedPlan, setSelectedPlan ] = useState(null);
+
+  // 서버 요청 중 플랜(중복 클릭 방지 용)
+  const [selectedPlan, setSelectedPlan] = useState(null);
+
+  // 모달 상태
+  const [isConfirmOpen, setIsConfirmOpen] = useState(false);
+  const [pendingPlan, setPendingPlan] = useState(null);
+
+  const openConfirm = (plan) => {
+    if (!isLoggedIn) {
+      navigate('/login');
+      return;
+    }
+    // 같은 플랜이거나 서버 처리중이면 무시
+    if (user?.pricing === plan || selectedPlan) return;
+
+    setPendingPlan(plan);
+    setIsConfirmOpen(true);
+  };
+
+  const closeConfirm = () => {
+    setIsConfirmOpen(false);
+    setPendingPlan(null);
+  };
 
   const updateUserPlan = async (newPlan) => {
-    console.log('플랜 변경 시도:', newPlan);
-
     if (!user?.email) {
       alert('로그인이 필요합니다.');
       return;
     }
 
-    // 중복 클릭 방지
     if (user.pricing === newPlan || selectedPlan) return;
 
-    // 롤백 대비
-    const prevUser = user; 
-    
+    const prevUser = user;
     try {
       setSelectedPlan(newPlan);
-      // 서버에 플랜 변경 요청
-      const response = await axios.put("/user/pricing", {
-        // user_email: user.email,
-        pricing: newPlan,
-      })
-
-      // console.log("서버 응답:", response.data)
+      const response = await axios.put('/user/pricing', { pricing: newPlan });
 
       if (response.data?.success) {
         useAuthStore.setState({
@@ -46,17 +59,15 @@ function Pricing() {
             ...user,
             pricing: response.data.pricing,
           },
-        })
-        alert(`플랜이 ${newPlan}로 변경되었습니다.`)
-        navigate('/studio')
+        });
+        const PLAN_LABEL = { free: 'Free', pro: 'Pro', business: 'Business' };
+        alert(`플랜이 ${PLAN_LABEL[newPlan] ?? newPlan}로 변경되었습니다.`);
       } else {
-        // 실패 시 롤백
         useAuthStore.setState({ user: prevUser });
         alert(response.data?.message || '플랜 변경에 실패했습니다.');
       }
     } catch (error) {
       console.error('에러 발생:', error);
-      // 오류 시 롤백
       useAuthStore.setState({ user: prevUser });
       alert('플랜 변경 중 오류가 발생했습니다.');
     } finally {
@@ -121,7 +132,7 @@ function Pricing() {
           text={<span>금지어 설정 기능 사용 불가능</span>}
         />,
       ],
-      onClick: () => updateUserPlan('free'),
+      onClick: () => openConfirm('free'),
       disabled: ['free'].includes(userPlan),
     },
     {
@@ -152,7 +163,7 @@ function Pricing() {
           }
         />,
       ],
-      onClick: () => updateUserPlan('pro'),
+      onClick: () => openConfirm('pro'),
       disabled: ['pro'].includes(userPlan),
     },
     {
@@ -188,7 +199,7 @@ function Pricing() {
           text={<span>최대 10명까지 공동 사용 가능</span>}
         />,
       ],
-      onClick: () => updateUserPlan('business'),
+      onClick: () => openConfirm('business'),
       disabled: ['business'].includes(userPlan),
     },
   ];
@@ -206,12 +217,14 @@ function Pricing() {
             NIMF는 다양한 니즈에 맞춘 요금제를 제공합니다.
           </div>
         </div>
+
         {/* 요금제 카드 배치 */}
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6 w-full">
           {plans.map((plan, idx) => (
             <PricingCard key={idx} {...plan} />
           ))}
         </div>
+
         <button
           onClick={() => navigate('/studio')}
           className="self-stretch text-center text-neutral-400 text-sm font-semibold leading-tight"
@@ -219,6 +232,27 @@ function Pricing() {
           지금 요금제를 유지할게요 &gt;
         </button>
       </div>
+
+      {/* ✅ 확인 모달 */}
+      <ConfirmModal
+        isOpen={isConfirmOpen}
+        onClose={closeConfirm}
+        onCancel={closeConfirm}
+        onConfirm={() => {
+          const plan = pendingPlan;
+          closeConfirm(); // 모달 먼저 닫고
+          updateUserPlan(plan); // 실제 변경 호출
+        }}
+        title="요금제 변경"
+        body={
+          pendingPlan
+            ? `정말로 요금제를 '${pendingPlan}'(으)로 변경하시겠습니까?`
+            : '정말로 요금제를 변경하시겠습니까?'
+        }
+        confirmText="예"
+        cancelText="아니오"
+        iconVariant="pricing"
+      />
     </div>
   );
 }
