@@ -32,7 +32,7 @@ CLASS_CATEGORY_MAPPING = {
     1: '음주',
     2: '날카로운 도구',
     3: '흡연',
-    4: '흡연',
+    4: '날카로운 도구',
     5: '날카로운 도구',
     6: '화기류',
     7: '총기류',
@@ -45,7 +45,7 @@ CLASS_NAMES = {
     1: '술잔', 
     2: '드라이버',
     3: '담배',
-    4: '담배',
+    4: '커터칼',
     5: '칼',
     6: '불',
     7: '총',
@@ -123,8 +123,14 @@ class VideoProcessor:
             'processed_frames': 0,
             'processing_time': 0.0,
             'detection_time': 0.0,
-            'objects_detected': 0
+            'objects_detected': 0,
+            'avg_fps': 0.0
         }
+        
+        # FPS 계산을 위한 간단한 상태
+        self._fps_start_time = None
+        self._fps_processed_frames = 0
+        self._fps_logged_30s = False
         
         # ByteTrack ID 관리
         self.max_track_id = -1  # 지금까지 본 가장 큰 track_id
@@ -210,6 +216,19 @@ class VideoProcessor:
                 
                 # 마지막 처리된 프레임 업데이트
                 self.last_processed_frame = processed_frame
+                
+                # 평균 FPS 업데이트 (처리된 프레임 수 / 경과 시간)
+                now = time()
+                if self._fps_start_time is None:
+                    self._fps_start_time = now
+                self._fps_processed_frames += 1
+                elapsed = max(now - self._fps_start_time, 1e-6)
+                self.processing_stats['avg_fps'] = self._fps_processed_frames / elapsed
+                
+                # 최초 30초 경과 후 한 번만 평균 FPS 출력
+                if not self._fps_logged_30s and elapsed >= 30.0:
+                    print(f"📈 평균 처리 FPS(30초): {self.processing_stats['avg_fps']:.2f}")
+                    self._fps_logged_30s = True
                 
                 # print(f"🔄 프레임 처리 완료 (스레드): {self.frame_count}")
                 
@@ -485,8 +504,14 @@ class VideoProcessor:
             'processed_frames': 0,
             'processing_time': 0.0,
             'detection_time': 0.0,
-            'objects_detected': 0
+            'objects_detected': 0,
+            'avg_fps': 0.0
         }
+        
+        # FPS 상태 초기화
+        self._fps_start_time = None
+        self._fps_processed_frames = 0
+        self._fps_logged_30s = False
     
     def set_data_channel(self, data_channel):
         """
