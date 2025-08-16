@@ -8,6 +8,8 @@ AI 서버 설정 관리 모듈
 
 import os
 from typing import Optional
+import dotenv
+dotenv.load_dotenv()
 
 class Config:
     """
@@ -16,11 +18,16 @@ class Config:
     
     # YOLO 모델 설정
     YOLO_MODEL_PATH: str = os.getenv("YOLO_MODEL_PATH", "best.pt")
+    YOLO_DEVICE: str = os.getenv("YOLO_DEVICE", "cpu")  # cpu 또는 cuda
     
     # 서버 설정
     HOST: str = os.getenv("HOST", "0.0.0.0")
     PORT: int = int(os.getenv("PORT", "8000"))
     STREAMING_SERVER_URL: str = os.getenv("STREAMING_SERVER_URL", "http://localhost:5002")
+    
+    # Twilio 설정 (TURN 서버용)
+    TWILIO_ACCOUNT_SID: str = os.getenv("ACCOUNT_SID", "")
+    TWILIO_AUTH_TOKEN: str = os.getenv("AUTH_TOKEN", "")
     
     # WebRTC 설정
     ICE_SERVERS = [
@@ -45,6 +52,24 @@ class Config:
         return cls.YOLO_MODEL_PATH
     
     @classmethod
+    def get_yolo_device(cls) -> str:
+        """
+        YOLO 디바이스를 반환합니다.
+        
+        @returns {str} YOLO 디바이스 (cpu 또는 cuda)
+        """
+        return cls.YOLO_DEVICE
+    
+    @classmethod
+    def get_twilio_credentials(cls) -> tuple:
+        """
+        Twilio 인증 정보를 반환합니다.
+        
+        @returns {tuple} (account_sid, auth_token)
+        """
+        return cls.TWILIO_ACCOUNT_SID, cls.TWILIO_AUTH_TOKEN
+    
+    @classmethod
     def set_yolo_model_path(cls, model_path: str):
         """
         YOLO 모델 경로를 설정합니다.
@@ -61,8 +86,11 @@ class Config:
         """
         print("📋 AI 서버 설정:")
         print(f"   YOLO 모델: {cls.YOLO_MODEL_PATH}")
+        print(f"   YOLO 디바이스: {cls.YOLO_DEVICE}")
         print(f"   서버 주소: {cls.HOST}:{cls.PORT}")
         print(f"   스트리밍 서버: {cls.STREAMING_SERVER_URL}")
+        print(f"   Twilio Account SID: {'설정됨' if cls.TWILIO_ACCOUNT_SID else '설정되지 않음'}")
+        print(f"   Twilio Auth Token: {'설정됨' if cls.TWILIO_AUTH_TOKEN else '설정되지 않음'}")
         print(f"   물체 감지: {'활성화' if cls.OBJECT_DETECTION_ENABLED else '비활성화'}")
         print(f"   음성 인식: {'활성화' if cls.AUDIO_RECOGNITION_ENABLED else '비활성화'}")
         print(f"   감지 신뢰도: {cls.OBJECT_DETECTION_CONFIDENCE}")

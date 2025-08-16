@@ -1,24 +1,14 @@
-// components/common/Modal/ConfirmModal.jsx
-
-import React, {useEffect} from 'react';
+import React, { useEffect } from 'react';
 import PlayIcon from '@/assets/icons/play.svg?react';
+import PricingIcon from '@/assets/icons/pricing.svg?react';
 import CloseIcon from '@/assets/icons/x.svg?react';
 import { Button } from '@/components/ui/button';
 
 /**
- * 재사용 가능한 confirm 모달 컴포넌트
- *
- * @param {boolean} isOpen - 모달 열림 여부
- * @param {function} onClose - 모달 닫기 핸들러
- * 
- * @param {function} onConfirm - 확인 버튼 클릭 시 실행될 함수
- * @param {function} onCancel - 취소 버튼 클릭 시 실행될 함수
- * 
- * @param {string} title - 모달 제목
- * @param {string} body - 메인 메시지
- * 
- * @param {string} confirmText - 확인 버튼 라벨
- * @param {string} cancelText - 취소 버튼 라벨
+ * Props
+ * - icon: ReactNode (예: <PricingIcon className="..." />) — 있으면 이걸 우선 사용
+ * - iconVariant: 'play' | 'pricing' — icon이 없을 때만 사용, 기본 'play'
+ * - iconClassName: 아이콘 공통 스타일 (기본 사이즈/색)
  */
 const ConfirmModal = ({
   isOpen,
@@ -29,36 +19,42 @@ const ConfirmModal = ({
   body,
   confirmText = '확인',
   cancelText = '취소',
+  icon,
+  iconVariant = 'play',
+  iconClassName = 'text-emerald-400 w-[60px] h-[60px]',
 }) => {
   const stopPropagation = (e) => e.stopPropagation();
-  useEffect(()=>{
+
+  useEffect(() => {
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape'){
-        onClose();
-      }
+      if (e.key === 'Escape') onClose();
     };
-    
-    if(isOpen){
-      window.addEventListener('keydown', handleKeyDown);
-    }
-    
-    return ()=>{
-      window.removeEventListener('keydown', handleKeyDown);
-    };
+    if (isOpen) window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
+
   if (!isOpen) return null;
 
+  const FallbackIcon = iconVariant === 'pricing' ? PricingIcon : PlayIcon;
+  const HeaderIcon = icon ?? <FallbackIcon className={iconClassName} />;
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 flex justify-center items-center" onClick={onClose}>
-      <div className="bg-zinc-900 rounded-xl p-6 flex flex-col gap-6 items-center relative w-[360px] max-w-[90%]" onClick={stopPropagation}>
-        {/* 닫기 버튼 */}
-        <button className='absolute top-4 right-4' onClick={onClose}>
-            <CloseIcon className="w-5 h-5 text-zinc-500"/>
+    <div
+      className="fixed inset-0 z-50 bg-black/50 flex justify-center items-center"
+      onClick={onClose}
+    >
+      <div
+        className="bg-zinc-900 rounded-xl p-6 flex flex-col gap-6 items-center relative w-[360px] max-w-[90%]"
+        onClick={stopPropagation}
+      >
+        {/* 닫기 */}
+        <button className="absolute top-4 right-4" onClick={onClose}>
+          <CloseIcon className="w-5 h-5 text-zinc-500" />
         </button>
 
         {/* 헤더 */}
         <div className="flex flex-col items-center gap-2 w-full">
-            <PlayIcon className="text-emerald-400 w-[60px] h-[60px]"/>
+          {HeaderIcon}
           <h2 className="text-zinc-50 text-2xl font-bold text-center">{title}</h2>
         </div>
 
@@ -67,24 +63,24 @@ const ConfirmModal = ({
           <p className="text-zinc-50 text-sm font-normal text-center">{body}</p>
         </div>
 
-        {/* 푸터 버튼 */}
+        {/* 푸터 */}
         <div className="flex flex-row gap-2 w-full">
-            <Button
-                className="flex-1"
-                variant="confirmModal"
-                size="confirmModal"
-                onClick={onConfirm}    
-            >
-                {confirmText}
-            </Button>
-            <Button
-                className="flex-1"
-                variant="confirmModal"
-                size="confirmModal"
-                onClick={onCancel}    
-            >
-                {cancelText}
-            </Button>
+          <Button
+            className="flex-1"
+            variant="confirmModalCancel"
+            size="confirmModal"
+            onClick={onCancel}
+          >
+            {cancelText}
+          </Button>
+          <Button
+            className="flex-1"
+            variant="confirmModalConfirm"
+            size="confirmModal"
+            onClick={onConfirm}
+          >
+            {confirmText}
+          </Button>
         </div>
       </div>
     </div>

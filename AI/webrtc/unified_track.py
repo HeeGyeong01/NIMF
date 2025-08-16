@@ -49,7 +49,7 @@ class UnifiedMediaTrack:
         """
         처리된 오디오 트랙을 반환합니다.
         
-        @returns {AudioEchoTrack} 처리된 오디오 트랙
+        @returns {AudioProcessor} 처리된 오디오 트랙
         """
         return self.audio_track
         

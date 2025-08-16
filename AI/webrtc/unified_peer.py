@@ -12,12 +12,15 @@ import os
 # 현재 디렉토리를 Python 경로에 추가
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
+import asyncio
 from aiortc import RTCPeerConnection, RTCIceServer, RTCConfiguration
-# 음성 테스트를 위해 비디오 관련 import 비활성화
-from unified_track import UnifiedMediaTrack
+from aiortc.contrib.media import MediaRelay
+from unified_track import UnifiedMediaTrack, VideoEchoTrack
 from ai_audio.audio_processor import AudioProcessor
-from unified_track import VideoEchoTrack
-import json
+from webrtc.audio_processor import AudioEchoTrack
+import config
+
+from aiortc.contrib.media import MediaRelay
 
 def create_unified_peer_connection(websocket, manager, session_id):
     """
@@ -33,6 +36,37 @@ def create_unified_peer_connection(websocket, manager, session_id):
         RTCIceServer(urls=["stun:stun1.l.google.com:19302"]),
         RTCIceServer(urls=["stun:stun2.l.google.com:19302"]),  # 추가 STUN 서버
     ]
+    
+    # Twilio TURN 서버 추가 (환경변수가 설정된 경우)
+    account_sid, auth_token = config.config.get_twilio_credentials()
+    if account_sid and auth_token:
+        try:
+            # Twilio TURN 서버 정보 추가
+            # 실제 구현에서는 Twilio API를 호출하여 토큰을 생성해야 하지만,
+            # 여기서는 기본 TURN 서버 URL을 사용
+            ice_servers.extend([
+                RTCIceServer(
+                    urls=["turn:global.turn.twilio.com:3478?transport=udp"],
+                    username=account_sid,
+                    credential=auth_token
+                ),
+                RTCIceServer(
+                    urls=["turn:global.turn.twilio.com:3478?transport=tcp"],
+                    username=account_sid,
+                    credential=auth_token
+                ),
+                RTCIceServer(
+                    urls=["turn:global.turn.twilio.com:443?transport=tcp"],
+                    username=account_sid,
+                    credential=auth_token
+                )
+            ])
+            print("✅ Twilio TURN 서버가 ICE 서버에 추가되었습니다.")
+        except Exception as e:
+            print(f"⚠️ Twilio TURN 서버 추가 실패: {e}")
+    else:
+        print("⚠️ Twilio 인증 정보가 설정되지 않아 TURN 서버를 사용할 수 없습니다.")
+    
     configuration = RTCConfiguration(
         iceServers=ice_servers
         # bundlePolicy와 rtcpMuxPolicy는 aiortc에서 지원하지 않음
@@ -41,17 +75,20 @@ def create_unified_peer_connection(websocket, manager, session_id):
 
     # 사전 트랜시버 추가로 초기 SDP 방향성 안정화 (브라우저 offer의 sendrecv 대응)
     try:
-        pc.addTransceiver("audio", direction="recvonly")
+        pc.addTransceiver("audio", direction="sendrecv")
     except Exception as e:
         print(f"transceiver(audio) 추가 실패: {e}")
     try:
-        pc.addTransceiver("video", direction="recvonly")
+        pc.addTransceiver("video", direction="sendrecv")
     except Exception as e:
         print(f"transceiver(video) 추가 실패: {e}")
 
     # 통합 미디어 트랙 처리기 생성
     unified_processor = UnifiedMediaTrack()
-
+    
+    # MediaRelay 생성 (안정적인 미디어 전송을 위해)
+    relay = MediaRelay()
+    
     @pc.on("track")
     def on_track(track):
         """
@@ -67,21 +104,26 @@ def create_unified_peer_connection(websocket, manager, session_id):
 
             # 음성 인식 시작
             echo_track.start_speech_recognition()
-            pc.addTrack(echo_track)
 
-            # 트랙 저장 -> 스트리밍 서버에도 추가하기
-            manager.added_tracks[session_id]['audio'] = echo_track
-            
+            # 클라이언트와 스트리밍 서버의 트랙 분리
+            client_track = relay.subscribe(echo_track)
+            streaming_track = relay.subscribe(echo_track)
+
+            # 클라이언트 pc트랙 추가
+            pc.addTrack(client_track)
+
+            # 같은 트랙 저장 -> 스트리밍 서버에도 추가하기
+            manager.added_tracks[session_id]['audio'] = streaming_track
+
             # source_tracks에도 저장 (main.py에서 사용)
             if session_id not in manager.source_tracks:
                 manager.source_tracks[session_id] = {}
-            manager.source_tracks[session_id]['audio'] = echo_track
-
+            manager.source_tracks[session_id]['audio'] = client_track
             
         elif track.kind == "video":
             print("📹 비디오 트랙 수신: ", track)
             echo_track = VideoEchoTrack(track)
-            # echo_track = track
+            
             pc.addTrack(echo_track)
 
             # 트랙 저장 -> 스트리밍 서버에도 추가하기
@@ -139,5 +181,11 @@ def create_unified_peer_connection(websocket, manager, session_id):
             print("❌ WebRTC 연결 실패 - ICE 후보 확인 필요")
         elif pc.connectionState == "connected":
             print("✅ WebRTC 연결 성공!")
+            
+            # 송신자/수신자 정보 출력
+            print(f"📤 Senders: {len(pc.getSenders())}")
+            print(f"📥 Receivers: {len(pc.getReceivers())}")
+            for i, transceiver in enumerate(pc.getTransceivers()):
+                print(f"🔄 Transceiver {i}: {transceiver.direction} - {transceiver.kind}")
 
     return pc

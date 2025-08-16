@@ -2,7 +2,7 @@
 # FastAPI + WebRTC + 비디오/오디오 처리 서버
 
 # Python 3.10 베이스 이미지 사용
-FROM python:3.10-slim
+FROM python:3.10-bullseye
 
 # 작업 디렉토리 설정
 WORKDIR /app
@@ -32,6 +32,13 @@ COPY . .
 # YOLO 설정 디렉토리 생성 (권한 문제 해결)
 RUN mkdir -p /tmp/ultralytics && chmod 777 /tmp/ultralytics
 ENV YOLO_CONFIG_DIR=/tmp/ultralytics
+
+# YOLO 디바이스 설정 (CPU 사용)
+ENV YOLO_DEVICE=cpu
+
+# Twilio 환경변수 (런타임에 주입됨)
+ENV ACCOUNT_SID=""
+ENV AUTH_TOKEN=""
 
 # 포트 노출 (FastAPI 서버 포트)
 EXPOSE 8000

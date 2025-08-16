@@ -35,6 +35,7 @@ export default function StudioFooter({
   // 방송 시간 측정
   const liveTime = useRef(0);
   const intervalRef = useRef(null);
+  const openFromStartRef = useRef(false);
   const [, forceUpdate] = useState(0); // 시간 업데이트용 리렌더
   const testKey = import.meta.env.VITE_TEST_KEY; // test용 stream key
   const AI_BASE = import.meta.env.VITE_AI_BASE_URL;
@@ -44,7 +45,7 @@ export default function StudioFooter({
   const [pending, setPending] = useState(false);
 
   // ✅ 송출서버(5002) 루트. 절대 /api 붙이지 마세요.
-  const STREAM_BASE = import.meta.env.VITE_STREAM_BASE_URL || 'http://localhost:5002';
+  const STREAM_BASE = import.meta.env.VITE_AI_BASE_URL;
 
   const getSelectedStream = () => {
     const list = youtubeConfig?.streamList || [];
@@ -80,9 +81,9 @@ export default function StudioFooter({
       if (Array.isArray(youtubeConfig?.streamList) && youtubeConfig.streamList.length > 0) {
         setYoutubeConfig?.((p) => ({ ...p, selectedStreamId: null }));
         setIsYouTubeSettingOpen?.(true);
-        alert('방송 시작 전, 사용할 스트림을 선택하세요.');
+        alert('방송에 사용할 스트림을 선택하세요.');
       } else {
-        alert('YouTube 스트림 목록을 먼저 불러오세요.');
+        alert('송출할 플랫폼을 먼저 선택하세요');
       }
       return;
     }
@@ -132,14 +133,43 @@ export default function StudioFooter({
 
   const handleLiveToggle = async () => {
     if (pending) return;
-    if(!isLive) {
+
+    if (!isLive) {
+      const list = youtubeConfig?.streamList || [];
+      const hasList = Array.isArray(list) && list.length > 0;
+      const hasKey = !!extractStreamKey(); // 선택된 스트림의 streamName 존재 여부
+
+      // 1) 스트림 목록 자체가 없음 → 먼저 받아오라고 안내
+      if (!hasList) {
+        alert('송출할 플랫폼을 먼저 선택하세요');
+        return;
+      }
+      // 2) 목록은 있는데 선택/키가 없음 → 선택 안내 + 유튜브 세팅 모달 열기
+      if (!hasKey) {
+        alert('방송에 사용할 스트림을 선택하세요.');
+        openFromStartRef.current = true;
+        setIsYouTubeSettingOpen?.(true);
+        return;
+      }
+      // 3) 선택까지 끝났으면 → 저장 확인 모달
       openSaveConfirmModal?.();
-    } else {
-      await stop();
+      return;
     }
+    // 이미 라이브 중이면 종료
+    await stop();
   };
 
-  // ✅ 부모가 결정(true/false) 내려주면 여기서 실제로 송출/녹화를 처리
+  // 유튜브 모달에서 선택 완료되면(= selectedStreamId 변경) 자동으로 저장 모달 오픈
+  useEffect(() => {
+    if (!openFromStartRef.current) return; // 방송 시작 흐름으로 연 모달이 아닐 때는 무시
+    const key = extractStreamKey();
+    if (key) {
+      openFromStartRef.current = false; // 1회성 플래그 해제
+      openSaveConfirmModal?.(); // 저장 모달 즉시 오픈
+    }
+  }, [youtubeConfig?.selectedStreamId, youtubeConfig?.streamList]);
+
+  // 부모가 결정(true/false) 내려주면 여기서 실제로 송출/녹화를 처리
   useEffect(() => {
     if (recordDecision === null) return; // 아직 결정 없음
     (async () => {
@@ -154,7 +184,6 @@ export default function StudioFooter({
       }
     })();
   }, [recordDecision]);
-
 
   // 로그 초기화
   const clearLogs = useWebrtcStore((s) => s.clearLogs);
@@ -309,7 +338,7 @@ export default function StudioFooter({
             {formatTime(liveTime.current)}
           </span>
         </div>
-        
+
         <div className="hidden sm:flex flex-col items-end mr-3">
           <span className="text-xs text-zinc-500">선택된 스트림</span>
           <button

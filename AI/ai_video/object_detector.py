@@ -90,13 +90,38 @@ class YOLODetector(BaseObjectDetector):
             return False
         
         try:
+            print(f"🔧 YOLO 모델 로딩 시작: {self.model_path}")
+            
+            # 모델 파일 존재 확인
+            import os
+            if not os.path.exists(self.model_path):
+                logging.error(f"모델 파일이 존재하지 않습니다: {self.model_path}")
+                return False
+            
+            # 파일 크기 확인
+            file_size = os.path.getsize(self.model_path)
+            print(f"📁 모델 파일 크기: {file_size / (1024*1024):.2f} MB")
+            
+            if file_size < 1024*1024:  # 1MB 미만이면 의심스러움
+                logging.warning(f"모델 파일이 너무 작습니다: {file_size} bytes")
+            
             self.model = YOLO(self.model_path)
+            # CPU로 실행하도록 설정
+            self.model.to('cpu')
             self.class_names = self.model.names
             self.is_initialized = True
-            logging.info(f"YOLO 모델이 초기화되었습니다: {self.model_path}")
+            logging.info(f"YOLO 모델이 CPU로 초기화되었습니다: {self.model_path}")
             return True
+            
         except Exception as e:
             logging.error(f"YOLO 모델 초기화 실패: {e}")
+            print(f"❌ YOLO 모델 초기화 실패: {e}")
+            print(f"   모델 경로: {self.model_path}")
+            print(f"   오류 타입: {type(e).__name__}")
+            
+            # 더 자세한 오류 정보 출력
+            import traceback
+            traceback.print_exc()
             return False
     
     def detect(self, image: np.ndarray) -> List[DetectionResult]:
@@ -113,8 +138,8 @@ class YOLODetector(BaseObjectDetector):
         start_time = time()
         
         try:
-            # YOLO 추론 실행 (ByteTrack 적용)
-            results = self.model.track(image, conf=self.confidence_threshold, tracker="bytetrack.yaml", verbose=False)
+            # YOLO 추론 실행 (ByteTrack 적용, CPU 사용)
+            results = self.model.track(image, conf=self.confidence_threshold, tracker="bytetrack.yaml", verbose=False, device='cpu')
             
             detections = []
             
@@ -283,7 +308,7 @@ class DetectionVisualizer:
         
         # 블러 설정 (기본적으로 활성화)
         self.enable_blur = True
-        self.blur_strength = 15  # 블러 강도 (홀수)
+        self.blur_strength = 35# 블러 강도 (홀수)
         self.blur_classes = set()  # 블러 적용할 클래스 ID들 (빈 집합 = 모든 클래스)
         print("🔒 블러 기능이 기본적으로 활성화되었습니다.")
     
@@ -294,7 +319,7 @@ class DetectionVisualizer:
             colors[i] = tuple(np.random.randint(0, 255, 3).tolist())
         return colors
     
-    def enable_object_blur(self, enable: bool = True, blur_classes: Optional[List[int]] = None, blur_strength: int = 15):
+    def enable_object_blur(self, enable: bool = True, blur_classes: Optional[List[int]] = None, blur_strength: int = 50):
         """
         물체 블러 기능을 설정합니다.
         
@@ -378,49 +403,49 @@ class DetectionVisualizer:
             print("⚠️ 블러 기능이 비활성화되어 있습니다.")
         
         # 그 다음 바운딩 박스와 라벨 그리기
-        for detection in detections:
-            x1, y1, x2, y2 = detection.bbox
+        # for detection in detections:
+        #     x1, y1, x2, y2 = detection.bbox
             
-            # 색상 가져오기
-            color = self.colors.get(detection.class_id, (0, 255, 0))
+        #     # 색상 가져오기
+        #     color = self.colors.get(detection.class_id, (0, 255, 0))
             
-            # 바운딩 박스 그리기
-            cv2.rectangle(result_image, (x1, y1), (x2, y2), color, self.thickness)
+        #     # 바운딩 박스 그리기
+        #     cv2.rectangle(result_image, (x1, y1), (x2, y2), color, self.thickness)
             
-            # 라벨 텍스트 (track_id 포함)
-            if detection.track_id is not None:
-                label = f"{detection.class_name} ID:{detection.track_id}: {detection.confidence:.2f}"
-            else:
-                label = f"{detection.class_name}: {detection.confidence:.2f}"
+        #     # 라벨 텍스트 (track_id 포함)
+        #     if detection.track_id is not None:
+        #         label = f"{detection.class_name} ID:{detection.track_id}: {detection.confidence:.2f}"
+        #     else:
+        #         label = f"{detection.class_name}: {detection.confidence:.2f}"
             
-            # 텍스트 크기 계산
-            (text_width, text_height), baseline = cv2.getTextSize(
-                label, self.font, self.font_scale, self.thickness
-            )
+        #     # 텍스트 크기 계산
+        #     (text_width, text_height), baseline = cv2.getTextSize(
+        #         label, self.font, self.font_scale, self.thickness
+        #     )
             
-            # 라벨 배경 그리기
-            cv2.rectangle(
-                result_image,
-                (x1, y1 - text_height - baseline - 5),
-                (x1 + text_width, y1),
-                color,
-                -1
-            )
+        #     # 라벨 배경 그리기
+        #     cv2.rectangle(
+        #         result_image,
+        #         (x1, y1 - text_height - baseline - 5),
+        #         (x1 + text_width, y1),
+        #         color,
+        #         -1
+        #     )
             
-            # 라벨 텍스트 그리기
-            cv2.putText(
-                result_image,
-                label,
-                (x1, y1 - baseline - 5),
-                self.font,
-                self.font_scale,
-                (255, 255, 255),
-                self.thickness
-            )
+        #     # 라벨 텍스트 그리기
+        #     cv2.putText(
+        #         result_image,
+        #         label,
+        #         (x1, y1 - baseline - 5),
+        #         self.font,
+        #         self.font_scale,
+        #         (255, 255, 255),
+        #         self.thickness
+        #     )
             
-            # 중심점 그리기
-            center_x, center_y = detection.center
-            cv2.circle(result_image, (center_x, center_y), 3, color, -1)
+        #     # 중심점 그리기
+        #     center_x, center_y = detection.center
+        #     cv2.circle(result_image, (center_x, center_y), 3, color, -1)
         
         return result_image
     
