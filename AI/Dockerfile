@@ -36,6 +36,10 @@ ENV YOLO_CONFIG_DIR=/tmp/ultralytics
 # YOLO 디바이스 설정 (CPU 사용)
 ENV YOLO_DEVICE=cpu
 
+# Twilio 환경변수 (런타임에 주입됨)
+ENV ACCOUNT_SID=""
+ENV AUTH_TOKEN=""
+
 # 포트 노출 (FastAPI 서버 포트)
 EXPOSE 8000
 

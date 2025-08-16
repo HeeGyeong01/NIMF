@@ -1,11 +1,47 @@
 const wrtc = require('wrtc');
 const { bindPeerEvents } = require('./bind-peer-events');
+const dotenv = require('dotenv');
 
-// ice servers
+// dotenv 로드 (app.js에서 이미 로드되었지만 안전을 위해 다시 로드)
+dotenv.config();
+
+// Twilio 설정 (TURN 서버용)
+const accountSid = process.env.ACCOUNT_SID;
+const authToken = process.env.AUTH_TOKEN;
+
+// 기본 STUN 서버
 const iceServers = [
   { urls: 'stun:stun.l.google.com:19302' },
   { urls: 'stun:stun1.l.google.com:19302' },
 ];
+
+// Twilio TURN 서버 추가 (환경변수가 설정된 경우)
+if (accountSid && authToken) {
+  try {
+    iceServers.push(
+      {
+        urls: 'turn:global.turn.twilio.com:3478?transport=udp',
+        username: accountSid,
+        credential: authToken
+      },
+      {
+        urls: 'turn:global.turn.twilio.com:3478?transport=tcp',
+        username: accountSid,
+        credential: authToken
+      },
+      {
+        urls: 'turn:global.turn.twilio.com:443?transport=tcp',
+        username: accountSid,
+        credential: authToken
+      }
+    );
+    console.log('✅ Twilio TURN 서버가 ICE 서버에 추가되었습니다.');
+  } catch (error) {
+    console.error('⚠️ Twilio TURN 서버 추가 실패:', error);
+  }
+} else {
+  console.log('⚠️ Twilio 인증 정보가 설정되지 않아 TURN 서버를 사용할 수 없습니다.');
+}
 
 // 세션별로 PeerConnection 관리하기
 const socketToSession = new Map(); // socket.id -> sessionId

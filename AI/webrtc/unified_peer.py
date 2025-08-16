@@ -18,7 +18,7 @@ from aiortc.contrib.media import MediaRelay
 from unified_track import UnifiedMediaTrack, VideoEchoTrack
 from ai_audio.audio_processor import AudioProcessor
 from webrtc.audio_processor import AudioEchoTrack
-
+import config
 
 from aiortc.contrib.media import MediaRelay
 
@@ -36,6 +36,37 @@ def create_unified_peer_connection(websocket, manager, session_id):
         RTCIceServer(urls=["stun:stun1.l.google.com:19302"]),
         RTCIceServer(urls=["stun:stun2.l.google.com:19302"]),  # 추가 STUN 서버
     ]
+    
+    # Twilio TURN 서버 추가 (환경변수가 설정된 경우)
+    account_sid, auth_token = config.config.get_twilio_credentials()
+    if account_sid and auth_token:
+        try:
+            # Twilio TURN 서버 정보 추가
+            # 실제 구현에서는 Twilio API를 호출하여 토큰을 생성해야 하지만,
+            # 여기서는 기본 TURN 서버 URL을 사용
+            ice_servers.extend([
+                RTCIceServer(
+                    urls=["turn:global.turn.twilio.com:3478?transport=udp"],
+                    username=account_sid,
+                    credential=auth_token
+                ),
+                RTCIceServer(
+                    urls=["turn:global.turn.twilio.com:3478?transport=tcp"],
+                    username=account_sid,
+                    credential=auth_token
+                ),
+                RTCIceServer(
+                    urls=["turn:global.turn.twilio.com:443?transport=tcp"],
+                    username=account_sid,
+                    credential=auth_token
+                )
+            ])
+            print("✅ Twilio TURN 서버가 ICE 서버에 추가되었습니다.")
+        except Exception as e:
+            print(f"⚠️ Twilio TURN 서버 추가 실패: {e}")
+    else:
+        print("⚠️ Twilio 인증 정보가 설정되지 않아 TURN 서버를 사용할 수 없습니다.")
+    
     configuration = RTCConfiguration(
         iceServers=ice_servers
         # bundlePolicy와 rtcpMuxPolicy는 aiortc에서 지원하지 않음

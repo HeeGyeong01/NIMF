@@ -19,11 +19,8 @@ from server.dependencies import get_connection_manager
 from server.websocket_handler import handle_webrtc_message
 from session_state_manager import session_state_manager
 # 음성 테스트를 위해 비디오 프로세서 import 비활성화
-# from ai_video.video_processor import initialize_global_yolo_model, is_global_yolo_initialized
+from ai_video.video_processor import initialize_global_yolo_model, is_global_yolo_initialized
 
-
-
-# 비디오 처리 비활성화를 위한 더미 함수들
 from config import config
 import json
 import asyncio
@@ -36,7 +33,6 @@ import logging
 # 로깅 설정
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
-from ai_video.video_processor import initialize_global_yolo_model
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -62,7 +58,6 @@ async def lifespan(app: FastAPI):
     print("🛑 서버 종료 중...")
 
 app = FastAPI(title="FastAPI Unified Media Server", version="1.0.0", lifespan=lifespan)
-
 # FastAPI 상태로 등록
 app.state.session_manager = session_state_manager
 
@@ -204,6 +199,35 @@ async def start_stream(session_id: str, body: dict, manager = Depends(get_connec
 
     # WebRTC 클라이언트 생성 (AI 서버 -> Streaming 서버)
     ice_servers = [RTCIceServer(urls=["stun:stun.l.google.com:19302"])]
+    
+    # Twilio TURN 서버 추가 (환경변수가 설정된 경우)
+    account_sid, auth_token = config.config.get_twilio_credentials()
+    if account_sid and auth_token:
+        try:
+            # Twilio TURN 서버 정보 추가
+            ice_servers.extend([
+                RTCIceServer(
+                    urls=["turn:global.turn.twilio.com:3478?transport=udp"],
+                    username=account_sid,
+                    credential=auth_token
+                ),
+                RTCIceServer(
+                    urls=["turn:global.turn.twilio.com:3478?transport=tcp"],
+                    username=account_sid,
+                    credential=auth_token
+                ),
+                RTCIceServer(
+                    urls=["turn:global.turn.twilio.com:443?transport=tcp"],
+                    username=account_sid,
+                    credential=auth_token
+                )
+            ])
+            print(f"✅ [streaming-webrtc][{session_id}] Twilio TURN 서버가 ICE 서버에 추가되었습니다.")
+        except Exception as e:
+            print(f"⚠️ [streaming-webrtc][{session_id}] Twilio TURN 서버 추가 실패: {e}")
+    else:
+        print(f"⚠️ [streaming-webrtc][{session_id}] Twilio 인증 정보가 설정되지 않아 TURN 서버를 사용할 수 없습니다.")
+    
     pc = RTCPeerConnection(RTCConfiguration(iceServers=ice_servers))
 
     # Streaming 서버와의 WebRTC 상태 로깅
