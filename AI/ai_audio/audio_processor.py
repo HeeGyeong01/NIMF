@@ -618,9 +618,9 @@ class AudioProcessor(MediaStreamTrack):
             return ['high', 'mid', 'low']  # 기본값: 모든 카테고리
         
         level_mapping = {
-            'high': ['high'],           # high만 감지
+            'high': ['high', 'mid', 'low'], # high, mid, low 모두 감지
             'mid': ['high', 'mid'],     # high, mid 감지
-            'low': ['high', 'mid', 'low']  # 모든 카테고리 감지
+            'low': ['high'],  # high만 감지
         }
         
         return level_mapping.get(profanity_level, ['high', 'mid', 'low'])
