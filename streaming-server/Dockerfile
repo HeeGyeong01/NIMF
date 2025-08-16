@@ -26,6 +26,10 @@ RUN npm ci --legacy-peer-deps
 # 애플리케이션 코드 복사
 COPY . .
 
+# Twilio 환경변수 (런타임에 주입됨)
+ENV ACCOUNT_SID=""
+ENV AUTH_TOKEN=""
+
 # 포트 노출
 EXPOSE 5002
 
