@@ -151,6 +151,39 @@ class VideoProcessor:
         self.processing_thread = None
         self.processing_thread_running = False
         
+        # 감지 주기: N프레임마다 1회 감지, 나머지는 직전 결과 재사용
+        self.detection_stride = 3
+        self._worker_frame_index = 0
+        
+        # 모션 기반 스킵 설정
+        self.motion_enabled = True
+        self.motion_threshold = 0.02  # 변경 픽셀 비율 임계치 (2%)
+        self.motion_downscale = (160, 90)  # 모션 계산용 다운스케일 해상도
+        self.max_skip_without_detection = self.detection_stride * 3  # 안전 주기
+        self._prev_motion_frame_small = None
+        self._frames_since_last_detection = self.detection_stride  # 초기 감지 허용을 위해 stride만큼 채움
+
+        # 동적 스트라이드 설정
+        self.dynamic_stride_enabled = True
+        self.min_detection_stride = 1
+        self.max_detection_stride = 10
+        # 히스테리시스 임계값(EMA 기준): 높을수록 더 자주 줄이고, 낮을수록 더 자주 늘림
+        self.high_motion_threshold = 0.05
+        self.low_motion_threshold = 0.01
+        # 모션 EMA 설정
+        self._ema_motion = 0.0
+        self._ema_alpha = 0.3
+        # 스트라이드 변경 쿨다운
+        self._stride_cooldown_frames = 5
+        self._frames_since_last_stride_update = self._stride_cooldown_frames
+
+        # 모션 온셋 버스트 및 모션 중 최소 간격 설정
+        self.motion_stride = 1  # 모션 중 최소 감지 간격(프레임)
+        self.motion_burst_enabled = True
+        self.motion_burst_frames = 3  # 모션 시작 시 연속 감지 프레임 수
+        self._motion_burst_remaining = 0
+        self._motion_prev_above = False
+        
         # 물체 감지 초기화
         self._initialize_object_detection()
         
@@ -189,17 +222,58 @@ class VideoProcessor:
                 
                 img, original_frame = frame_data
                 
+                # 프레임 인덱스 증가 (워커 기준)
+                self._worker_frame_index += 1
+                
                 # 물체 감지 실행 (별도 스레드에서)
                 if self.enable_object_detection:
-                    detections = self._detect_objects_thread_safe(img)
+                    detections = []
+                    # 모션 비율 계산
+                    motion_ratio = 0.0
+                    if self.motion_enabled:
+                        try:
+                            motion_ratio = self._compute_motion_ratio(img)
+                        except Exception as _:
+                            motion_ratio = 0.0
+                    
+                    # 감지 실행 조건
+                    allow_window = (self._frames_since_last_detection >= self.detection_stride)
+                    safety_due = (self._frames_since_last_detection >= self.max_skip_without_detection)
+                    motion_trigger = (motion_ratio >= self.motion_threshold)
+
+                    # 모션 온셋(burst) 감지: 임계치 하->상 교차 시 즉시 몇 프레임 연속 감지
+                    if self.motion_burst_enabled:
+                        if (not self._motion_prev_above) and motion_trigger:
+                            self._motion_burst_remaining = self.motion_burst_frames
+                        self._motion_prev_above = motion_trigger
+
+                    in_burst = (self._motion_burst_remaining > 0)
+
+                    # 모션 중 최소 간격 적용: 모션이 계속되는 동안엔 motion_stride 기준 허용
+                    motion_window = (self._frames_since_last_detection >= self.motion_stride) if motion_trigger else allow_window
+
+                    run_detection = (motion_trigger and motion_window) or in_burst or safety_due
+                    
+                    if run_detection:
+                        detections = self._detect_objects_thread_safe(img)
+                        self._frames_since_last_detection = 0
+                        if in_burst:
+                            self._motion_burst_remaining = max(0, self._motion_burst_remaining - 1)
+                    else:
+                        detections = self.current_detections
+                        self._frames_since_last_detection += 1
                     
                     # 감지 결과 시각화
                     if detections:
-                        print(f"✅ {len(detections)}개 물체 감지됨")
+                        print(f"✅ {len(detections)}개 물체 감지됨 (재사용 포함)")
                         img = self.visualizer.draw_detections(img, detections)
                         # img = self.visualizer.draw_detection_count(img, detections)
                     else:
                         print("📭 물체 감지 결과 없음")
+
+                    # 동적 스트라이드 업데이트
+                    if self.dynamic_stride_enabled:
+                        self._update_dynamic_stride(motion_ratio)
                 
                 # 표준 해상도(1280x720)로 리사이즈
                 try:
@@ -274,6 +348,57 @@ class VideoProcessor:
         except Exception as e:
             print(f"물체 감지 중 오류: {e}")
             return []
+
+    def _compute_motion_ratio(self, img: np.ndarray) -> float:
+        """저해상도 그레이스케일 차분으로 프레임 간 모션 비율(0~1)을 계산합니다."""
+        # 다운스케일 및 그레이스케일 변환
+        try:
+            small = cv2.resize(img, self.motion_downscale)
+            gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        except Exception:
+            return 0.0
+
+        # 첫 프레임 처리
+        if self._prev_motion_frame_small is None:
+            self._prev_motion_frame_small = gray
+            return 1.0  # 첫 프레임은 강제 감지 유도
+
+        # 절대 차이 및 이진화
+        diff = cv2.absdiff(self._prev_motion_frame_small, gray)
+        # 노이즈 억제를 위한 임계값(조정 가능)
+        _, thresh = cv2.threshold(diff, 20, 255, cv2.THRESH_BINARY)
+
+        # 변경 픽셀 비율 계산
+        changed = int(np.count_nonzero(thresh))
+        total = thresh.size
+        ratio = changed / max(1, total)
+
+        # 이전 프레임 업데이트
+        self._prev_motion_frame_small = gray
+        return float(ratio)
+
+    def _update_dynamic_stride(self, motion_ratio: float) -> None:
+        """모션 EMA를 기반으로 detection_stride를 동적으로 조절합니다."""
+        # EMA 업데이트
+        self._ema_motion = (self._ema_alpha * motion_ratio) + ((1.0 - self._ema_alpha) * self._ema_motion)
+
+        # 쿨다운 체크
+        if self._frames_since_last_stride_update < self._stride_cooldown_frames:
+            self._frames_since_last_stride_update += 1
+            return
+
+        # 히스테리시스 기반 조정
+        new_stride = self.detection_stride
+        if self._ema_motion >= self.high_motion_threshold:
+            new_stride = max(self.min_detection_stride, self.detection_stride - 1)
+        elif self._ema_motion <= self.low_motion_threshold:
+            new_stride = min(self.max_detection_stride, self.detection_stride + 1)
+
+        if new_stride != self.detection_stride:
+            self.detection_stride = new_stride
+            # 안전 주기도 함께 조정 (비례적으로)
+            self.max_skip_without_detection = max(self.detection_stride * 2, min(self.detection_stride * 5, self.max_detection_stride * 3))
+            self._frames_since_last_stride_update = 0
     
     def _initialize_object_detection(self):
         """
