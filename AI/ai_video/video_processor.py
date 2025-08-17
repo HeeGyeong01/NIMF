@@ -176,6 +176,8 @@ class VideoProcessor:
         self.detection_filter = DetectionFilter()
         self.visualizer = DetectionVisualizer()
         self.current_detections: List[DetectionResult] = []
+        # 클래스별로 이미 전송한 ByteTrack ID 집합 저장: { class_id: set(track_ids) }
+        self.seen_track_ids_by_class: Dict[int, set] = {}
         
         # 물체 감지 콜백 함수들
         self.detection_callbacks: List[Callable[[List[DetectionResult]], None]] = []
@@ -759,6 +761,8 @@ class VideoProcessor:
     def set_session_id(self, session_id: str) -> None:
         """세션 ID 설정 및 세션 저장소의 필터를 즉시 반영"""
         self.session_id = session_id
+        # 세션 변경 시, 클래스별 seen ID 초기화
+        self.seen_track_ids_by_class = {}
         try:
             category_flags = session_state_manager.get_video_filter(session_id)
             enabled_ids = _categories_to_enabled_class_ids(category_flags)
@@ -801,7 +805,7 @@ class VideoProcessor:
     def process_detection_results(self):
         """
         메인 스레드에서 감지 결과를 Data Channel로 전송합니다.
-        별도 스레드에서 감지된 결과를 메인 스레드에서 처리합니다.
+        클래스별로 새로운 ByteTrack ID가 등장할 때만 1회 전송합니다.
         """
         if not self.data_channel or not self.current_detections:
             return
@@ -809,28 +813,27 @@ class VideoProcessor:
         try:
             # 현재 감지 결과를 복사하여 처리
             detections = self.current_detections.copy()
-            
-            # 새로운 더 큰 track_id가 있는지 확인
-            new_max_track_id = self.max_track_id
-            has_new_track = False
-            
-            for detection in detections:
-                if detection.track_id is not None and detection.track_id > self.max_track_id:
-                    new_max_track_id = max(new_max_track_id, detection.track_id)
-                    has_new_track = True
-            
-            # 새로운 track_id가 없으면 전송하지 않음
-            if not has_new_track:
-                return
-            
-            # max_track_id 업데이트
-            self.max_track_id = new_max_track_id
-            
+            sent_any = False
             # 현재 시간을 HH:MM:SS 형식으로 변환
             current_time = datetime.now()
             time_str = current_time.strftime("%H:%M:%S")
             
             for detection in detections:
+                # ByteTrack ID가 없으면 스킵
+                if detection.track_id is None:
+                    continue
+                class_id = detection.class_id
+                track_id = detection.track_id
+                # 클래스별로 이미 본 ID인지 확인
+                seen_set = self.seen_track_ids_by_class.get(class_id)
+                if seen_set is None:
+                    seen_set = set()
+                    self.seen_track_ids_by_class[class_id] = seen_set
+                if track_id in seen_set:
+                    continue
+                # 새로운 ID → 전송하고 기록
+                seen_set.add(track_id)
+                sent_any = True
                 # 클래스 이름과 카테고리 가져오기
                 category = CLASS_CATEGORY_MAPPING.get(detection.class_id, '기타')
                 detail = CLASS_NAMES.get(detection.class_id, '알 수 없음')
@@ -847,7 +850,7 @@ class VideoProcessor:
                 try:
                     json_message = json.dumps(message, ensure_ascii=False)
                     self.data_channel.send(json_message)
-                    print(f"📨 감지 결과 전송: {category} (detail: {detail})")
+                    print(f"📨 신규 ID 감지 전송: class={class_id} id={track_id} category={category} detail={detail}")
                 except Exception as json_error:
                     print(f"❌ JSON 직렬화 오류: {json_error}")
                     # 간단한 메시지로 재시도
@@ -860,12 +863,13 @@ class VideoProcessor:
                     try:
                         json_message = json.dumps(simple_message, ensure_ascii=False)
                         self.data_channel.send(json_message)
-                        print(f"📨 간단한 감지 결과 전송: {category}")
+                        print(f"📨 신규 ID 간단 전송: class={class_id} id={track_id} category={category}")
                     except Exception as retry_error:
                         print(f"❌ 재시도 전송 오류: {retry_error}")
             
-            # 전송 완료 후 감지 결과 초기화
-            self.current_detections = []
+            # 전송 완료 후 감지 결과 초기화 (중복 전송 방지)
+            if sent_any:
+                self.current_detections = []
             
         except Exception as e:
             print(f"❌ Data Channel 전송 중 오류: {e}")
