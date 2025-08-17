@@ -192,8 +192,8 @@ class VideoProcessor:
                         print(f"✅ {len(detections)}개 물체 감지됨")
                         img = self.visualizer.draw_detections(img, detections)
                         # img = self.visualizer.draw_detection_count(img, detections)
-                    else:
-                        print("📭 물체 감지 결과 없음")
+                    # else:
+                        # print("📭 물체 감지 결과 없음")
                 
                 # 표준 해상도(1280x720)로 리사이즈
                 try:
