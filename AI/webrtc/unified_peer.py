@@ -123,6 +123,12 @@ def create_unified_peer_connection(websocket, manager, session_id):
         elif track.kind == "video":
             print("📹 비디오 트랙 수신: ", track)
             echo_track = VideoEchoTrack(track)
+            # 세션 ID를 비디오 처리기로 전달하여 세션별 필터 적용
+            try:
+                if hasattr(echo_track, 'video_processor') and hasattr(echo_track.video_processor, 'set_session_id'):
+                    echo_track.video_processor.set_session_id(session_id)
+            except Exception:
+                pass
             
             pc.addTrack(echo_track)
 

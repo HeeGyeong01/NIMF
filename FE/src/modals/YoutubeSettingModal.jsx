@@ -62,7 +62,7 @@ const YouTubeSettingModal = ({
 
   return ReactDOM.createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/85"
       onClick={onClose}
     >
       <div

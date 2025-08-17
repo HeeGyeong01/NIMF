@@ -103,7 +103,7 @@ function FilteringSettingModal({ isOpen, onClose}) {
   
   return (
     <div
-      className="fixed inset-0 z-50 bg-zinc-900/90 flex items-center justify-center"
+      className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center"
       // onClick={onClose}
     >
       {/* 실제 모달 영역 */}
