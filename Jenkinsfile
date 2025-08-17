@@ -21,6 +21,7 @@ pipeline {
         AI_PORT = '8000'
         STREAMING_PORT = '5002'
 
+
         // MongoDB 환경변수
         MONGO_HOSTS = credentials('mongo-hosts')
         MONGO_DATABASE_NAME = credentials('mongo-database')
