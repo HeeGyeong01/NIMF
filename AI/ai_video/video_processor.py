@@ -19,12 +19,13 @@ from aiortc import MediaStreamTrack
 from av import VideoFrame
 
 from .object_detector import (
-    YOLODetector, 
-    DetectionFilter, 
-    DetectionVisualizer, 
+    YOLODetector,
+    DetectionFilter,
+    DetectionVisualizer,
     DetectionResult
 )
 from config import config
+from session_state_manager import session_state_manager
 
 # 클래스 이름과 카테고리 매핑
 CLASS_CATEGORY_MAPPING = {
@@ -104,6 +105,37 @@ def is_global_yolo_initialized():
     return _global_yolo_detector is not None
 
 
+def _categories_to_enabled_class_ids(video_category_flags: Dict[str, bool]) -> list:
+    """
+    세션의 videoFilter.category 플래그를 YOLO 클래스 ID 배열로 변환합니다.
+    카테고리 키 예: smoke, drink, sharpObjects, flammables, firearms, exposure
+    """
+    if not video_category_flags:
+        return []
+
+    # 카테고리 → 클래스 ID 매핑 정의
+    category_to_class_ids = {
+        # 흡연
+        'smoke': [3],
+        # 음주
+        'drink': [0, 1],
+        # 날카로운 도구
+        'sharpObjects': [2, 4, 5],
+        # 인화물/가연물(불, 라이터 포함)
+        'flammables': [6, 8],
+        # 총기류
+        'firearms': [7],
+        # 노출(현재 해당 클래스 없음)
+        'exposure': [],
+    }
+
+    enabled_ids = set()
+    for category_key, is_enabled in video_category_flags.items():
+        if is_enabled:
+            enabled_ids.update(category_to_class_ids.get(category_key, []))
+    return sorted(enabled_ids)
+
+
 class VideoProcessor:
     """
     비디오 프레임 처리 클래스
@@ -135,6 +167,9 @@ class VideoProcessor:
         # ByteTrack ID 관리
         self.max_track_id = -1  # 지금까지 본 가장 큰 track_id
         
+        # 세션 ID (세션별 필터 적용용)
+        self.session_id: Optional[str] = None
+
         # 물체 감지 관련 컴포넌트
         self.enable_object_detection = True
         self.object_detector = None
@@ -195,10 +230,14 @@ class VideoProcessor:
         # 물체 감지 초기화
         self._initialize_object_detection()
         
-        # 블러 기능 활성화 (강한 블러)
-        self.visualizer.enable_object_blur(enable=True, blur_classes=None, blur_strength=self.visualizer.blur_strength)
-        print(f"🔒 강한 블러 기능이 활성화되었습니다. (강도: {self.visualizer.blur_strength})")
+        # 기본: 블러 비활성화 (videofilter.action.filtering=true일 때만 활성화)
+        self.visualizer.enable_object_blur(enable=False, blur_classes=None, blur_strength=self.visualizer.blur_strength)
+        print("🔓 기본 블러 비활성화 (videofilter.action.filtering=true일 때만 적용)")
         
+        # 기본: 클래스 필터 사용 + 허용 집합 비워서(=모두 차단) 시작
+        self.detection_filter.use_class_filter = True
+        self.detection_filter.set_class_filter([])
+
         # 별도 스레드 시작
         self._start_processing_thread()
     
@@ -457,6 +496,19 @@ class VideoProcessor:
         else:
             print("❌ 물체 감지 모델 초기화 실패")
             print("   전역 YOLO 모델이 초기화되지 않았습니다.")
+
+        # 세션별 기존 설정이 있으면 즉시 반영
+        if self.session_id:
+            try:
+                category_flags = session_state_manager.get_video_filter(self.session_id)
+                enabled_ids = _categories_to_enabled_class_ids(category_flags)
+                self.detection_filter.use_class_filter = True
+                self.detection_filter.set_class_filter(enabled_ids)
+                print(f"🎯 세션 {self.session_id} 클래스 필터 초기 적용: {enabled_ids}")
+                # 블러 플래그도 적용
+                self._apply_blur_flag_from_session(self.session_id)
+            except Exception:
+                pass
     
     def process_frame(self, frame: VideoFrame) -> VideoFrame:
         """
@@ -703,6 +755,48 @@ class VideoProcessor:
         if hasattr(self, 'object_detector') and self.object_detector:
             if hasattr(self.object_detector, 'set_data_channel'):
                 self.object_detector.set_data_channel(data_channel)
+
+    def set_session_id(self, session_id: str) -> None:
+        """세션 ID 설정 및 세션 저장소의 필터를 즉시 반영"""
+        self.session_id = session_id
+        try:
+            category_flags = session_state_manager.get_video_filter(session_id)
+            enabled_ids = _categories_to_enabled_class_ids(category_flags)
+            self.detection_filter.use_class_filter = True
+            self.detection_filter.set_class_filter(enabled_ids)
+            print(f"🎯 세션 {session_id} 클래스 필터 적용: {enabled_ids}")
+            # 블러 플래그 적용
+            self._apply_blur_flag_from_session(session_id)
+        except Exception as e:
+            print(f"세션 필터 적용 실패(session {session_id}): {e}")
+
+    def apply_video_filter_for_session(self, session_id: str) -> None:
+        """외부에서 호출: 세션의 비디오 카테고리 설정을 읽어 클래스 필터 갱신"""
+        try:
+            category_flags = session_state_manager.get_video_filter(session_id)
+            enabled_ids = _categories_to_enabled_class_ids(category_flags)
+            self.detection_filter.use_class_filter = True
+            self.detection_filter.set_class_filter(enabled_ids)
+            print(f"🎯 세션 {session_id} 클래스 필터 갱신: {enabled_ids}")
+            # 블러 플래그도 함께 갱신
+            self._apply_blur_flag_from_session(session_id)
+        except Exception as e:
+            print(f"세션 비디오 필터 갱신 실패(session {session_id}): {e}")
+
+    def _apply_blur_flag_from_session(self, session_id: str) -> None:
+        """세션 저장소의 videoFilter.action.filtering 값을 읽어 블러 on/off 설정"""
+        try:
+            session_filter = session_state_manager.get_session_filter(session_id)
+            video_filter = (session_filter or {}).get('videoFilter')
+            action = (video_filter or {}).get('action') or {}
+            blur_enable = bool(action.get('filtering', False))
+            self.visualizer.enable_object_blur(enable=blur_enable, blur_classes=None, blur_strength=self.visualizer.blur_strength)
+            if blur_enable:
+                print(f"🔒 세션 {session_id} 블러 활성화 (filtering=true)")
+            else:
+                print(f"🔓 세션 {session_id} 블러 비활성화 (filtering=false)")
+        except Exception as e:
+            print(f"세션 블러 플래그 적용 실패(session {session_id}): {e}")
     
     def process_detection_results(self):
         """
