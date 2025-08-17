@@ -2,8 +2,8 @@
 """
 오디오 프레임 처리 모듈
 @module audio_processor
-@author joon hyeok
-@date 2025-01-08
+@author HeeGyeong
+@date 2025-08-16
 @description 오디오 프레임을 처리하는 AudioProcessor 클래스입니다.
 """
 
@@ -27,6 +27,27 @@ curse_file_path = os.path.join(os.path.dirname(__file__), 'data', 'curse_words_s
 
 from ai_audio.stt_engine import StreamingSpeechRecognizer
 from session_state_manager import session_state_manager
+
+# 욕설 수위 한글 카테고리 매핑
+CATEGORY_KOREAN_MAP = {
+    'high': '욕설-수위 높음',
+    'mid': '욕설-수위 중간',
+    'low': '욕설-수위 낮음'
+}
+
+# 욕설 필터링 수준에 따라 허용되는 카테고리 매핑
+PROFANITY_LEVEL_MAPPING = {
+    'high': ['high', 'mid', 'low'],
+    'mid': ['high', 'mid'],
+    'low': ['high'],
+}
+
+# 욕설 수위 우선순위 매핑
+PROFANITY_LEVEL_PRIORITY_MAP = {
+    'high': 3,
+    'mid': 2,
+    'low': 1
+}
 
 
 class AudioProcessor(MediaStreamTrack):
@@ -55,7 +76,7 @@ class AudioProcessor(MediaStreamTrack):
         self.buffer_start_time = None
         self.buffer_sample_rate = None
         self.buffer_channels = 1
-        self.buffer_duration = 5.0
+        self.buffer_duration = 3.0 # 3초 버퍼링
         self.target_sample_rate = 16000  # STT 엔진 요구사항
         
         # 프레임 분석 관련
@@ -82,6 +103,10 @@ class AudioProcessor(MediaStreamTrack):
         self.recognition_results = []
         self._initialize_speech_recognition()
 
+        # 스레드 안전한 큐 (asyncio가 아닌 threading 큐 사용)
+        self.stt_result_queue = queue.Queue()
+
+
         # 욕설 단어 사전 로드 
         try:
             curse_file_path = os.path.join(os.path.dirname(__file__), 'data', 'curse_words_severity.json')
@@ -91,8 +116,7 @@ class AudioProcessor(MediaStreamTrack):
         except Exception as e:
             print(f"❌ 욕설 단어 사전 로드 실패: {e}")
 
-        # 🔥 스레드 안전한 큐 (asyncio가 아닌 threading 큐 사용)
-        self.stt_result_queue = queue.Queue()
+
     
     def _initialize_speech_recognition(self):
         """
@@ -112,15 +136,10 @@ class AudioProcessor(MediaStreamTrack):
                     print("⚠️ STT 결과 큐가 가득참")
                 except Exception as e:
                     print(f"❌ STT 결과 큐 추가 실패: {e}")
-                
-                # Data Channel을 통해 STT 결과 전송
-                # self._send_text_via_datachannel(text, timestamp)
-
         
         try:
             self.speech_recognizer = StreamingSpeechRecognizer(
                 model_size="small",  
-                # model_size="tiny",  
                 language="ko",
                 on_result=on_recognition_result
             )
@@ -129,6 +148,8 @@ class AudioProcessor(MediaStreamTrack):
             print(f"❌ 음성 인식기 초기화 실패: {e}")
             self.speech_recognizer = None
     
+
+
     def _resample_audio(self, audio_data: np.ndarray, original_rate: int, target_rate: int) -> np.ndarray:
         """
         오디오 데이터를 리샘플링합니다.
@@ -146,6 +167,8 @@ class AudioProcessor(MediaStreamTrack):
         
         return resampled_audio.astype(audio_data.dtype)
 
+
+
     async def recv(self):
         """
         오디오 프레임을 수신하고 처리합니다.
@@ -154,9 +177,7 @@ class AudioProcessor(MediaStreamTrack):
         """
         # STT 결과 처리 (논블로킹)
         self._process_stt_results_sync()
-        # print(f"🎧 AudioProcessor recv() 호출됨 - 프레임 대기 중...")
         frame = await self.track.recv()
-        # print(f"🎧 AudioProcessor recv() - 프레임 수신됨: {frame}")
 
         try:
 
@@ -174,14 +195,14 @@ class AudioProcessor(MediaStreamTrack):
                 
                 if len(self.frame_intervals) == 10:
                     self.expected_frame_interval = sum(self.frame_intervals) / len(self.frame_intervals)
-                    print(f"📊 예상 프레임 간격: {self.expected_frame_interval*1000:.1f}ms")
+                    # print(f"📊 예상 프레임 간격: {self.expected_frame_interval*1000:.1f}ms")
                 
                 if self.total_frames_received % 100 == 0:
                     recent_intervals = self.frame_intervals[-20:]
                     avg_interval = sum(recent_intervals) / len(recent_intervals)
                     max_interval = max(recent_intervals)
                     min_interval = min(recent_intervals)
-                    print(f"🕐 프레임 간격 분석 (최근 20개): 평균={avg_interval*1000:.1f}ms, 최대={max_interval*1000:.1f}ms, 최소={min_interval*1000:.1f}ms")
+                    # print(f"🕐 프레임 간격 분석 (최근 20개): 평균={avg_interval*1000:.1f}ms, 최대={max_interval*1000:.1f}ms, 최소={min_interval*1000:.1f}ms")
                     
                     if self.expected_frame_interval:
                         long_gaps = [i for i in recent_intervals if i > self.expected_frame_interval * 2]
@@ -233,8 +254,9 @@ class AudioProcessor(MediaStreamTrack):
 
 
 
-            # 4. 오디오 레벨 분석 (125프레임마다)
+            #매 125 프레임마다 = 5초 가량
             if self.frame_count % 125 == 0:
+                # 4. 오디오 레벨 분석
                 if len(audio_data.shape) > 1:
                     audio_data_1d = audio_data.flatten()
                 else:
@@ -244,13 +266,13 @@ class AudioProcessor(MediaStreamTrack):
                 is_silence = rms < 100
                 print(f"🔊 오디오 레벨: RMS={rms:.1f}, 무음={'예' if is_silence else '아니오'}")
 
-
-            # 5. 버퍼링 진행 상황 로그 (매 125 프레임마다 = 5초 가량)
-            if self.frame_count % 125 == 0:
+                # 5. 버퍼링 진행 상황
                 elapsed = current_time - self.buffer_start_time
                 buffer_samples = len(self.audio_buffer)
                 expected_samples = int(self.buffer_sample_rate * elapsed)
                 print(f"📊 버퍼링 진행 [{self.frame_count}프레임]: {elapsed:.1f}초 경과, 버퍼 샘플={buffer_samples}, 예상 샘플={expected_samples}")
+
+                
 
             # ====================== 로깅 끝 ======================
  
@@ -272,61 +294,30 @@ class AudioProcessor(MediaStreamTrack):
             self.audio_buffer.extend(audio_data)
         
 
-            # 5초 경과 시 저장
+            # 3초 경과 시 버퍼에 저장
             if current_time - self.buffer_start_time >= self.buffer_duration:
-                print(f"🎉 5초 버퍼 완성! 경과시간: {current_time - self.buffer_start_time:.2f}초, 버퍼 크기: {len(self.audio_buffer)} 샘플")
+                print(f"🎉 3초 버퍼 완성! 경과시간: {current_time - self.buffer_start_time:.2f}초, 버퍼 크기: {len(self.audio_buffer)} 샘플")
                 try:
                     audio_np = np.array(self.audio_buffer[:int(self.buffer_sample_rate * self.buffer_duration)], dtype=np.int16)
                     print(f"🔢 numpy 배열 생성됨: {len(audio_np)} 샘플, dtype={audio_np.dtype}")
 
-                    # 🔥 정규화 개선 (클리핑 방지만)
+                    # 정규화 개선 (클리핑 방지만)
                     max_val = np.abs(audio_np).max()
                     if max_val > 32767:  # 클리핑이 발생할 경우만
                         audio_np = (audio_np / max_val * 32767 * 0.95).astype(np.int16)
                         print(f"⚠️ 클리핑 방지 정규화: {max_val} → 32767")
 
-                    # 🔥 WAV 저장 (디버깅용)
-                    # sf.write(
-                    #     f"audio_chunk_{timestamp}.wav",
-                    #     audio_np,
-                    #     self.buffer_sample_rate,
-                    #     subtype='PCM_16',
-                    #     format='WAV'
-                    # )
-                    # print(f"💾 5초 오디오 저장: audio_chunk_{timestamp}.wav (샘플: {len(audio_np)}, MONO)")
 
-                    
-                    # 16kHz 버전 저장 (디버깅용)
-                    # sf.write(
-                    #     f"audio_chunk_{timestamp}_16k.wav",
-                    #     resampled_audio,
-                    #     16000,
-                    #     subtype='PCM_16',
-                    #     format='WAV'
-                    # )
-                    # print(f"💾 16kHz 오디오 저장: audio_chunk_{timestamp}_16k.wav (샘플: {len(resampled_audio)})")
-
-
-                    # 🔥 16kHz로 리샘플링 및 STT 처리
-                    print(f"🔄 리샘플링 시작: {self.buffer_sample_rate}Hz → 16kHz")
+                    # 16kHz로 리샘플링 및 STT 처리
                     resampled_audio = self._resample_audio(audio_np, self.buffer_sample_rate, 16000)
-                    print(f"✅ 리샘플링 완료: {len(resampled_audio)} 샘플")
                     
                     # float32로 정규화 (Whisper 요구사항: -1.0 ~ 1.0 범위)
                     audio_float = resampled_audio.astype(np.float32) / 32767.0
-                    print(f"🔢 float32 변환 완료: {len(audio_float)} 샘플, 범위: [{audio_float.min():.3f}, {audio_float.max():.3f}]")
                     
-                    # STT 엔진으로 전송 (5초 간격)
-                    print(f"🔍 STT 엔진 상태 확인:")
-                    print(f"   - speech_recognizer 존재: {self.speech_recognizer is not None}")
-                    if self.speech_recognizer:
-                        print(f"   - is_running: {self.speech_recognizer.is_running}")
-                    
+                    # STT 엔진으로 전송 (3초 간격)                    
                     if self.speech_recognizer and self.speech_recognizer.is_running:
                         try:
-                            print(f"📤 STT 엔진 process_audio_chunk() 호출 중...")
                             self.speech_recognizer.process_audio_chunk({'audio_data': audio_float,'timestamp': float(current_time)})
-                            print(f"🎯 STT 엔진으로 전송 완료 (5초 버퍼): {len(audio_float)} 샘플 (16kHz, {len(audio_float)/16000:.1f}초)")
                         except Exception as e:
                             print(f"❌ STT 처리 중 오류: {e}")
                             print(f"❌ 오류 타입: {type(e).__name__}")
@@ -339,9 +330,9 @@ class AudioProcessor(MediaStreamTrack):
                         elif not self.speech_recognizer.is_running:
                             print("   → speech_recognizer.is_running이 False입니다")
 
-                    # 5초 간격으로 자르기 (겹치는 부분 없이)
+                    # 3초 간격으로 자르기 (겹치는 부분 없이)
                     self.audio_buffer = []  # 버퍼 완전히 비우기
-                    self.buffer_start_time += self.buffer_duration  # 정확한 5초 간격 유지
+                    self.buffer_start_time += self.buffer_duration  # 정확한 3초 간격 유지
 
                 except Exception as e:
                     print(f"❌ 오디오 저장 실패: {e}")
@@ -351,6 +342,7 @@ class AudioProcessor(MediaStreamTrack):
 
         # return processed_frame
         return frame
+
 
 
     def _process_stt_results_sync(self):
@@ -367,6 +359,7 @@ class AudioProcessor(MediaStreamTrack):
         except Exception as e:
             print(f"❌ STT 결과 처리 중 오류: {e}")
     
+
     def get_stats(self) -> dict:
         """
         처리 통계를 반환합니다.
@@ -478,6 +471,7 @@ class AudioProcessor(MediaStreamTrack):
                 print(f"최종 인식 결과: {final_result}")
             print("음성 인식이 중지되었습니다.")
     
+
     def get_recognition_results(self) -> list:
         """
         인식 결과 목록을 반환합니다.
@@ -485,7 +479,6 @@ class AudioProcessor(MediaStreamTrack):
         @returns {list} 인식 결과 목록
         """
         return self.recognition_results.copy()
-    
 
 
     def _detect_curse_words(self, text: str) -> dict:
@@ -532,7 +525,7 @@ class AudioProcessor(MediaStreamTrack):
                 profanity_level = None
             
             # profanity 수위에 따라 감지할 카테고리 결정
-            allowed_categories = self._get_allowed_categories_by_profanity_level(profanity_level)
+            allowed_categories = PROFANITY_LEVEL_MAPPING.get(profanity_level, ['high', 'mid', 'low'])
             print(f"🔍 감지 허용 카테고리: {allowed_categories}")
             
             detected_words = []
@@ -548,15 +541,15 @@ class AudioProcessor(MediaStreamTrack):
                                 'category': category
                             })
                             # 가장 높은 우선순위 카테고리 선택 (high > mid > low)
-                            if detected_category is None or self._get_category_priority(category) > self._get_category_priority(detected_category):
+                            if detected_category is None or PROFANITY_LEVEL_PRIORITY_MAP.get(category, 0) > PROFANITY_LEVEL_PRIORITY_MAP.get(detected_category, 0):
                                 detected_category = category
             
             if detected_words:
                 # 가장 높은 우선순위의 단어 선택
-                highest_priority_word = max(detected_words, key=lambda x: self._get_category_priority(x['category']))
+                highest_priority_word = max(detected_words, key=lambda x: PROFANITY_LEVEL_PRIORITY_MAP.get(x['category'], 0))
                 return {
                     'detected': True,
-                    'category': self._get_category_korean(highest_priority_word['category']),
+                    'category': CATEGORY_KOREAN_MAP.get(highest_priority_word['category'], '알 수 없음'),
                     'detail': highest_priority_word['word'],
                 }
             else:
@@ -576,51 +569,51 @@ class AudioProcessor(MediaStreamTrack):
 
        
     
-    def _get_category_priority(self, category: str) -> int:
-        """
-        카테고리의 우선순위를 반환합니다.
+    # def _get_category_priority(self, category: str) -> int:
+    #     """
+    #     카테고리의 우선순위를 반환합니다.
         
-        @param category: 카테고리 ('high', 'mid', 'low')
-        @returns: 우선순위 (높을수록 우선순위 높음)
-        """
-        priority_map = {
-            'high': 3,
-            'mid': 2,
-            'low': 1
-        }
-        return priority_map.get(category, 0)
+    #     @param category: 카테고리 ('high', 'mid', 'low')
+    #     @returns: 우선순위 (높을수록 우선순위 높음)
+    #     """
+    #     priority_map = {
+    #         'high': 3,
+    #         'mid': 2,
+    #         'low': 1
+    #     }
+    #     return priority_map.get(category, 0)
     
-    def _get_category_korean(self, category: str) -> str:
-        """
-        카테고리를 한글로 변환합니다.
+    # def _get_category_korean(self, category: str) -> str:
+    #     """
+    #     카테고리를 한글로 변환합니다.
         
-        @param category: 카테고리 ('high', 'mid', 'low')
-        @returns: 한글 카테고리
-        """
-        korean_map = {
-            'high': '욕설-수위 높음',
-            'mid': '욕설-수위 중간',
-            'low': '욕설-수위 낮음'
-        }
-        return korean_map.get(category, '알 수 없음')
+    #     @param category: 카테고리 ('high', 'mid', 'low')
+    #     @returns: 한글 카테고리
+    #     """
+    #     korean_map = {
+    #         'high': '욕설-수위 높음',
+    #         'mid': '욕설-수위 중간',
+    #         'low': '욕설-수위 낮음'
+    #     }
+    #     return korean_map.get(category, '알 수 없음')
 
 
 
 
-    def _get_allowed_categories_by_profanity_level(self, profanity_level: str) -> list:
-        """
-        profanity 수위 레벨에 따라 감지할 카테고리 목록 반환
+    # def _get_allowed_categories_by_profanity_level(self, profanity_level: str) -> list:
+    #     """
+    #     profanity 수위 레벨에 따라 감지할 카테고리 목록 반환
         
-        @param profanity_level: 'high', 'mid', 'low' 또는 None
-        @returns: 감지할 카테고리 목록
-        """
-        if not profanity_level:
-            return ['high', 'mid', 'low']  # 기본값: 모든 카테고리
+    #     @param profanity_level: 'high', 'mid', 'low' 또는 None
+    #     @returns: 감지할 카테고리 목록
+    #     """
+    #     if not profanity_level:
+    #         return ['high', 'mid', 'low']  # 기본값: 모든 카테고리
         
-        level_mapping = {
-            'high': ['high', 'mid', 'low'], # high, mid, low 모두 감지
-            'mid': ['high', 'mid'],     # high, mid 감지
-            'low': ['high'],  # high만 감지
-        }
+    #     level_mapping = {
+    #         'high': ['high', 'mid', 'low'], # high, mid, low 모두 감지
+    #         'mid': ['high', 'mid'],     # high, mid 감지
+    #         'low': ['high'],  # high만 감지
+    #     }
         
-        return level_mapping.get(profanity_level, ['high', 'mid', 'low'])
+    #     return level_mapping.get(profanity_level, ['high', 'mid', 'low'])

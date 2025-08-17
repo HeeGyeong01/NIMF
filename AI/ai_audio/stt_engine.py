@@ -2,8 +2,8 @@
 음성 인식 엔진 모듈
 
 @module stt_engine
-@author joon hyeok
-@date 2025-01-08
+@author HeeGyeong
+@date 2025-08-16
 @description Whisper Small + Faster-Whisper를 사용한 실시간 음성 인식 엔진
 """
 
@@ -126,8 +126,10 @@ class StreamingSpeechRecognizer:
         @param sample_rate: 샘플링 레이트
         @param on_result: 인식 결과 콜백 함수
         """
+        # cuda 호환성 확인
         # check_cuda_compatibility()
-        
+
+
         if not FASTER_WHISPER_AVAILABLE:
             raise ImportError("faster-whisper 패키지가 필요합니다")
         
@@ -137,18 +139,10 @@ class StreamingSpeechRecognizer:
         self.sample_rate = sample_rate
         self.on_result = on_result
         
-        # 오디오 버퍼링 (외부에서 준비된 버퍼를 받으므로 비활성화)
-        # self.audio_buffer = deque()
-        # self.buffer_samples = int(buffer_duration * sample_rate)
-        # self.current_buffer_size = 0
-        
         # 처리 상태
         self.is_running = False
         self.processing_thread = None
         self.audio_queue = queue.Queue(maxsize=30)  # 큐 사이즈 증가 (10 → 30)
-        
-        # Data Channel (WebRTC 통신용)
-        # self.data_channel = None
         
         # 통계
         self.stats = {
@@ -157,9 +151,12 @@ class StreamingSpeechRecognizer:
             'last_result': '',
             'buffer_overflow_count': 0
         }
-        
+
         # Whisper 모델 초기화
         self._initialize_model()
+        
+        
+
     
     def _initialize_model(self):
         """
@@ -233,10 +230,6 @@ class StreamingSpeechRecognizer:
         
         self.is_running = False
         
-        # 마지막 버퍼 처리 (외부 버퍼 사용으로 비활성화)
-        # if self.current_buffer_size > 0:
-        #     self._process_current_buffer()
-        
         if self.processing_thread:
             self.processing_thread.join(timeout=2.0)
         
@@ -252,12 +245,12 @@ class StreamingSpeechRecognizer:
             print("⚠️ STT 엔진이 실행 중이 아님")
             return
         
-        print(f"📥 STT 엔진 수신: {len(audio_data)} 샘플 (5초 버퍼 완성됨)")
+        print(f"📥 STT 엔진 수신: {len(audio_data)} 샘플 (3초 버퍼 완성됨)")
         
-        # 5초 버퍼를 바로 처리 큐에 추가 (내부 버퍼링 생략)
+        # 3초 버퍼를 바로 처리 큐에 추가 (내부 버퍼링 생략)
         try:
             self.audio_queue.put_nowait(audio_data)
-            print(f"✅ 5초 오디오 큐에 바로 추가됨. 큐 크기: {self.audio_queue.qsize()}")
+            print(f"✅ 3초 오디오 큐에 바로 추가됨. 큐 크기: {self.audio_queue.qsize()}")
         except queue.Full:
             # 큐가 가득 찬 경우, 가장 오래된 아이템을 제거하고 새 아이템 추가
             try:
@@ -266,21 +259,9 @@ class StreamingSpeechRecognizer:
                 print(f"⚠️ 큐 가득참 - 오래된 청크 제거 후 새 청크 추가. 큐 크기: {self.audio_queue.qsize()}")
                 self.stats['buffer_overflow_count'] += 1
             except (queue.Empty, queue.Full):
-                print("⚠️ 처리 큐가 가득함 - 5초 오디오 청크 드롭")
+                print("⚠️ 처리 큐가 가득함 - 3초 오디오 청크 드롭")
                 self.stats['buffer_overflow_count'] += 1
-    
-    # def _update_buffer(self):
-    #     """
-    #     처리된 오디오만큼 버퍼를 업데이트합니다.
-    #     """
-    #     # 슬라이딩 윈도우 방식: 1초씩 이동
-    #     slide_samples = int(self.sample_rate * 1.0)  # 1초
-    #     
-    #     # 1초만큼 제거
-    #     for _ in range(min(slide_samples, len(self.audio_buffer))):
-    #         self.audio_buffer.popleft()
-    #     
-    #     self.current_buffer_size = len(self.audio_buffer)
+
     
     def _processing_worker(self):
         """
@@ -290,18 +271,17 @@ class StreamingSpeechRecognizer:
         
         while self.is_running:
             try:
-                print(f"🔍 큐에서 오디오 데이터 대기 중... (큐 크기: {self.audio_queue.qsize()})")
+                # print(f"🔍 큐에서 오디오 데이터 대기 중... (큐 크기: {self.audio_queue.qsize()})")
                 # 큐에서 오디오 데이터 가져오기 (타임아웃 1초)
                 audio_data = self.audio_queue.get(timeout=1.0)
-                print(f"🎵 큐에서 오디오 데이터 받음: {len(audio_data['audio_data'])} 샘플")
+                # print(f"🎵 큐에서 오디오 데이터 받음: {len(audio_data['audio_data'])} 샘플")
                 
                 # Whisper로 음성 인식 처리
                 self._process_with_whisper(audio_data)
-                
                 self.audio_queue.task_done()
                 
             except queue.Empty:
-                print("⏰ 큐 타임아웃 (1초) - 계속 대기")
+                # print("⏰ 큐 타임아웃 (1초) - 계속 대기")
                 continue
             except Exception as e:
                 print(f"❌ 음성 인식 처리 중 오류: {e}")
@@ -323,19 +303,6 @@ class StreamingSpeechRecognizer:
         try:
             print(f"🎤 Whisper 처리 시작: {len(audio_np)} 샘플, 데이터 타입: {audio_np.dtype}")
             print(f"🔊 오디오 레벨: min={audio_np.min():.3f}, max={audio_np.max():.3f}, rms={np.sqrt(np.mean(audio_np**2)):.3f}")
-            
-            # GPU/CPU 사용 상태 모니터링
-            gpu_memory_before = 0  # 기본값 초기화
-            try:
-                import torch
-                if torch.cuda.is_available():
-                    gpu_memory_before = torch.cuda.memory_allocated()
-                    print(f"🔍 GPU 메모리 사용량 (처리 전): {gpu_memory_before / 1024**2:.1f}MB")
-                    print(f"🎯 GPU 모드로 음성 처리 중...")
-                else:
-                    print(f"🎯 CPU 모드로 음성 처리 중...")
-            except ImportError:
-                print(f"🎯 PyTorch 없음 - faster-whisper 설정에 따라 처리 중...")
 
             # Whisper로 음성 인식 (세그먼트 분할 비활성화)
             segments, _ = self.model.transcribe(
@@ -359,26 +326,11 @@ class StreamingSpeechRecognizer:
             
             processing_time = time.time() - start_time
             
-            # GPU 메모리 변화 확인
-            try:
-                import torch
-                if torch.cuda.is_available():
-                    gpu_memory_after = torch.cuda.memory_allocated()
-                    gpu_memory_change = gpu_memory_after - gpu_memory_before
-                    print(f"🔍 GPU 메모리 사용량 (처리 후): {gpu_memory_after / 1024**2:.1f}MB")
-                    print(f"🔍 GPU 메모리 변화: {gpu_memory_change / 1024**2:.1f}MB")
-                    if gpu_memory_change > 0:
-                        print(f"🎯 GPU 메모리 사용 증가 - GPU 가속 활성화됨")
-                    else:
-                        print(f"🎯 GPU 메모리 변화 없음 - CPU 처리 가능성")
-            except (ImportError, NameError):
-                pass  # gpu_memory_before 변수가 정의되지 않은 경우 무시
-            
             print(f"⏱️ Whisper 처리 시간: {processing_time:.2f}초")
             print(f"📝 인식된 텍스트: '{text_result}'")
             
             if text_result and text_result.strip():
-                print(f"🎯 인식 결과 ({processing_time:.2f}s): {text_result}")
+                # print(f"🎯 인식 결과 ({processing_time:.2f}s): {text_result}")
                 
                 # 통계 업데이트
                 self.stats['total_processed'] += 1
@@ -388,9 +340,7 @@ class StreamingSpeechRecognizer:
                 # 콜백 호출
                 if self.on_result:
                     self.on_result(text_result, timestamp)
-                
-                # Data Channel로 결과 전송 (음성 인식 테스트를 위해 비활성화)
-                # self._send_result_via_datachannel(text_result)
+
             else:
                 print(f"🔇 음성 없음 또는 빈 결과 ({processing_time:.2f}s)")
             
@@ -409,35 +359,7 @@ class StreamingSpeechRecognizer:
                 self.audio_queue.put_nowait(buffer_audio)
             except queue.Full:
                 pass
-    
-    # def _send_result_via_datachannel(self, text: str):
-    #     """
-    #     Data Channel을 통해 인식 결과를 클라이언트에 전송합니다.
-        
-    #     @param text: 전송할 텍스트
-    #     """
-    #     if self.data_channel and self.data_channel.readyState == "open":
-    #         try:
-    #             import json
-    #             message = {
-    #                 "type": "speech_recognition",
-    #                 "text": text,
-    #                 "timestamp": time.time()
-    #             }
-    #             self.data_channel.send(json.dumps(message))
-    #             print(f"📡 Data Channel로 결과 전송: {text}")
-                
-    #         except Exception as e:
-    #             print(f"❌ Data Channel 전송 실패: {e}")
-    
-    # def set_data_channel(self, data_channel):
-    #     """
-    #     Data Channel을 설정합니다.
-        
-    #     @param data_channel: WebRTC Data Channel
-    #     """
-    #     self.data_channel = data_channel
-    #     print(f"📡 STT 엔진에 Data Channel 설정됨: {data_channel.label}")
+
     
     def get_final_result(self) -> str:
         """
