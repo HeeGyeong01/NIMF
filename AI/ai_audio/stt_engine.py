@@ -245,12 +245,12 @@ class StreamingSpeechRecognizer:
             print("⚠️ STT 엔진이 실행 중이 아님")
             return
         
-        print(f"📥 STT 엔진 수신: {len(audio_data)} 샘플 (5초 버퍼 완성됨)")
+        print(f"📥 STT 엔진 수신: {len(audio_data)} 샘플 (3초 버퍼 완성됨)")
         
-        # 5초 버퍼를 바로 처리 큐에 추가 (내부 버퍼링 생략)
+        # 3초 버퍼를 바로 처리 큐에 추가 (내부 버퍼링 생략)
         try:
             self.audio_queue.put_nowait(audio_data)
-            print(f"✅ 5초 오디오 큐에 바로 추가됨. 큐 크기: {self.audio_queue.qsize()}")
+            print(f"✅ 3초 오디오 큐에 바로 추가됨. 큐 크기: {self.audio_queue.qsize()}")
         except queue.Full:
             # 큐가 가득 찬 경우, 가장 오래된 아이템을 제거하고 새 아이템 추가
             try:
@@ -259,7 +259,7 @@ class StreamingSpeechRecognizer:
                 print(f"⚠️ 큐 가득참 - 오래된 청크 제거 후 새 청크 추가. 큐 크기: {self.audio_queue.qsize()}")
                 self.stats['buffer_overflow_count'] += 1
             except (queue.Empty, queue.Full):
-                print("⚠️ 처리 큐가 가득함 - 5초 오디오 청크 드롭")
+                print("⚠️ 처리 큐가 가득함 - 3초 오디오 청크 드롭")
                 self.stats['buffer_overflow_count'] += 1
 
     

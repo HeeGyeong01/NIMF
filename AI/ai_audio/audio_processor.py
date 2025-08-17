@@ -76,7 +76,7 @@ class AudioProcessor(MediaStreamTrack):
         self.buffer_start_time = None
         self.buffer_sample_rate = None
         self.buffer_channels = 1
-        self.buffer_duration = 5.0
+        self.buffer_duration = 3.0 # 3초 버퍼링
         self.target_sample_rate = 16000  # STT 엔진 요구사항
         
         # 프레임 분석 관련
@@ -294,9 +294,9 @@ class AudioProcessor(MediaStreamTrack):
             self.audio_buffer.extend(audio_data)
         
 
-            # 5초 경과 시 버퍼에 저장
+            # 3초 경과 시 버퍼에 저장
             if current_time - self.buffer_start_time >= self.buffer_duration:
-                print(f"🎉 5초 버퍼 완성! 경과시간: {current_time - self.buffer_start_time:.2f}초, 버퍼 크기: {len(self.audio_buffer)} 샘플")
+                print(f"🎉 3초 버퍼 완성! 경과시간: {current_time - self.buffer_start_time:.2f}초, 버퍼 크기: {len(self.audio_buffer)} 샘플")
                 try:
                     audio_np = np.array(self.audio_buffer[:int(self.buffer_sample_rate * self.buffer_duration)], dtype=np.int16)
                     print(f"🔢 numpy 배열 생성됨: {len(audio_np)} 샘플, dtype={audio_np.dtype}")
@@ -314,7 +314,7 @@ class AudioProcessor(MediaStreamTrack):
                     # float32로 정규화 (Whisper 요구사항: -1.0 ~ 1.0 범위)
                     audio_float = resampled_audio.astype(np.float32) / 32767.0
                     
-                    # STT 엔진으로 전송 (5초 간격)                    
+                    # STT 엔진으로 전송 (3초 간격)                    
                     if self.speech_recognizer and self.speech_recognizer.is_running:
                         try:
                             self.speech_recognizer.process_audio_chunk({'audio_data': audio_float,'timestamp': float(current_time)})
@@ -330,9 +330,9 @@ class AudioProcessor(MediaStreamTrack):
                         elif not self.speech_recognizer.is_running:
                             print("   → speech_recognizer.is_running이 False입니다")
 
-                    # 5초 간격으로 자르기 (겹치는 부분 없이)
+                    # 3초 간격으로 자르기 (겹치는 부분 없이)
                     self.audio_buffer = []  # 버퍼 완전히 비우기
-                    self.buffer_start_time += self.buffer_duration  # 정확한 5초 간격 유지
+                    self.buffer_start_time += self.buffer_duration  # 정확한 3초 간격 유지
 
                 except Exception as e:
                     print(f"❌ 오디오 저장 실패: {e}")
