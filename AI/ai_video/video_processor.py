@@ -338,8 +338,8 @@ class VideoProcessor:
                                 self._last_blurred_image = blurred
                                 img = blurred
                         # img = self.visualizer.draw_detection_count(img, detections)
-                    else:
-                        print("📭 물체 감지 결과 없음")
+                    # else:
+                    #     print("📭 물체 감지 결과 없음")
 
                     # 동적 스트라이드 업데이트
                     if self.dynamic_stride_enabled:
