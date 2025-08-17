@@ -19,12 +19,13 @@ from aiortc import MediaStreamTrack
 from av import VideoFrame
 
 from .object_detector import (
-    YOLODetector, 
-    DetectionFilter, 
-    DetectionVisualizer, 
+    YOLODetector,
+    DetectionFilter,
+    DetectionVisualizer,
     DetectionResult
 )
 from config import config
+from session_state_manager import session_state_manager
 
 # 클래스 이름과 카테고리 매핑
 CLASS_CATEGORY_MAPPING = {
@@ -32,7 +33,7 @@ CLASS_CATEGORY_MAPPING = {
     1: '음주',
     2: '날카로운 도구',
     3: '흡연',
-    4: '흡연',
+    4: '날카로운 도구',
     5: '날카로운 도구',
     6: '화기류',
     7: '총기류',
@@ -45,7 +46,7 @@ CLASS_NAMES = {
     1: '술잔', 
     2: '드라이버',
     3: '담배',
-    4: '담배',
+    4: '커터칼',
     5: '칼',
     6: '불',
     7: '총',
@@ -104,6 +105,37 @@ def is_global_yolo_initialized():
     return _global_yolo_detector is not None
 
 
+def _categories_to_enabled_class_ids(video_category_flags: Dict[str, bool]) -> list:
+    """
+    세션의 videoFilter.category 플래그를 YOLO 클래스 ID 배열로 변환합니다.
+    카테고리 키 예: smoke, drink, sharpObjects, flammables, firearms, exposure
+    """
+    if not video_category_flags:
+        return []
+
+    # 카테고리 → 클래스 ID 매핑 정의
+    category_to_class_ids = {
+        # 흡연
+        'smoke': [3],
+        # 음주
+        'drink': [0, 1],
+        # 날카로운 도구
+        'sharpObjects': [2, 4, 5],
+        # 인화물/가연물(불, 라이터 포함)
+        'flammables': [6, 8],
+        # 총기류
+        'firearms': [7],
+        # 노출(현재 해당 클래스 없음)
+        'exposure': [],
+    }
+
+    enabled_ids = set()
+    for category_key, is_enabled in video_category_flags.items():
+        if is_enabled:
+            enabled_ids.update(category_to_class_ids.get(category_key, []))
+    return sorted(enabled_ids)
+
+
 class VideoProcessor:
     """
     비디오 프레임 처리 클래스
@@ -123,18 +155,29 @@ class VideoProcessor:
             'processed_frames': 0,
             'processing_time': 0.0,
             'detection_time': 0.0,
-            'objects_detected': 0
+            'objects_detected': 0,
+            'avg_fps': 0.0
         }
+        
+        # FPS 계산을 위한 간단한 상태
+        self._fps_start_time = None
+        self._fps_processed_frames = 0
+        self._fps_logged_30s = False
         
         # ByteTrack ID 관리
         self.max_track_id = -1  # 지금까지 본 가장 큰 track_id
         
+        # 세션 ID (세션별 필터 적용용)
+        self.session_id: Optional[str] = None
+
         # 물체 감지 관련 컴포넌트
         self.enable_object_detection = True
         self.object_detector = None
         self.detection_filter = DetectionFilter()
         self.visualizer = DetectionVisualizer()
         self.current_detections: List[DetectionResult] = []
+        # 클래스별로 이미 전송한 ByteTrack ID 집합 저장: { class_id: set(track_ids) }
+        self.seen_track_ids_by_class: Dict[int, set] = {}
         
         # 물체 감지 콜백 함수들
         self.detection_callbacks: List[Callable[[List[DetectionResult]], None]] = []
@@ -145,13 +188,58 @@ class VideoProcessor:
         self.processing_thread = None
         self.processing_thread_running = False
         
+        # 출력 스무딩을 위한 출력 버퍼 큐 (이미지+타이밍 페어로 저장)
+        self.output_frame_queue = queue.Queue(maxsize=120)  # (img, pts, time_base)
+        self.output_buffer_target = 15  # 정적 구간에서 버퍼 목표 크기
+        
+        # 감지 주기: N프레임마다 1회 감지, 나머지는 직전 결과 재사용
+        self.detection_stride = 3
+        self._worker_frame_index = 0
+        
+        # 모션 기반 스킵 설정
+        self.motion_enabled = True
+        self.motion_threshold = 0.02  # 변경 픽셀 비율 임계치 (2%)
+        self.motion_downscale = (160, 90)  # 모션 계산용 다운스케일 해상도
+        self.max_skip_without_detection = self.detection_stride * 3  # 안전 주기
+        self._prev_motion_frame_small = None
+        self._frames_since_last_detection = self.detection_stride  # 초기 감지 허용을 위해 stride만큼 채움
+
+        # 동적 스트라이드 설정
+        self.dynamic_stride_enabled = True
+        self.min_detection_stride = 1
+        self.max_detection_stride = 10
+        # 히스테리시스 임계값(EMA 기준): 높을수록 더 자주 줄이고, 낮을수록 더 자주 늘림
+        self.high_motion_threshold = 0.05
+        self.low_motion_threshold = 0.01
+        # 모션 EMA 설정
+        self._ema_motion = 0.0
+        self._ema_alpha = 0.3
+        # 스트라이드 변경 쿨다운
+        self._stride_cooldown_frames = 5
+        self._frames_since_last_stride_update = self._stride_cooldown_frames
+
+        # 모션 온셋 버스트 및 모션 중 최소 간격 설정
+        self.motion_stride = 1  # 모션 중 최소 감지 간격(프레임)
+        self.motion_burst_enabled = True
+        self.motion_burst_frames = 3  # 모션 시작 시 연속 감지 프레임 수
+        self._motion_burst_remaining = 0
+        self._motion_prev_above = False
+        
+        # 동적 블러 샘플링 상태 변수 초기화
+        self._frames_since_last_blur_draw = 0
+        self._last_blurred_image = None
+
         # 물체 감지 초기화
         self._initialize_object_detection()
         
-        # 블러 기능 활성화 (강한 블러)
-        self.visualizer.enable_object_blur(enable=True, blur_classes=None, blur_strength=self.visualizer.blur_strength)
-        print(f"🔒 강한 블러 기능이 활성화되었습니다. (강도: {self.visualizer.blur_strength})")
+        # 기본: 블러 비활성화 (videofilter.action.filtering=true일 때만 활성화)
+        self.visualizer.enable_object_blur(enable=False, blur_classes=None, blur_strength=self.visualizer.blur_strength)
+        print("🔓 기본 블러 비활성화 (videofilter.action.filtering=true일 때만 적용)")
         
+        # 기본: 클래스 필터 사용 + 허용 집합 비워서(=모두 차단) 시작
+        self.detection_filter.use_class_filter = True
+        self.detection_filter.set_class_filter([])
+
         # 별도 스레드 시작
         self._start_processing_thread()
     
@@ -183,17 +271,84 @@ class VideoProcessor:
                 
                 img, original_frame = frame_data
                 
+                # 프레임 인덱스 증가 (워커 기준)
+                self._worker_frame_index += 1
+                
                 # 물체 감지 실행 (별도 스레드에서)
                 if self.enable_object_detection:
-                    detections = self._detect_objects_thread_safe(img)
+                    detections = []
+                    # 모션 비율 계산
+                    motion_ratio = 0.0
+                    if self.motion_enabled:
+                        try:
+                            motion_ratio = self._compute_motion_ratio(img)
+                        except Exception as _:
+                            motion_ratio = 0.0
                     
-                    # 감지 결과 시각화
+                    # 감지 실행 조건
+                    allow_window = (self._frames_since_last_detection >= self.detection_stride)
+                    safety_due = (self._frames_since_last_detection >= self.max_skip_without_detection)
+                    motion_trigger = (motion_ratio >= self.motion_threshold)
+
+                    # 모션 온셋(burst) 감지: 임계치 하->상 교차 시 즉시 몇 프레임 연속 감지
+                    if self.motion_burst_enabled:
+                        if (not self._motion_prev_above) and motion_trigger:
+                            self._motion_burst_remaining = self.motion_burst_frames
+                        self._motion_prev_above = motion_trigger
+
+                    in_burst = (self._motion_burst_remaining > 0)
+
+                    # 모션 중 최소 간격 적용: 모션이 계속되는 동안엔 motion_stride 기준 허용
+                    motion_window = (self._frames_since_last_detection >= self.motion_stride) if motion_trigger else allow_window
+
+                    run_detection = (motion_trigger and motion_window) or in_burst or safety_due
+                    
+                    if run_detection:
+                        detections = self._detect_objects_thread_safe(img)
+                        self._frames_since_last_detection = 0
+                        if in_burst:
+                            self._motion_burst_remaining = max(0, self._motion_burst_remaining - 1)
+                    else:
+                        detections = self.current_detections
+                        self._frames_since_last_detection += 1
+                    
+                    # 감지 결과 시각화 (동적 블러 샘플링)
                     if detections:
-                        print(f"✅ {len(detections)}개 물체 감지됨")
-                        img = self.visualizer.draw_detections(img, detections)
+                        do_draw = True
+                        if not motion_trigger:
+                            # 정적 구간: 매 N프레임마다 새로 블러 계산하고, 그 외에는 캐시된 블러 이미지 재사용
+                            self._frames_since_last_blur_draw = getattr(self, "_frames_since_last_blur_draw", 0) + 1
+                            static_n = getattr(self, "blur_sample_static_n", 5)
+                            do_draw = (self._frames_since_last_blur_draw >= static_n)
+
+                        if do_draw or motion_trigger:
+                            # 동적 구간은 항상 새로 블러, 정적 구간은 샘플링 간격마다 블러 갱신
+                            print(f"✅ {len(detections)}개 물체 감지됨 (재사용 포함)")
+                            blurred = self.visualizer.draw_detections(img, detections)
+                            self._last_blurred_image = blurred
+                            img = blurred
+                            self._frames_since_last_blur_draw = 0 if not motion_trigger else self._frames_since_last_blur_draw
+                        else:
+                            # 정적 구간 샘플링 프레임이 아니면 이전 블러 이미지를 재사용하여 항상 블러 상태 유지
+                            if self._last_blurred_image is not None:
+                                img = self._last_blurred_image
+                            else:
+                                # 캐시가 없으면 한 번 생성
+                                blurred = self.visualizer.draw_detections(img, detections)
+                                self._last_blurred_image = blurred
+                                img = blurred
                         # img = self.visualizer.draw_detection_count(img, detections)
+<<<<<<< HEAD
                     # else:
                         # print("📭 물체 감지 결과 없음")
+=======
+                    else:
+                        print("📭 물체 감지 결과 없음")
+
+                    # 동적 스트라이드 업데이트
+                    if self.dynamic_stride_enabled:
+                        self._update_dynamic_stride(motion_ratio)
+>>>>>>> 21f1c4bbc60adf7358d215240560f1e38e1e85fe
                 
                 # 표준 해상도(1280x720)로 리사이즈
                 try:
@@ -202,14 +357,37 @@ class VideoProcessor:
                     print(f"리사이즈 중 오류: {e}")
                 
                 # 처리된 이미지를 VideoFrame으로 변환
-                processed_frame = VideoFrame.from_ndarray(img, format='bgr24')
-                # PTS와 time_base를 원본 프레임과 동일하게 설정
-                processed_frame.pts = original_frame.pts
-                processed_frame.time_base = original_frame.time_base
-                # rate 속성은 VideoFrame에 없으므로 제거
+                # 출력 스무딩: 처리 이미지와 원본 타임스탬프를 함께 큐에 저장
+                try:
+                    self.output_frame_queue.put_nowait((img, original_frame.pts, original_frame.time_base))
+                except queue.Full:
+                    try:
+                        _ = self.output_frame_queue.get_nowait()
+                        self.output_frame_queue.put_nowait((img, original_frame.pts, original_frame.time_base))
+                    except Exception:
+                        pass
                 
-                # 마지막 처리된 프레임 업데이트
-                self.last_processed_frame = processed_frame
+                # 마지막 처리된 프레임 업데이트: 즉시 전송 경로를 위해서도 유지 (fallback)
+                try:
+                    processed_frame = VideoFrame.from_ndarray(img, format='bgr24')
+                    processed_frame.pts = original_frame.pts
+                    processed_frame.time_base = original_frame.time_base
+                    self.last_processed_frame = processed_frame
+                except Exception:
+                    pass
+                
+                # 평균 FPS 업데이트 (처리된 프레임 수 / 경과 시간)
+                now = time()
+                if self._fps_start_time is None:
+                    self._fps_start_time = now
+                self._fps_processed_frames += 1
+                elapsed = max(now - self._fps_start_time, 1e-6)
+                self.processing_stats['avg_fps'] = self._fps_processed_frames / elapsed
+                
+                # 최초 30초 경과 후 한 번만 평균 FPS 출력
+                if not self._fps_logged_30s and elapsed >= 30.0:
+                    print(f"📈 평균 처리 FPS(30초): {self.processing_stats['avg_fps']:.2f}")
+                    self._fps_logged_30s = True
                 
                 # print(f"🔄 프레임 처리 완료 (스레드): {self.frame_count}")
                 
@@ -255,6 +433,57 @@ class VideoProcessor:
         except Exception as e:
             print(f"물체 감지 중 오류: {e}")
             return []
+
+    def _compute_motion_ratio(self, img: np.ndarray) -> float:
+        """저해상도 그레이스케일 차분으로 프레임 간 모션 비율(0~1)을 계산합니다."""
+        # 다운스케일 및 그레이스케일 변환
+        try:
+            small = cv2.resize(img, self.motion_downscale)
+            gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        except Exception:
+            return 0.0
+
+        # 첫 프레임 처리
+        if self._prev_motion_frame_small is None:
+            self._prev_motion_frame_small = gray
+            return 1.0  # 첫 프레임은 강제 감지 유도
+
+        # 절대 차이 및 이진화
+        diff = cv2.absdiff(self._prev_motion_frame_small, gray)
+        # 노이즈 억제를 위한 임계값(조정 가능)
+        _, thresh = cv2.threshold(diff, 20, 255, cv2.THRESH_BINARY)
+
+        # 변경 픽셀 비율 계산
+        changed = int(np.count_nonzero(thresh))
+        total = thresh.size
+        ratio = changed / max(1, total)
+
+        # 이전 프레임 업데이트
+        self._prev_motion_frame_small = gray
+        return float(ratio)
+
+    def _update_dynamic_stride(self, motion_ratio: float) -> None:
+        """모션 EMA를 기반으로 detection_stride를 동적으로 조절합니다."""
+        # EMA 업데이트
+        self._ema_motion = (self._ema_alpha * motion_ratio) + ((1.0 - self._ema_alpha) * self._ema_motion)
+
+        # 쿨다운 체크
+        if self._frames_since_last_stride_update < self._stride_cooldown_frames:
+            self._frames_since_last_stride_update += 1
+            return
+
+        # 히스테리시스 기반 조정
+        new_stride = self.detection_stride
+        if self._ema_motion >= self.high_motion_threshold:
+            new_stride = max(self.min_detection_stride, self.detection_stride - 1)
+        elif self._ema_motion <= self.low_motion_threshold:
+            new_stride = min(self.max_detection_stride, self.detection_stride + 1)
+
+        if new_stride != self.detection_stride:
+            self.detection_stride = new_stride
+            # 안전 주기도 함께 조정 (비례적으로)
+            self.max_skip_without_detection = max(self.detection_stride * 2, min(self.detection_stride * 5, self.max_detection_stride * 3))
+            self._frames_since_last_stride_update = 0
     
     def _initialize_object_detection(self):
         """
@@ -274,6 +503,19 @@ class VideoProcessor:
         else:
             print("❌ 물체 감지 모델 초기화 실패")
             print("   전역 YOLO 모델이 초기화되지 않았습니다.")
+
+        # 세션별 기존 설정이 있으면 즉시 반영
+        if self.session_id:
+            try:
+                category_flags = session_state_manager.get_video_filter(self.session_id)
+                enabled_ids = _categories_to_enabled_class_ids(category_flags)
+                self.detection_filter.use_class_filter = True
+                self.detection_filter.set_class_filter(enabled_ids)
+                print(f"🎯 세션 {self.session_id} 클래스 필터 초기 적용: {enabled_ids}")
+                # 블러 플래그도 적용
+                self._apply_blur_flag_from_session(self.session_id)
+            except Exception:
+                pass
     
     def process_frame(self, frame: VideoFrame) -> VideoFrame:
         """
@@ -318,12 +560,25 @@ class VideoProcessor:
     def get_processed_frame(self) -> Optional[VideoFrame]:
         """
         처리된 프레임을 반환합니다.
+        출력 버퍼 큐에 프레임이 있으면 타이밍 큐의 PTS/time_base와 매칭하여 생성합니다.
         처리된 프레임이 없으면 이전 프레임을 복제하여 반환합니다.
         
         @returns {VideoFrame|None} 처리된 프레임 또는 이전 프레임 복제본
         """
+        # 출력 버퍼 우선 사용 (이미지+타이밍 같이 보관)
+        try:
+            if not self.output_frame_queue.empty():
+                img, pts, time_base = self.output_frame_queue.get_nowait()
+                vf = VideoFrame.from_ndarray(img, format='bgr24')
+                vf.pts = pts
+                vf.time_base = time_base
+                # 최신 프레임으로도 보관 (fallback 대비)
+                self.last_processed_frame = vf
+                return vf
+        except Exception:
+            pass
+        
         if self.last_processed_frame is not None:
-            # 이전 프레임을 복제하여 반환
             return self.last_processed_frame
         return None
     
@@ -485,8 +740,14 @@ class VideoProcessor:
             'processed_frames': 0,
             'processing_time': 0.0,
             'detection_time': 0.0,
-            'objects_detected': 0
+            'objects_detected': 0,
+            'avg_fps': 0.0
         }
+        
+        # FPS 상태 초기화
+        self._fps_start_time = None
+        self._fps_processed_frames = 0
+        self._fps_logged_30s = False
     
     def set_data_channel(self, data_channel):
         """
@@ -501,11 +762,55 @@ class VideoProcessor:
         if hasattr(self, 'object_detector') and self.object_detector:
             if hasattr(self.object_detector, 'set_data_channel'):
                 self.object_detector.set_data_channel(data_channel)
+
+    def set_session_id(self, session_id: str) -> None:
+        """세션 ID 설정 및 세션 저장소의 필터를 즉시 반영"""
+        self.session_id = session_id
+        # 세션 변경 시, 클래스별 seen ID 초기화
+        self.seen_track_ids_by_class = {}
+        try:
+            category_flags = session_state_manager.get_video_filter(session_id)
+            enabled_ids = _categories_to_enabled_class_ids(category_flags)
+            self.detection_filter.use_class_filter = True
+            self.detection_filter.set_class_filter(enabled_ids)
+            print(f"🎯 세션 {session_id} 클래스 필터 적용: {enabled_ids}")
+            # 블러 플래그 적용
+            self._apply_blur_flag_from_session(session_id)
+        except Exception as e:
+            print(f"세션 필터 적용 실패(session {session_id}): {e}")
+
+    def apply_video_filter_for_session(self, session_id: str) -> None:
+        """외부에서 호출: 세션의 비디오 카테고리 설정을 읽어 클래스 필터 갱신"""
+        try:
+            category_flags = session_state_manager.get_video_filter(session_id)
+            enabled_ids = _categories_to_enabled_class_ids(category_flags)
+            self.detection_filter.use_class_filter = True
+            self.detection_filter.set_class_filter(enabled_ids)
+            print(f"🎯 세션 {session_id} 클래스 필터 갱신: {enabled_ids}")
+            # 블러 플래그도 함께 갱신
+            self._apply_blur_flag_from_session(session_id)
+        except Exception as e:
+            print(f"세션 비디오 필터 갱신 실패(session {session_id}): {e}")
+
+    def _apply_blur_flag_from_session(self, session_id: str) -> None:
+        """세션 저장소의 videoFilter.action.filtering 값을 읽어 블러 on/off 설정"""
+        try:
+            session_filter = session_state_manager.get_session_filter(session_id)
+            video_filter = (session_filter or {}).get('videoFilter')
+            action = (video_filter or {}).get('action') or {}
+            blur_enable = bool(action.get('filtering', False))
+            self.visualizer.enable_object_blur(enable=blur_enable, blur_classes=None, blur_strength=self.visualizer.blur_strength)
+            if blur_enable:
+                print(f"🔒 세션 {session_id} 블러 활성화 (filtering=true)")
+            else:
+                print(f"🔓 세션 {session_id} 블러 비활성화 (filtering=false)")
+        except Exception as e:
+            print(f"세션 블러 플래그 적용 실패(session {session_id}): {e}")
     
     def process_detection_results(self):
         """
         메인 스레드에서 감지 결과를 Data Channel로 전송합니다.
-        별도 스레드에서 감지된 결과를 메인 스레드에서 처리합니다.
+        클래스별로 새로운 ByteTrack ID가 등장할 때만 1회 전송합니다.
         """
         if not self.data_channel or not self.current_detections:
             return
@@ -513,28 +818,27 @@ class VideoProcessor:
         try:
             # 현재 감지 결과를 복사하여 처리
             detections = self.current_detections.copy()
-            
-            # 새로운 더 큰 track_id가 있는지 확인
-            new_max_track_id = self.max_track_id
-            has_new_track = False
-            
-            for detection in detections:
-                if detection.track_id is not None and detection.track_id > self.max_track_id:
-                    new_max_track_id = max(new_max_track_id, detection.track_id)
-                    has_new_track = True
-            
-            # 새로운 track_id가 없으면 전송하지 않음
-            if not has_new_track:
-                return
-            
-            # max_track_id 업데이트
-            self.max_track_id = new_max_track_id
-            
+            sent_any = False
             # 현재 시간을 HH:MM:SS 형식으로 변환
             current_time = datetime.now()
             time_str = current_time.strftime("%H:%M:%S")
             
             for detection in detections:
+                # ByteTrack ID가 없으면 스킵
+                if detection.track_id is None:
+                    continue
+                class_id = detection.class_id
+                track_id = detection.track_id
+                # 클래스별로 이미 본 ID인지 확인
+                seen_set = self.seen_track_ids_by_class.get(class_id)
+                if seen_set is None:
+                    seen_set = set()
+                    self.seen_track_ids_by_class[class_id] = seen_set
+                if track_id in seen_set:
+                    continue
+                # 새로운 ID → 전송하고 기록
+                seen_set.add(track_id)
+                sent_any = True
                 # 클래스 이름과 카테고리 가져오기
                 category = CLASS_CATEGORY_MAPPING.get(detection.class_id, '기타')
                 detail = CLASS_NAMES.get(detection.class_id, '알 수 없음')
@@ -551,7 +855,7 @@ class VideoProcessor:
                 try:
                     json_message = json.dumps(message, ensure_ascii=False)
                     self.data_channel.send(json_message)
-                    print(f"📨 감지 결과 전송: {category} (detail: {detail})")
+                    print(f"📨 신규 ID 감지 전송: class={class_id} id={track_id} category={category} detail={detail}")
                 except Exception as json_error:
                     print(f"❌ JSON 직렬화 오류: {json_error}")
                     # 간단한 메시지로 재시도
@@ -564,12 +868,13 @@ class VideoProcessor:
                     try:
                         json_message = json.dumps(simple_message, ensure_ascii=False)
                         self.data_channel.send(json_message)
-                        print(f"📨 간단한 감지 결과 전송: {category}")
+                        print(f"📨 신규 ID 간단 전송: class={class_id} id={track_id} category={category}")
                     except Exception as retry_error:
                         print(f"❌ 재시도 전송 오류: {retry_error}")
             
-            # 전송 완료 후 감지 결과 초기화
-            self.current_detections = []
+            # 전송 완료 후 감지 결과 초기화 (중복 전송 방지)
+            if sent_any:
+                self.current_detections = []
             
         except Exception as e:
             print(f"❌ Data Channel 전송 중 오류: {e}")
@@ -690,6 +995,12 @@ class VideoEchoTrack(MediaStreamTrack):
         self._last_send_time = 0.0
         self._processing_task: Optional[asyncio.Task] = None
         self._closed: bool = False
+        # PTS 기반 재생 타임라인 상태
+        self._playout_start_pts: Optional[int] = None
+        self._playout_start_time: float = 0.0
+        # 보류 중인 프레임(시간 도래 전 미리 꺼낸 프레임 보관)
+        self._pending_frame: Optional[VideoFrame] = None
+        self._pending_target_time: float = 0.0
         
         # 백그라운드 처리 루프 시작
         loop = asyncio.get_event_loop()
@@ -708,11 +1019,43 @@ class VideoEchoTrack(MediaStreamTrack):
             if self._last_sent_frame is not None:
                 return self._last_sent_frame
         
+        # 보류 프레임이 있고 아직 재생 시각이 아니면 이전 프레임 유지
+        if self._pending_frame is not None:
+            if current_time + 0.0005 < self._pending_target_time and self._last_sent_frame is not None:
+                return self._last_sent_frame
+            else:
+                # 시각 도래 → 보류 프레임 송출
+                processed_frame = self._pending_frame
+                self._pending_frame = None
+                self._pending_target_time = 0.0
+                self._last_sent_frame = processed_frame
+                self._last_send_time = current_time
+                self.video_processor.process_detection_results()
+                return processed_frame
+
         # VideoProcessor에서 처리된 프레임 가져오기
         processed_frame = self.video_processor.get_processed_frame()
         
         if processed_frame is not None:
-            # 처리된 프레임이 있으면 사용
+            # PTS 기반 재생 타임라인 매핑
+            try:
+                frame_pts = processed_frame.pts
+                frame_tb = processed_frame.time_base
+                if frame_pts is not None and frame_tb is not None:
+                    if self._playout_start_pts is None:
+                        self._playout_start_pts = frame_pts
+                        self._playout_start_time = current_time
+                    delta_pts = frame_pts - self._playout_start_pts
+                    target_time = self._playout_start_time + (delta_pts * float(frame_tb))
+                    if current_time + 0.0005 < target_time and self._last_sent_frame is not None:
+                        # 아직 재생 시각이 아니면 보류 후 직전 프레임 유지
+                        self._pending_frame = processed_frame
+                        self._pending_target_time = target_time
+                        return self._last_sent_frame
+                # 즉시 송출
+            except Exception:
+                pass
+
             self._last_sent_frame = processed_frame
             self._last_send_time = current_time
             

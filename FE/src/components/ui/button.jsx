@@ -22,7 +22,7 @@ const buttonVariants = cva(
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
         confirmModalConfirm: "bg-zinc-50 text-zinc-900 rounded-lg",
-        confirmModalCancel: "bg-zinc-800 text-zinc-300 rounded-lg",
+        confirmModalCancel: "bg-zinc-700 text-zinc-300 rounded-lg",
         inputBtn: "bg-zinc-600 rounded-md",
       },
       size: {

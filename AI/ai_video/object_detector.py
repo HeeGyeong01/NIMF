@@ -234,7 +234,10 @@ class DetectionFilter:
     """감지 결과 필터링 클래스"""
     
     def __init__(self):
-        self.enabled_classes: set = set()  # 활성화된 클래스 ID들
+        # 클래스 필터 사용 여부와 허용 클래스 집합
+        # 기본값: 필터 사용 + 허용 집합 비어 있음(= 아무 클래스도 통과시키지 않음)
+        self.enabled_classes: set = set()
+        self.use_class_filter: bool = True
         self.min_confidence: float = 0.0
         self.max_confidence: float = 1.0
         self.min_area: int = 0
@@ -246,7 +249,7 @@ class DetectionFilter:
         
         @param {List[int]} class_ids - 허용할 클래스 ID 목록
         """
-        self.enabled_classes = set(class_ids)
+        self.enabled_classes = set(class_ids or [])
     
     def set_confidence_range(self, min_conf: float, max_conf: float):
         """
@@ -275,12 +278,17 @@ class DetectionFilter:
         @param {List[DetectionResult]} detections - 원본 감지 결과
         @returns {List[DetectionResult]} 필터링된 감지 결과
         """
+        # 클래스 필터가 활성화되어 있고 허용 집합이 비어 있으면 모두 차단
+        if self.use_class_filter and not self.enabled_classes:
+            return []
+
         filtered = []
         
         for detection in detections:
             # 클래스 필터
-            if self.enabled_classes and detection.class_id not in self.enabled_classes:
-                continue
+            if self.use_class_filter:
+                if detection.class_id not in self.enabled_classes:
+                    continue
             
             # 신뢰도 필터
             if not (self.min_confidence <= detection.confidence <= self.max_confidence):
@@ -371,8 +379,8 @@ class DetectionVisualizer:
             # 해당 영역 추출
             roi = image[y1:y2, x1:x2]
             
-            # 블러 적용
-            blurred_roi = cv2.GaussianBlur(roi, (self.blur_strength, self.blur_strength), 0)
+            # 블러 적용 (가우시안 → 박스 블러로 교체: 성능 우선)
+            blurred_roi = cv2.blur(roi, (self.blur_strength, self.blur_strength))
             
             # 블러된 영역을 원본 이미지에 복사
             image[y1:y2, x1:x2] = blurred_roi

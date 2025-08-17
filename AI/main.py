@@ -334,7 +334,7 @@ session_filters = {}
 
 
 @app.post("/sessions/{session_id}/filter")
-async def update_session_filters(session_id: str, filter_request: FilterRequest):
+async def update_session_filters(session_id: str, filter_request: FilterRequest, manager = Depends(get_connection_manager)):
     """
     세션별 필터 설정을 업데이트합니다.
     
@@ -350,6 +350,16 @@ async def update_session_filters(session_id: str, filter_request: FilterRequest)
         
         # 필터 설정 저장
         session_state_manager.set_session_filter(session_id, filter_request)
+
+        # 비디오 클래스 필터를 활성 비디오 트랙에 즉시 반영
+        try:
+            track = manager.added_tracks.get(session_id, {}).get('video')
+            if track and hasattr(track, 'set_detection_filter'):
+                # VideoEchoTrack → VideoProcessor에 위임된 헬퍼 호출
+                if hasattr(track, 'video_processor') and hasattr(track.video_processor, 'apply_video_filter_for_session'):
+                    track.video_processor.apply_video_filter_for_session(session_id)
+        except Exception:
+            pass
 
         
         # 로그 출력
