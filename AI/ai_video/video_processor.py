@@ -338,17 +338,12 @@ class VideoProcessor:
                                 self._last_blurred_image = blurred
                                 img = blurred
                         # img = self.visualizer.draw_detection_count(img, detections)
-<<<<<<< HEAD
                     # else:
-                        # print("📭 물체 감지 결과 없음")
-=======
-                    else:
-                        print("📭 물체 감지 결과 없음")
+                    #     print("📭 물체 감지 결과 없음")
 
                     # 동적 스트라이드 업데이트
                     if self.dynamic_stride_enabled:
                         self._update_dynamic_stride(motion_ratio)
->>>>>>> 21f1c4bbc60adf7358d215240560f1e38e1e85fe
                 
                 # 표준 해상도(1280x720)로 리사이즈
                 try:
