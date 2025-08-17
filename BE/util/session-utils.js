@@ -9,6 +9,7 @@
 const crypto = require('crypto');
 
 const LiveSession = require('../models/live-session');
+const User = require('../models/User');
 
 // 세션 저장소 (개발용 메모리 저장소, 프로덕션에서는 Redis 사용 권장)
 // const sessionStore = new Map();
@@ -18,7 +19,7 @@ const LiveSession = require('../models/live-session');
  * @returns {string} 고유한 세션 ID
  */
 const generateSessionId = () => {
-  return `sess_${Date.now()}_${crypto.randomBytes(16).toString('hex')}`;
+    return `sess_${Date.now()}_${crypto.randomBytes(16).toString('hex')}`;
 };
 
 /**
@@ -28,8 +29,8 @@ const generateSessionId = () => {
  */
 const createLiveSession = async (userId) => {
     const newSession = new LiveSession({
-        userId : userId,
-        sessionId : generateSessionId(),
+        userId: userId,
+        sessionId: generateSessionId(),
     });
 
     const savedSession = await newSession.save();
@@ -71,9 +72,48 @@ const destroySession = async (sessionId) => {
     }
 };
 
+/**
+ * 세션 ID로 사용자 필터 설정 조회
+ * @param {string} sessionId - 세션 ID
+ * @returns {Object|null} 사용자 필터 설정 또는 null
+ */
+const getUserFiltersBySessionId = async (sessionId) => {
+    try {
+        // 1. sessionId로 LiveSession 조회하여 userId 가져오기
+        const liveSession = await LiveSession.findOne({ sessionId: sessionId });
+        if (!liveSession) {
+            console.log(`❌ 세션 ID ${sessionId}에 해당하는 LiveSession을 찾을 수 없습니다.`);
+            return null;
+        }
+
+        // 2. userId로 User 조회하여 필터 설정 가져오기
+        const user = await User.findById(liveSession.userId);
+        if (!user) {
+            console.log(`❌ 사용자 ID ${liveSession.userId}에 해당하는 User를 찾을 수 없습니다.`);
+            return null;
+        }
+
+        // 3. 필터 설정 반환
+        const filters = {
+            videoFilter: user.videoFilter,
+            audioFilter: user.audioFilter,
+            userId: user._id,
+            email: user.email
+        };
+
+        console.log(`✅ 세션 ${sessionId}의 사용자 필터 설정 조회 완료:`, filters);
+        return filters;
+
+    } catch (error) {
+        console.error(`❌ 세션 ${sessionId}의 필터 설정 조회 실패:`, error);
+        return null;
+    }
+};
+
 
 module.exports = {
-  createLiveSession,
-  getSession,
-  destroySession,
+    createLiveSession,
+    getSession,
+    destroySession,
+    getUserFiltersBySessionId,
 }; 

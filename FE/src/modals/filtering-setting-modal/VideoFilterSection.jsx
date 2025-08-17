@@ -36,8 +36,8 @@ function VideoFilterSection({ markDirty }) {
   };
 
   return (
-    <div className="min-w-[300px] flex-1 flex flex-col gap-3 bg-zinc-700 p-5 rounded-xl">
-      <h1 className="text-neutral-50 text-xl font-bold">영상</h1>
+    <div className="min-w-[300px] flex-1 flex flex-col gap-3.5 bg-zinc-700 px-5 py-4 rounded-xl">
+      <h1 className="h-6 text-neutral-50 text-xl font-bold">영상</h1>
       {/* Action 버튼 */}
       <div className="flex gap-3">
         {ACTIONS.map(({ key, label }) => (
@@ -55,7 +55,7 @@ function VideoFilterSection({ markDirty }) {
       </div>
 
       {/* 카테고리 (토글 목록) */}
-      <div className="flex flex-col gap-6 bg-zinc-800 p-5 rounded-xl">
+      <div className="flex flex-col gap-5 bg-zinc-800 p-5 rounded-xl">
         {CATEGORIES.map(({ key, label, desc }) => (
           <div key={key} className="flex items-center gap-4">
             <Switch
@@ -66,7 +66,7 @@ function VideoFilterSection({ markDirty }) {
             />
             <label
               htmlFor={`category-${key}`}
-              className="cursor-pointer"
+              className="cursor-pointer space-y-0.5"
             >
               <p className="text-zinc-50 text-base font-semibold">{label}</p>
               <p className="text-zinc-400 text-xs font-normal">{desc}</p>

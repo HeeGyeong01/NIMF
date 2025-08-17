@@ -13,8 +13,10 @@ import os
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import json
+import asyncio
 from webrtc.unified_peer import create_unified_peer_connection
 from aiortc import RTCSessionDescription, RTCIceCandidate
+from streaming_server_manager import StreamingServerManager
 
 async def handle_webrtc_message(data, websocket, manager):
     """
@@ -29,22 +31,107 @@ async def handle_webrtc_message(data, websocket, manager):
     target = data.get('target', 'unified')  # target 정보 추출 (하위 호환성)
     signal = data['signal']
 
+    # breakpoint()
+
     # WebRTC Offer 처리
-    if signal["type"] == "offer":
+    if isinstance(signal, dict) and signal.get("type") == "offer":
         if session_id not in manager.peer_connections:
-            manager.peer_connections[session_id] = {}
+            manager.peer_connections[session_id] = {"audio": None, "video": None}
+            manager.added_tracks[session_id] = {"audio": None, "video": None}
         
         # 모든 요청을 통합 피어로 처리
-        pc = create_unified_peer_connection(websocket)
+        pc = create_unified_peer_connection(websocket, manager, session_id)
         print(f"📡 통합 서버 offer 수신 (target: {target}) → answer 생성")
             
-        manager.peer_connections[session_id][target] = pc
+        manager.peer_connections[session_id] = {target: pc}
 
-        desc = RTCSessionDescription(sdp=signal["sdp"], type=signal["type"])
-        await pc.setRemoteDescription(desc)
+        # SDP munging: force H264 (drop VP8/VP9) in VIDEO section only
+        def _prefer_h264_in_sdp(sdp: str) -> str:
+            lines = sdp.splitlines()
+            # locate video m= section range
+            video_start = next((i for i, l in enumerate(lines) if l.startswith('m=video ')), None)
+            if video_start is None:
+                return sdp
+            video_end = next((i for i in range(video_start + 1, len(lines)) if lines[i].startswith('m=')), len(lines))
+
+            # Within video section, collect rtpmap payload types
+            pt_codec = {}
+            for i in range(video_start, video_end):
+                l = lines[i]
+                if l.startswith('a=rtpmap:'):
+                    try:
+                        pt, rest = l[len('a=rtpmap:'):].split(' ', 1)
+                        codec = rest.split('/')[0].upper()
+                        pt_codec[pt] = codec
+                    except Exception:
+                        continue
+
+            allowed_pts = {pt for pt, codec in pt_codec.items() if codec == 'H264'}
+            # Map fmtp apt only within video section
+            apt_map = {}
+            for i in range(video_start, video_end):
+                l = lines[i]
+                if l.startswith('a=fmtp:'):
+                    try:
+                        pt, params = l[len('a=fmtp:'):].split(' ', 1)
+                        for token in params.split(';'):
+                            token = token.strip()
+                            if token.startswith('apt='):
+                                apt_map[pt] = token.split('=')[1]
+                    except Exception:
+                        continue
+            for rtx_pt, apt_pt in apt_map.items():
+                if apt_pt in allowed_pts:
+                    allowed_pts.add(rtx_pt)
+
+            # Rebuild only the video m= line
+            parts = lines[video_start].split(' ')
+            header = parts[:3]
+            payloads = parts[3:]
+            new_payloads = [pt for pt in payloads if pt in allowed_pts]
+            if not new_payloads:
+                return sdp
+            lines[video_start] = ' '.join(header + new_payloads)
+
+            # Filter a= lines in video section only, keep others intact
+            filtered_section = []
+            for i in range(video_start, video_end):
+                l = lines[i]
+                if l.startswith('a=rtpmap:') or l.startswith('a=rtcp-fb:') or l.startswith('a=fmtp:'):
+                    try:
+                        after = l.split(':', 1)[1]
+                        pt = after.split(' ', 1)[0]
+                        if pt in allowed_pts:
+                            filtered_section.append(l)
+                    except Exception:
+                        filtered_section.append(l)
+                else:
+                    filtered_section.append(l)
+            new_lines = lines[:video_start] + filtered_section + lines[video_end:]
+            out = '\n'.join(new_lines)
+            return out + ('\n' if not out.endswith('\n') else '')
+
+        original_sdp = signal["sdp"]
+        munged_sdp = _prefer_h264_in_sdp(original_sdp)
+        # 우선 H264 우선 SDP로 시도, 실패 시 원본 SDP로 재시도 (호환성 보장)
+        try:
+            desc = RTCSessionDescription(sdp=munged_sdp, type=signal["type"])
+            await pc.setRemoteDescription(desc)
+        except Exception as e:
+            print(f"⚠️ H264 우선 SDP 적용 실패, 원본 SDP로 재시도: {e}")
+            desc_fallback = RTCSessionDescription(sdp=original_sdp, type=signal["type"])
+            await pc.setRemoteDescription(desc_fallback)
 
         answer = await pc.createAnswer()
         await pc.setLocalDescription(answer)
+
+        # wait ICE gathering complete for trickle=false client
+        async def _wait_ice_complete(connection, timeout: float = 5.0):
+            elapsed = 0.0
+            while connection.iceGatheringState != 'complete' and elapsed < timeout:
+                await asyncio.sleep(0.05)
+                elapsed += 0.05
+        await _wait_ice_complete(pc)
 
         # Answer를 클라이언트에 전송 (BE signal-handler.js 형식에 맞춤)
         await websocket.send_text(json.dumps({
@@ -54,28 +141,27 @@ async def handle_webrtc_message(data, websocket, manager):
             }
         }))
 
+        # 스트리밍 서버와의 WebRTC 연결 시작
+        try:
+            streaming_manager = StreamingServerManager.get_instance(manager)
+            await streaming_manager.connect_to_streaming_server(manager, session_id, pc)
+        except Exception as e:
+            print(f"❌ 스트리밍 서버 연결 실패: {e}")
+            # 스트리밍 서버 연결 실패해도 클라이언트 연결은 유지
+
+
+
+
     # ICE Candidate 처리
     elif signal["type"] == "ice":
         session_peers = manager.peer_connections.get(session_id)
         if not session_peers or target not in session_peers:
             return
-            
         pc = session_peers[target]
         if not pc:
             return
-
-        candidate = signal["candidate"]
-        ice = RTCIceCandidate(
-            component=1,
-            foundation=candidate.get("foundation", "foundation"),
-            priority=candidate["priority"],
-            protocol=candidate["protocol"],
-            type=candidate["type"],
-            address=candidate["address"],
-            port=candidate["port"],
-            sdpMid=candidate["sdpMid"],
-            sdpMLineIndex=candidate["sdpMLineIndex"],
-            relatedAddress=candidate.get("relatedAddress"),
-            relatedPort=candidate.get("relatedPort")
-        )
-        await pc.addIceCandidate(ice)
+        await pc.addIceCandidate({
+            "candidate": signal["candidate"],
+            "sdpMid": signal["sdpMid"],
+            "sdpMLineIndex": signal["sdpMLineIndex"],
+        })

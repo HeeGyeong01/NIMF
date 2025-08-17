@@ -16,7 +16,7 @@ const actionLabels = {
 const categoryLabels = {
   smoke: '흡연',
   drink: '음주',
-  sharp_objects: '날카로운도구',
+  sharpObjects:'날카로운도구',
   flammables: '화기류',
   firearms: '총기류',
   exposure: '노출',

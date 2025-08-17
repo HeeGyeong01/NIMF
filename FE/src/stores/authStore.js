@@ -84,44 +84,6 @@ export const useAuthStore = create(
         initializeSetting(userSettings);
       },
 
-      // login: (userData) =>
-      //   set({
-      //     isLoggedIn: true,
-      //     isNewUser: userData.is_new_user ?? true,
-      //     user: {
-      //       email: userData.result.email,
-      //       name: userData.result.name,
-      //       first_name: userData.result.first_name,
-      //       last_name: userData.result.last_name,
-      //       picture: userData.result.picture,
-      //       pricing: userData.result.pricing,
-      //       access_token: userData.token,
-      //       // ✅ 2. defaultSetting 병합 적용
-      //       setting: {
-      //         video: {
-      //           category: {
-      //             ...defaultSetting.video.category,
-      //             ...(userData.result.setting?.video?.category || {}),
-      //           },
-      //           action: {
-      //             ...defaultSetting.video.action,
-      //             ...(userData.result.setting?.video?.action || {}),
-      //           },
-      //         },
-      //         audio: {
-      //           category: {
-      //             ...defaultSetting.audio.category,
-      //             ...(userData.result.setting?.audio?.category || {}),
-      //           },
-      //           action: {
-      //             ...defaultSetting.audio.action,
-      //             ...(userData.result.setting?.audio?.action || {}),
-      //           },
-      //         },
-      //       },
-      //     },
-      //   }),
-
       logout: () =>
         set({
           isLoggedIn: false,

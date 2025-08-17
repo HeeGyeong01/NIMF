@@ -5,17 +5,54 @@ import YouTubeLogo from '@/assets/logos/YouTube_logo.svg';
 import TwitchLogo from '@/assets/logos/Twitch_logo.svg';
 import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
 import nimfIcon from '@/assets/icons/nimf.svg';
-import FilteringSettingModal from '@/modals/filtering-setting-modal/FilteringSettingModal';
-import YouTubeSettingModal from '@/modals/YoutubeSettingModal';
 
-export default function StudioHeader({ onOpenSettingModal }) {
+export default function StudioHeader({ onOpenSettingModal, youtubeConfig, setYoutubeConfig }) {
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const { user } = useAuthStore();
 
-  // 필터링 설정 모달 열림 여부 상태
-  const [isFilteringSettingOpen, setIsFilteringSettingOpen] = useState(false);
-  const [isYouTubeSettingOpen, setIsYouTubeSettingOpen] = useState(false);
+  // 유튜브 로그인 및 streamList 가져오기
+  const handleOpenYouTubeModal = () => {
+    const width = 500;
+    const height = 600;
+    const left = window.screenX + (window.outerWidth - width) / 2;
+    const top = window.screenY + (window.outerHeight - height) / 2;
+
+    const popup = window.open(
+      `${import.meta.env.VITE_API_BASE_URL}/auth/youtube`,
+      'YouTubeLogin',
+      `width=${width},height=${height},left=${left},top=${top}`,
+    );
+
+    // 팝업에서 보내는 메시지 수신
+    const handleMessage = (event) => {
+      // console.log(`event.origin: ${event.origin}`);
+      // console.log(`API_BASE_URL: ${import.meta.env.VITE_AI_BASE_URL}`);
+      if (
+        event.origin !== import.meta.env.VITE_AI_BASE_URL &&
+        event.origin !== 'https://accounts.google.com'
+      )
+        return;
+
+      const { type, data } = event.data;
+
+      if (type === 'YOUTUBE_STREAM_LIST') {
+        setYoutubeConfig((prev) => ({
+          ...prev,
+          streamList: Array.isArray(data) ? data : [], // ✅ null→[] 또는 목록
+        }));
+        console.log('받은 스트림 리스트:', data);
+        // console.log('저장한 스트림 리스트1: ', youtubeConfig);
+        // console.log('저장한 유튜브 id: ', youtubeConfig.streamList[0].id);
+        // console.log('저장한 유튜브 channel id: ', youtubeConfig.streamList[0].snippet.channelId);
+        window.removeEventListener('message', handleMessage);
+        popup.close();
+      }
+    };
+
+    window.addEventListener('message', handleMessage);
+  };
+
   //뒤로가기로 스튜디오 페이지를 벗어나는 함수
   const handleLeaveStudio = () => {
     const confirmLeave = window.confirm('방송이 종료됩니다. 이 페이지를 벗어나시겠습니까?');
@@ -51,7 +88,7 @@ export default function StudioHeader({ onOpenSettingModal }) {
               src={YouTubeLogo}
               alt="YouTube"
               className="h-10 hover:underline cursor-pointer"
-              onClick={() => setIsYouTubeSettingOpen(true)}
+              onClick={handleOpenYouTubeModal}
             />
             <img
               src={TwitchLogo}
@@ -80,7 +117,7 @@ export default function StudioHeader({ onOpenSettingModal }) {
 
         {/* 필터링 설정 버튼 */}
         <div
-          onClick={onOpenSettingModal} //모달 열기
+          onClick={onOpenSettingModal}
           className="px-4 py-2 rounded-full outline outline-1 outline-offset-[-1px] outline-zinc-400 flex items-center gap-2.5 cursor-pointer"
         >
           <div className="text-base font-semibold">필터링 설정</div>
@@ -104,7 +141,7 @@ export default function StudioHeader({ onOpenSettingModal }) {
           <div
             className="flex items-center gap-2 cursor-pointer"
             onClick={() => {
-              setIsYouTubeSettingOpen(true);
+              handleOpenYouTubeModal();
               setMenuOpen(false);
             }}
           >
@@ -134,22 +171,6 @@ export default function StudioHeader({ onOpenSettingModal }) {
             <span>CHZZK</span>
           </div>
         </div>
-      )}
-
-      {/* 필터링 설정 모달 */}
-      {/* {isFilteringSettingOpen && (
-        <FilteringSettingModal
-          isOpen={isFilteringSettingOpen}
-          onClose={() => setIsFilteringSettingOpen(false)}
-        />
-      )}
-
-      {/* 유튜브 설정 모달 */}
-      {isYouTubeSettingOpen && (
-        <YouTubeSettingModal
-          isOpen={isYouTubeSettingOpen}
-          onClose={() => setIsYouTubeSettingOpen(false)}
-        />
       )}
     </div>
   );
