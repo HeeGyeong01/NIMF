@@ -151,6 +151,10 @@ class VideoProcessor:
         self.processing_thread = None
         self.processing_thread_running = False
         
+        # 출력 스무딩을 위한 출력 버퍼 큐 (이미지+타이밍 페어로 저장)
+        self.output_frame_queue = queue.Queue(maxsize=120)  # (img, pts, time_base)
+        self.output_buffer_target = 15  # 정적 구간에서 버퍼 목표 크기
+        
         # 감지 주기: N프레임마다 1회 감지, 나머지는 직전 결과 재사용
         self.detection_stride = 3
         self._worker_frame_index = 0
@@ -184,6 +188,10 @@ class VideoProcessor:
         self._motion_burst_remaining = 0
         self._motion_prev_above = False
         
+        # 동적 블러 샘플링 상태 변수 초기화
+        self._frames_since_last_blur_draw = 0
+        self._last_blurred_image = None
+
         # 물체 감지 초기화
         self._initialize_object_detection()
         
@@ -263,10 +271,31 @@ class VideoProcessor:
                         detections = self.current_detections
                         self._frames_since_last_detection += 1
                     
-                    # 감지 결과 시각화
+                    # 감지 결과 시각화 (동적 블러 샘플링)
                     if detections:
-                        print(f"✅ {len(detections)}개 물체 감지됨 (재사용 포함)")
-                        img = self.visualizer.draw_detections(img, detections)
+                        do_draw = True
+                        if not motion_trigger:
+                            # 정적 구간: 매 N프레임마다 새로 블러 계산하고, 그 외에는 캐시된 블러 이미지 재사용
+                            self._frames_since_last_blur_draw = getattr(self, "_frames_since_last_blur_draw", 0) + 1
+                            static_n = getattr(self, "blur_sample_static_n", 5)
+                            do_draw = (self._frames_since_last_blur_draw >= static_n)
+
+                        if do_draw or motion_trigger:
+                            # 동적 구간은 항상 새로 블러, 정적 구간은 샘플링 간격마다 블러 갱신
+                            print(f"✅ {len(detections)}개 물체 감지됨 (재사용 포함)")
+                            blurred = self.visualizer.draw_detections(img, detections)
+                            self._last_blurred_image = blurred
+                            img = blurred
+                            self._frames_since_last_blur_draw = 0 if not motion_trigger else self._frames_since_last_blur_draw
+                        else:
+                            # 정적 구간 샘플링 프레임이 아니면 이전 블러 이미지를 재사용하여 항상 블러 상태 유지
+                            if self._last_blurred_image is not None:
+                                img = self._last_blurred_image
+                            else:
+                                # 캐시가 없으면 한 번 생성
+                                blurred = self.visualizer.draw_detections(img, detections)
+                                self._last_blurred_image = blurred
+                                img = blurred
                         # img = self.visualizer.draw_detection_count(img, detections)
                     else:
                         print("📭 물체 감지 결과 없음")
@@ -282,14 +311,24 @@ class VideoProcessor:
                     print(f"리사이즈 중 오류: {e}")
                 
                 # 처리된 이미지를 VideoFrame으로 변환
-                processed_frame = VideoFrame.from_ndarray(img, format='bgr24')
-                # PTS와 time_base를 원본 프레임과 동일하게 설정
-                processed_frame.pts = original_frame.pts
-                processed_frame.time_base = original_frame.time_base
-                # rate 속성은 VideoFrame에 없으므로 제거
+                # 출력 스무딩: 처리 이미지와 원본 타임스탬프를 함께 큐에 저장
+                try:
+                    self.output_frame_queue.put_nowait((img, original_frame.pts, original_frame.time_base))
+                except queue.Full:
+                    try:
+                        _ = self.output_frame_queue.get_nowait()
+                        self.output_frame_queue.put_nowait((img, original_frame.pts, original_frame.time_base))
+                    except Exception:
+                        pass
                 
-                # 마지막 처리된 프레임 업데이트
-                self.last_processed_frame = processed_frame
+                # 마지막 처리된 프레임 업데이트: 즉시 전송 경로를 위해서도 유지 (fallback)
+                try:
+                    processed_frame = VideoFrame.from_ndarray(img, format='bgr24')
+                    processed_frame.pts = original_frame.pts
+                    processed_frame.time_base = original_frame.time_base
+                    self.last_processed_frame = processed_frame
+                except Exception:
+                    pass
                 
                 # 평균 FPS 업데이트 (처리된 프레임 수 / 경과 시간)
                 now = time()
@@ -462,12 +501,25 @@ class VideoProcessor:
     def get_processed_frame(self) -> Optional[VideoFrame]:
         """
         처리된 프레임을 반환합니다.
+        출력 버퍼 큐에 프레임이 있으면 타이밍 큐의 PTS/time_base와 매칭하여 생성합니다.
         처리된 프레임이 없으면 이전 프레임을 복제하여 반환합니다.
         
         @returns {VideoFrame|None} 처리된 프레임 또는 이전 프레임 복제본
         """
+        # 출력 버퍼 우선 사용 (이미지+타이밍 같이 보관)
+        try:
+            if not self.output_frame_queue.empty():
+                img, pts, time_base = self.output_frame_queue.get_nowait()
+                vf = VideoFrame.from_ndarray(img, format='bgr24')
+                vf.pts = pts
+                vf.time_base = time_base
+                # 최신 프레임으로도 보관 (fallback 대비)
+                self.last_processed_frame = vf
+                return vf
+        except Exception:
+            pass
+        
         if self.last_processed_frame is not None:
-            # 이전 프레임을 복제하여 반환
             return self.last_processed_frame
         return None
     
@@ -840,6 +892,12 @@ class VideoEchoTrack(MediaStreamTrack):
         self._last_send_time = 0.0
         self._processing_task: Optional[asyncio.Task] = None
         self._closed: bool = False
+        # PTS 기반 재생 타임라인 상태
+        self._playout_start_pts: Optional[int] = None
+        self._playout_start_time: float = 0.0
+        # 보류 중인 프레임(시간 도래 전 미리 꺼낸 프레임 보관)
+        self._pending_frame: Optional[VideoFrame] = None
+        self._pending_target_time: float = 0.0
         
         # 백그라운드 처리 루프 시작
         loop = asyncio.get_event_loop()
@@ -858,11 +916,43 @@ class VideoEchoTrack(MediaStreamTrack):
             if self._last_sent_frame is not None:
                 return self._last_sent_frame
         
+        # 보류 프레임이 있고 아직 재생 시각이 아니면 이전 프레임 유지
+        if self._pending_frame is not None:
+            if current_time + 0.0005 < self._pending_target_time and self._last_sent_frame is not None:
+                return self._last_sent_frame
+            else:
+                # 시각 도래 → 보류 프레임 송출
+                processed_frame = self._pending_frame
+                self._pending_frame = None
+                self._pending_target_time = 0.0
+                self._last_sent_frame = processed_frame
+                self._last_send_time = current_time
+                self.video_processor.process_detection_results()
+                return processed_frame
+
         # VideoProcessor에서 처리된 프레임 가져오기
         processed_frame = self.video_processor.get_processed_frame()
         
         if processed_frame is not None:
-            # 처리된 프레임이 있으면 사용
+            # PTS 기반 재생 타임라인 매핑
+            try:
+                frame_pts = processed_frame.pts
+                frame_tb = processed_frame.time_base
+                if frame_pts is not None and frame_tb is not None:
+                    if self._playout_start_pts is None:
+                        self._playout_start_pts = frame_pts
+                        self._playout_start_time = current_time
+                    delta_pts = frame_pts - self._playout_start_pts
+                    target_time = self._playout_start_time + (delta_pts * float(frame_tb))
+                    if current_time + 0.0005 < target_time and self._last_sent_frame is not None:
+                        # 아직 재생 시각이 아니면 보류 후 직전 프레임 유지
+                        self._pending_frame = processed_frame
+                        self._pending_target_time = target_time
+                        return self._last_sent_frame
+                # 즉시 송출
+            except Exception:
+                pass
+
             self._last_sent_frame = processed_frame
             self._last_send_time = current_time
             
