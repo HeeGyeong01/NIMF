@@ -29,7 +29,7 @@ export default function StudioHeader({ onOpenSettingModal, youtubeConfig, setYou
       // console.log(`event.origin: ${event.origin}`);
       // console.log(`API_BASE_URL: ${import.meta.env.VITE_AI_BASE_URL}`);
       if (
-        event.origin !== import.meta.env.VITE_API_BASE_URL &&
+        event.origin !== import.meta.env.VITE_AI_BASE_URL &&
         event.origin !== 'https://accounts.google.com'
       )
         return;
