@@ -40,11 +40,11 @@ const ConfirmModal = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/50 flex justify-center items-center"
+      className="fixed inset-0 z-50 bg-black/85 flex justify-center items-center"
       onClick={onClose}
     >
       <div
-        className="bg-zinc-900 rounded-xl p-6 flex flex-col gap-6 items-center relative w-[360px] max-w-[90%]"
+        className="bg-zinc-800 rounded-xl p-6 flex flex-col gap-6 items-center relative w-[360px] max-w-[90%]"
         onClick={stopPropagation}
       >
         {/* 닫기 */}

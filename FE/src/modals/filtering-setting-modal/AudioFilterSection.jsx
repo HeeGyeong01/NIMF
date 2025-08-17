@@ -4,19 +4,25 @@ import useSettingStore from '@/stores/settingStore'
 
 import { Switch } from '@/components/ui/switch'
 import { Toggle } from '@/components/ui/toggle'
-import SeverityToggle from '@/components/ui/severityToggle'
+import MultiToggle from '@/components/ui/multiToggle'
 import { BannedWordsForm } from './BannedWordsForm';
 
 
 const ACTIONS = [
   { key: 'filtering', label: '필터링' },
-  { key: 'alert',    label: '알림'    },
-  { key: 'logging',  label: '로그기록' },
+  { key: 'alert', label: '알림'    },
+  { key: 'logging', label: '로그기록' },
 ]
 
 const CATEGORIES = [
-  { key: 'profanity',  label: '욕설',      desc: '' },
+  { key: 'profanity', label: '욕설', desc: '' },
   { key: 'hateSpeech', label: '혐오 발언', desc: '특정 인종이나 성별, 지역을 비하하는 단어' },
+]
+
+const OPTIONS = [
+  { key: 'low',  label: '하', tooltip: '최소한의 필터링. 아주 강한 욕설만 차단합니다.' },
+  { key: 'mid',  label: '중', tooltip: '중간 수준의 필터링. 일상적인 험담은 허용하지만, 심한 욕설은 차단합니다.' },
+  { key: 'high', label: '상', tooltip: '가장 엄격한 필터링. ‘바보, 멍청이’ 같은 가벼운 비속어까지 모두 차단합니다.' }
 ]
 
 
@@ -89,9 +95,10 @@ export default function AudioFilterSection({ markDirty }) {
   
               {/* ‘욕설’이 켜져 있을 때만 */}
               {isProfanity && checked && (
-                <SeverityToggle
+                <MultiToggle
                   value={audio.category.profanity}
                   onChange={handleProfanityLevel}
+                  options={OPTIONS}
                 />
               )}
             </div>
