@@ -17,7 +17,6 @@ from aiortc import RTCPeerConnection, RTCIceServer, RTCConfiguration
 from aiortc.contrib.media import MediaRelay
 from unified_track import UnifiedMediaTrack, VideoEchoTrack
 from ai_audio.audio_processor import AudioProcessor
-from webrtc.audio_processor import AudioEchoTrack
 import config
 
 from aiortc.contrib.media import MediaRelay
@@ -118,7 +117,8 @@ def create_unified_peer_connection(websocket, manager, session_id):
             # source_tracks에도 저장 (main.py에서 사용)
             if session_id not in manager.source_tracks:
                 manager.source_tracks[session_id] = {}
-            manager.source_tracks[session_id]['audio'] = client_track
+            # manager.source_tracks[session_id]['audio'] = client_track
+            manager.source_tracks[session_id]['audio'] = echo_track
             
         elif track.kind == "video":
             print("📹 비디오 트랙 수신: ", track)
@@ -158,6 +158,31 @@ def create_unified_peer_connection(websocket, manager, session_id):
                 for t in [st.get("audio"), st.get("video")]:
                     if t and hasattr(t, "set_data_channel"):
                         t.set_data_channel(channel)
+            #     Data Channel 연결 확인 로그             
+            #     print(f"🔍 source_tracks에서 가져온 데이터: {st}")
+            #     print(f"🔍 source_tracks 키들: {list(st.keys()) if st else '빈 딕셔너리'}")
+                
+            #     audio_track = st.get("audio")
+            #     video_track = st.get("video")
+                
+            #     print(f"🔍 오디오 트랙: {audio_track}")
+            #     print(f"🔍 비디오 트랙: {video_track}")
+            #     print(f"🔍 오디오 트랙 타입: {type(audio_track) if audio_track else 'None'}")
+            #     print(f"🔍 비디오 트랙 타입: {type(video_track) if video_track else 'None'}")
+                
+            #     for track_type, t in [("audio", audio_track), ("video", video_track)]:
+            #         print(f"🔍 {track_type} 트랙 처리 중...")
+            #         if t:
+            #             print(f"🔍 {track_type} 트랙 존재함: {t}")
+            #             print(f"🔍 {track_type} 트랙의 속성들: {dir(t)}")
+            #             print(f"🔍 {track_type} 트랙에 set_data_channel 메서드 존재: {hasattr(t, 'set_data_channel')}")
+                        
+            #             if not hasattr(t, "set_data_channel"):
+            #                 print(f"❌ {track_type} 트랙에 set_data_channel 메서드가 없음")
+            #         else:
+            #             print(f"❌ {track_type} 트랙이 None임")
+            # else:
+            #     print(f"❌ manager 또는 session_id가 None: manager={manager}, session_id={session_id}")
         except Exception as e:
             print(f"DataChannel 설정 중 오류: {e}")
         
