@@ -379,8 +379,8 @@ class DetectionVisualizer:
             # 해당 영역 추출
             roi = image[y1:y2, x1:x2]
             
-            # 블러 적용
-            blurred_roi = cv2.GaussianBlur(roi, (self.blur_strength, self.blur_strength), 0)
+            # 블러 적용 (가우시안 → 박스 블러로 교체: 성능 우선)
+            blurred_roi = cv2.blur(roi, (self.blur_strength, self.blur_strength))
             
             # 블러된 영역을 원본 이미지에 복사
             image[y1:y2, x1:x2] = blurred_roi
