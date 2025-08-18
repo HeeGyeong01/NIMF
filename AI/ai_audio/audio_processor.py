@@ -19,6 +19,7 @@ from scipy import signal
 import soundfile as sf
 from datetime import datetime
 import time as pytime
+import pytz
 
 # AI 루트 디렉토리를 Python 경로에 추가 (한 단계 위로)
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -412,7 +413,7 @@ class AudioProcessor(MediaStreamTrack):
                         "type": "voice",
                         "category": curse_info['category'], # '욕설-수위 중간' or '금지어'
                         "detail": curse_info['detail'], # '개새끼'
-                        "time": datetime.fromtimestamp(timestamp).strftime("%H:%M:%S"),
+                         "time": datetime.fromtimestamp(timestamp, pytz.timezone("Asia/Seoul")).strftime("%H:%M:%S"),
                     }
                     # JSON으로 직렬화하여 전송
                     json_message = json.dumps(message, ensure_ascii=False)
