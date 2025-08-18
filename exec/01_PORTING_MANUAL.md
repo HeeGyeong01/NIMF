@@ -72,5 +72,5 @@ PORT=5002
 
 
 ## 3. DB/ERD 및 설정 파일 목록
-BE/models/live-session.js
+BE/models/live-session.js  
 BE/models/User.js
