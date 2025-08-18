@@ -4,6 +4,7 @@
 
 import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom';
+import axios from 'axios';
 
 const YouTubeSettingModal = ({
   isOpen,
@@ -15,12 +16,27 @@ const YouTubeSettingModal = ({
   const [selectedId, setSelectedId] = useState(youtubeConfig?.selectedStreamId || '');
   const [title, setTitle] = useState(youtubeConfig?.title || '');
   const [description, setDescription] = useState(youtubeConfig?.description || '');
-  const [category, setCategory] = useState(youtubeConfig?.category || '');
   const [isMadeForKids, setIsMadeForKids] = useState(youtubeConfig?.isMadeForKids ?? false);
-
+  
   const stopPropagation = (e) => e.stopPropagation();
-
+  
   // 모달이 닫혀야 하면 아예 렌더를 하지 않음
+  
+  // const [category, setCategory] = useState(youtubeConfig?.category || '');
+//   const [categories, setCategories] = useState([]);
+
+//   useEffect(() => {
+//   if (!isOpen) return;
+//   const API_BASE = import.meta.env.VITE_API_BASE_URL;
+//   axios
+//     .get(`${API_BASE}/auth/youtube/video-categories?regionCode=KR`, { withCredentials: true })
+//     .then((r) => setCategories(r.data.items || []))
+//     .catch((err) => {
+//       console.error('카테고리 불러오기 실패:', err?.response?.data || err.message);
+//       alert('유튜브 카테고리 불러오기에 실패했습니다. 먼저 유튜브 연결을 다시 해주세요.');
+//       setCategories([]);
+//     });
+// }, [isOpen]);
 
   // ✅ 목록이 갱신되었고 아직 선택이 없으면 첫 항목 자동 선택(선택)
   useEffect(() => {
@@ -49,14 +65,21 @@ const YouTubeSettingModal = ({
       selectedStreamId: selectedId,
       title,
       description,
-      category,
+      // category,
       isMadeForKids,
       streamList: Array.isArray(streamList) ? streamList : [],
     }));
 
-    // ⛔️ 강제 클릭으로 시작하지 않음 (푸터의 pendingStart useEffect가 자동으로 시작)
-    // document.getElementById('startLiveButton')?.click();
-
+    const API_BASE = import.meta.env.VITE_API_BASE_URL;
+    // const videoId = youtubeConfig.streamList[0].snippet.channelId
+    const videoId = youtubeConfig.streamList[0].snippet.channelId
+    const publishedAt = youtubeConfig.streamList[0].snippet.publishedAt
+    axios.put(`${API_BASE}/auth/youtube/streams/${videoId}`,
+      {title, description, publishedAt},
+      {withCredentials:true});
+    console.log("youtube config: ", youtubeConfig)
+    console.log("selectedId: ", selectedId)
+    console.log('실험중:', youtubeConfig.streamList[0].snippet.channelId)
     onClose();
   };
 
@@ -107,14 +130,19 @@ const YouTubeSettingModal = ({
         </div>
 
         {/* 카테고리 */}
-        <div className="mb-4">
-          <label className="block text-sm font-medium mb-1">카테고리</label>
+        {/* <div className="mb-4">
+          <label className="block text-sm font-medium mb-1">
+            카테고리 <span className="text-red-500">*</span>
+          </label>
           <select
             value={category}
             onChange={(e) => setCategory(e.target.value)}
             className="w-full px-4 py-2 rounded-md bg-zinc-700 border border-zinc-600 text-zinc-50"
           >
             <option value="">선택 안 함</option>
+           {categories.map(c => (
+             <option key={c.id} value={c.id}>{c.label}</option>
+           ))}
             <option>게임</option>
             <option>과학기술</option>
             <option>교육</option>
@@ -131,7 +159,7 @@ const YouTubeSettingModal = ({
             <option>자동차/교통</option>
             <option>코미디</option>
           </select>
-        </div>
+        </div> */}
 
         {/* 설명 */}
         <div className="mb-4">
