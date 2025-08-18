@@ -168,7 +168,7 @@ function Pricing() {
     },
     {
       title: 'Business',
-      price: '49,000',
+      price: '199,000',
       priceUnit: 'KRW / month',
       buttonText: 'Get started',
       features: [
