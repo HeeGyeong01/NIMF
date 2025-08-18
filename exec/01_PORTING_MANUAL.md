@@ -28,29 +28,23 @@ VITE_AI_BASE_URL=http://localhost:5002
 # .env
 
 # JWT 설정
-JWT_SECRET=nimp_test_jwt_secret_key
+JWT_SECRET=''
 
 # 서버 설정
 PORT=3000
 
 # 데이터베이스 설정
-# MONGO_HOSTS=ac-s8dedff-shard-00-00.hrt9dbj.mongodb.net:27017,ac-s8dedff-shard-00-01.hrt9dbj.mongodb.net:27017,ac-s8dedff-shard-00-02.hrt9dbj.mongodb.net:27017
-# MONGO_USER=bears081887
-# MONGO_PASS=1234
-# MONGO_REPLICA=atlas-uvm0yd-shard-0
-# MONGO_APP_NAME=nimf
-# MONGO_DATABASE_NAME=nimf_db
-
-
-
-MONGO_HOST=localhost
-MONGO_PORT=27017
-MONGO_DATABASE_NAME=local
+MONGO_HOSTS=ac-s8dedff-shard-00-00.hrt9dbj.mongodb.net:27017,ac-s8dedff-shard-00-01.hrt9dbj.mongodb.net:27017,ac-s8dedff-shard-00-02.hrt9dbj.mongodb.net:27017
+MONGO_USER=bears081887
+MONGO_PASS=''
+MONGO_REPLICA=atlas-uvm0yd-shard-0
+MONGO_APP_NAME=nimf
+MONGO_DATABASE_NAME=nimf_db
 
 # 구글 OAuth 설정
 GOOGLE_LOGIN_ENDPOINT=https://accounts.google.com/o/oauth2/v2/auth
-GOOGLE_CLIENT_ID=896053038200-cijlhoafj4fjjt5p8juo3pnrobv4j84r.apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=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
+GOOGLE_CLIENT_ID=''
+GOOGLE_CLIENT_SECRET=''
 REDIRECT_URI=http://localhost:3000/auth/google/callback
 
 # BASE URL
@@ -60,8 +54,8 @@ AI_BASE_URL=ws://localhost:8000/ws
 
 
 # Twilio
-ACCOUNT_SID=ACf47da84dcf52484e4f6fbd18cb656fbb
-AUTH_TOKEN=44da0083d3191625b8d290d60d6dc775
+ACCOUNT_SID=''
+AUTH_TOKEN=''
 YOUTUBE_REDIRECT_URI=http://localhost:3000/auth/youtube/callback
 ```
 <br>
@@ -77,7 +71,6 @@ PORT=5002
 <br>
 
 
-## 3. 배포 시 특이사항
-
-
-## 4. DB/ERD 및 설정 파일 목록
+## 3. DB/ERD 및 설정 파일 목록
+BE/models/live-session.js
+BE/models/User.js
