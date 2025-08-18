@@ -17,6 +17,7 @@ from datetime import datetime
 from typing import List, Dict, Optional, Callable
 from aiortc import MediaStreamTrack
 from av import VideoFrame
+import pytz
 
 from .object_detector import (
     YOLODetector,
@@ -338,8 +339,8 @@ class VideoProcessor:
                                 self._last_blurred_image = blurred
                                 img = blurred
                         # img = self.visualizer.draw_detection_count(img, detections)
-                    else:
-                        print("📭 물체 감지 결과 없음")
+                    # else:
+                    #     print("📭 물체 감지 결과 없음")
 
                     # 동적 스트라이드 업데이트
                     if self.dynamic_stride_enabled:
@@ -816,7 +817,7 @@ class VideoProcessor:
             sent_any = False
             # 현재 시간을 HH:MM:SS 형식으로 변환
             current_time = datetime.now()
-            time_str = current_time.strftime("%H:%M:%S")
+            time_str = current_time.astimezone(pytz.timezone('Asia/Seoul')).strftime("%H:%M:%S")
             
             for detection in detections:
                 # ByteTrack ID가 없으면 스킵
