@@ -123,6 +123,8 @@ pipeline {
                         echo "VITE_API_BASE_URL=${VITE_API_BASE_URL}" > .env.production
                         echo "VITE_AI_BASE_URL=https://www.nimf.shop" >> .env.production
                         echo "VITE_TEST_KEY=${VITE_TEST_KEY}" >> .env.production
+                        echo "ACCOUNT_SID=${ACCOUNT_SID}" >> .env.production
+                        echo "AUTH_TOKEN=${AUTH_TOKEN}" >> .env.production
                     """
                     
                     // 프론트엔드 Docker 이미지 빌드
@@ -194,6 +196,7 @@ pipeline {
                             -e SERVER_BASE_URL="\$SERVER_BASE_URL" \\
                             -e CLIENT_BASE_URL="\$CLIENT_BASE_URL" \\
                             -e AI_BASE_URL="ws://ai-server:8000/ws" \\
+                            -e AI_SERVER_URL="http://ai-server:8000" \\
                             -e ACCOUNT_SID="\$ACCOUNT_SID" \\
                             -e AUTH_TOKEN="\$AUTH_TOKEN" \\
                             -e YOUTUBE_REDIRECT_URI="https://www.nimf.shop/api/auth/youtube/callback" \\
@@ -214,6 +217,8 @@ pipeline {
                             --restart unless-stopped \\
                             -p ${AI_PORT}:${AI_PORT} \\
                             -e STREAMING_SERVER_URL="http://streaming-server:5002" \\
+                            -e ACCOUNT_SID="\$ACCOUNT_SID" \\
+                            -e AUTH_TOKEN="\$AUTH_TOKEN" \\
                             ${AI_IMAGE}:${DOCKER_TAG}
 
                         # STREAMING 컨테이너 시작
@@ -225,6 +230,8 @@ pipeline {
                             -e PORT=${STREAMING_PORT} \\
                             -e NODE_ENV=production \\
                             -e AI_ORIGIN="http://ai-server:8000" \\
+                            -e ACCOUNT_SID="\$ACCOUNT_SID" \\
+                            -e AUTH_TOKEN="\$AUTH_TOKEN" \\
                             ${STREAMING_IMAGE}:${DOCKER_TAG}
 
                         # 네트워크 상태 확인
