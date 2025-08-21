@@ -5,6 +5,9 @@ import YouTubeLogo from '@/assets/logos/YouTube_logo.svg';
 import TwitchLogo from '@/assets/logos/Twitch_logo.svg';
 import ChzzkLogo from '@/assets/logos/CHZZK_logo_.svg';
 import nimfIcon from '@/assets/icons/nimf.svg';
+import nimfN from '@/../NIMF_N.svg';
+import nimfNymphRound from '@/../NIMF_nymph_round.svg';
+import nimfNymph from '@/../NIMF_nymph.svg';
 
 export default function StudioHeader({ onOpenSettingModal, youtubeConfig, setYoutubeConfig }) {
   const navigate = useNavigate();
@@ -26,8 +29,8 @@ export default function StudioHeader({ onOpenSettingModal, youtubeConfig, setYou
 
     // 팝업에서 보내는 메시지 수신
     const handleMessage = (event) => {
-      // console.log(`event.origin: ${event.origin}`);
-      // console.log(`API_BASE_URL: ${import.meta.env.VITE_AI_BASE_URL}`);
+      console.log(`event.origin: ${event.origin}`);
+      console.log(`AI_BASE_URL: ${import.meta.env.VITE_AI_BASE_URL}`);
       if (
         event.origin !== import.meta.env.VITE_API_BASE_URL &&
         event.origin !== 'https://accounts.google.com'
@@ -65,7 +68,11 @@ export default function StudioHeader({ onOpenSettingModal, youtubeConfig, setYou
     <div className="w-full flex flex-col bg-zinc-800 text-white">
       {/* 상단 바 */}
       <div className="w-full h-10 px-5 flex items-center gap-2">
-        <div className="w-5 h-5 bg-zinc-500" />
+        {/* <div className="w-5 h-5 bg-zinc-500" /> */}
+        {/* <img src={nimfN} className="w-5 h-5" alt="nimf icon" /> */}
+        {/* <img src={nimfNymph} className="w-5 h-5" alt="nimf icon" /> */}
+        <img src={nimfNymphRound} className="w-5 h-5" alt="nimf icon" />
+
         <div
           className="text-emerald-400 text-xl font-black cursor-pointer"
           onClick={handleLeaveStudio}
